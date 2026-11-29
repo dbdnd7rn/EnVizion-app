@@ -1,3 +1,4 @@
+import { FeatureTarget } from "../GuidedTour";
 import { TourReplayButton } from "../GuidedTour";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -362,7 +363,7 @@ export function PatientDayScreen() {
     {!plan.loading && !plan.error && Boolean(state.careRecipientId) && <PatientGlass tint="#E9DDF5" compact>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <View style={{ flex: 1, gap: 4 }}>
-          <PatientText muted size={12.5}>Recorded progress today</PatientText>
+          <FeatureTarget label="patient-day"><PatientText muted size={12.5}>Recorded progress today</PatientText></FeatureTarget>
           <Text style={{ fontFamily: "Lora_500Medium", fontSize: 24, color: themeForeground(INK) }}>
             {done} of {today.length} completed
           </Text>
@@ -402,8 +403,8 @@ export function PatientMedicationsScreen() {
     return () => { active = false; };
   }, [state.careRecipientId]));
   return <Page>
-    <PatientInfo icon="shield-checkmark-outline"
-      text="Read only · Follow your clinician's directions."/>
+    <FeatureTarget label="patient-medications"><PatientInfo icon="shield-checkmark-outline"
+      text="Read only · Follow your clinician's directions."/></FeatureTarget>
     {!loading && !error && medications.length > 0 && <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
       <View style={{ borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7,
         backgroundColor: themeBackground("#F0E5F8") }}>
@@ -568,7 +569,7 @@ export function PatientAppointmentsScreen() {
       <PatientEmpty icon="calendar-outline" title="No upcoming appointments"
         detail="Visits will appear once scheduled."/>}
     {!loading && !error && past.length > 0 && <>
-      <PatientHeading eyebrow="HISTORY" title="Past visits"/>
+      <FeatureTarget label="Past visits"><PatientHeading eyebrow="HISTORY" title="Past visits"/></FeatureTarget>
       <PatientInfo icon="information-circle-outline" text="Scheduled visits do not confirm attendance."/>
       {past.slice(-10).reverse().map(appointmentCard)}
     </>}
@@ -602,7 +603,7 @@ export function PatientHealthScreen() {
     {glucose.length > 0 && <PatientGlass tint="#E8F5F0">
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Icon name="water-outline" size={20} color={themeForeground(PURPLE)}/>
-        <Text style={{ fontFamily: SEMI, color: themeForeground(INK), fontSize: 15 }}>Blood glucose</Text>
+        <FeatureTarget label="patient-health"><Text style={{ fontFamily: SEMI, color: themeForeground(INK), fontSize: 15 }}>Blood glucose</Text></FeatureTarget>
       </View>
       {glucose.length ? <>
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: 7 }}>

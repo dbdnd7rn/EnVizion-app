@@ -1,3 +1,4 @@
+import { useFeatureAnchor } from "../GuidedTour";
 import React, { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View,
@@ -134,8 +135,9 @@ export function AdminGlassSection({
   title, action, onPress,
 }: { title: string; action?: string; onPress?: () => void }) {
   const { dark } = useAppearance();
+  const tourRef = useFeatureAnchor(title);
   return (
-    <View style={{
+    <View ref={tourRef} collapsable={false} style={{
       flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10,
     }}>
       <Text accessibilityRole="header" style={{
