@@ -1,3 +1,4 @@
+import { TourAnchor, TourReplayButton } from "../GuidedTour";
 import { themeTint, artworkColor, artworkBackdrop, themeSurface } from "../themeColors";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeAction, themeIconSurface } from "../themeColors";
 import React, { useEffect, useRef, useState } from "react";
@@ -281,7 +282,7 @@ export function HomeScreen() {
           <View style={S.between}>
             <Brand />
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <NotificationBell onPress={() => n.navigate("Notifications")} />
+              <TourAnchor id="home-notifications"><NotificationBell onPress={() => n.navigate("Notifications")} /></TourAnchor>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Open your profile"
@@ -3105,12 +3106,13 @@ export function SupportScreen() {
         title="Care for the caregiver"
         body="Support for the practical, emotional, and spiritual parts of your journey."
       />
-      <Row
+      <TourReplayButton />
+      <TourAnchor id="support-assistant"><Row
         title="Ask EnVizion Assistant"
         subtitle="Basic guidance, with a path to a person"
         icon="chatbubbles-outline"
         onPress={() => n.navigate("Assistant")}
-      />
+      /></TourAnchor>
       <Row
         title="Your team conversation"
         subtitle="View your latest request or ask for personal support"

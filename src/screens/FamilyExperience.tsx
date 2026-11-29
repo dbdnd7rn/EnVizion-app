@@ -1,3 +1,4 @@
+import { TourReplayButton } from "../GuidedTour";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {AccessibilityInfo,ActivityIndicator,Animated,Pressable,Text,TextInput,View,useWindowDimensions,Platform} from "react-native";
 import {useFocusEffect} from "@react-navigation/native";
@@ -406,6 +407,7 @@ export function FamilyHelpScreen(){
     finally{setBusy(false);}
   }
   return <Page>
+    <TourReplayButton />
     <FamilyHeading eyebrow="FAMILY SUPPORT" title="Little acts, big difference."
       description="Let the caregivers know how you can help with everyday, non-medical activities."/>
     <FamilyCard>

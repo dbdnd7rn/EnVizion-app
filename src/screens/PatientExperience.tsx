@@ -1,3 +1,4 @@
+import { TourReplayButton } from "../GuidedTour";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, Text, View,
@@ -834,6 +835,7 @@ export function PatientProfileScreen() {
         fontSize: 12.5, color: themeForeground("#B34761") }}>{avatar.error}</Text> : null}
     </View>
     <PatientHeading eyebrow="CONTROLS" title="Settings"/>
+    <TourReplayButton />
     <Pressable accessibilityRole="button" accessibilityLabel="Manage care access"
       accessibilityState={{ expanded: careAccessOpen }}
       onPress={() => setCareAccessOpen(value => !value)}
