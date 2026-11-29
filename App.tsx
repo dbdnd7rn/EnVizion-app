@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { ContextualGuideScreen, GuidedTabBar, GuidedTourProvider, TourAnchor } from "./src/GuidedTour";
 import { useIsFocused, useRoute, NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
-import { AppearanceProvider, themedScreen, useAppearance } from "./src/appearance";
+import { AppearanceProvider, themedScreen as baseThemedScreen, useAppearance } from "./src/appearance";
 import { themeBackground, themeAction, themeForeground } from "./src/themeColors";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -120,10 +120,10 @@ import {
 import { WellnessScreen } from "./src/screens/WellnessScreen";
 
 const guidedScreens = new WeakMap<React.ComponentType<any>, React.ComponentType<any>>();
-function guidedScreen<P extends object>(Screen: React.ComponentType<P>): React.ComponentType<P> {
+function themedScreen<P extends object>(Screen: React.ComponentType<P>): React.ComponentType<P> {
   const cached = guidedScreens.get(Screen);
   if (cached) return cached as React.ComponentType<P>;
-  const Themed = themedScreen(Screen);
+  const Themed = baseThemedScreen(Screen);
   const Guided = (props: P) => {
     const route = useRoute();
     return <ContextualGuideScreen route={route.name}><Themed {...props} /></ContextualGuideScreen>;
@@ -170,10 +170,10 @@ function PatientTabs() {
             color={color} size={21}/>
         </TourAnchor>,
       })}>
-      <Tab.Screen name="PatientHome" component={guidedScreen(PatientHomeScreen)} options={{ tabBarLabel: "Home" }}/>
-      <Tab.Screen name="PatientCare" component={guidedScreen(PatientCareHubScreen)} options={{ tabBarLabel: "My Care" }}/>
-      <Tab.Screen name="PatientTeam" component={guidedScreen(PatientTeamScreen)} options={{ tabBarLabel: "Care Team" }}/>
-      <Tab.Screen name="PatientProfile" component={guidedScreen(PatientProfileScreen)} options={{ tabBarLabel: "Profile" }}/>
+      <Tab.Screen name="PatientHome" component={themedScreen(PatientHomeScreen)} options={{ tabBarLabel: "Home" }}/>
+      <Tab.Screen name="PatientCare" component={themedScreen(PatientCareHubScreen)} options={{ tabBarLabel: "My Care" }}/>
+      <Tab.Screen name="PatientTeam" component={themedScreen(PatientTeamScreen)} options={{ tabBarLabel: "Care Team" }}/>
+      <Tab.Screen name="PatientProfile" component={themedScreen(PatientProfileScreen)} options={{ tabBarLabel: "Profile" }}/>
     </Tab.Navigator>
   );
 }
@@ -206,10 +206,10 @@ function FamilyTabs(){
       } as Record<string,string>)[route.name]||"ellipse-outline"}
       color={color} size={23}/></TourAnchor>,
   })}>
-    <Tab.Screen name="FamilyHome" component={guidedScreen(FamilyHomeScreen)} options={{tabBarLabel:"Home"}}/>
-    <Tab.Screen name="FamilyUpdates" component={guidedScreen(FamilyUpdatesScreen)} options={{tabBarLabel:"Updates"}}/>
-    <Tab.Screen name="FamilyChat" component={guidedScreen(FamilyChatScreen)} options={{tabBarLabel:"Chat"}}/>
-    <Tab.Screen name="FamilyHelp" component={guidedScreen(FamilyHelpScreen)} options={{tabBarLabel:"Help"}}/>
+    <Tab.Screen name="FamilyHome" component={themedScreen(FamilyHomeScreen)} options={{tabBarLabel:"Home"}}/>
+    <Tab.Screen name="FamilyUpdates" component={themedScreen(FamilyUpdatesScreen)} options={{tabBarLabel:"Updates"}}/>
+    <Tab.Screen name="FamilyChat" component={themedScreen(FamilyChatScreen)} options={{tabBarLabel:"Chat"}}/>
+    <Tab.Screen name="FamilyHelp" component={themedScreen(FamilyHelpScreen)} options={{tabBarLabel:"Help"}}/>
   </Tab.Navigator>;
 }
 
@@ -266,22 +266,22 @@ function MainTabs() {
     >
       <Tab.Screen
         name="Home"
-        component={guidedScreen(HomeScreen)}
+        component={themedScreen(HomeScreen)}
         options={{ tabBarLabel: "Home" }}
       />
       <Tab.Screen
         name="Toolkit"
-        component={guidedScreen(ToolkitScreen)}
+        component={themedScreen(ToolkitScreen)}
         options={{ tabBarLabel: "Care" }}
       />
       <Tab.Screen
         name="Library"
-        component={guidedScreen(LibraryScreen)}
+        component={themedScreen(LibraryScreen)}
         options={{ tabBarLabel: "Learn" }}
       />
       <Tab.Screen
         name="Support"
-        component={guidedScreen(SupportScreen)}
+        component={themedScreen(SupportScreen)}
         options={{ tabBarLabel: "Support" }}
       />
     </Tab.Navigator>
@@ -385,310 +385,310 @@ function SignedInNavigation({ reducedMotion }: { reducedMotion: boolean }) {
         >
           <Stack.Screen
             name="Onboarding"
-            component={guidedScreen(OnboardingScreen)}
+            component={themedScreen(OnboardingScreen)}
             options={{ headerShown: false }}
           />
           <Stack.Screen
             name="Main"
-            component={guidedScreen(MainTabs)}
+            component={themedScreen(MainTabs)}
             options={{ headerShown: false }}
           />
           {state.accessRole === "owner" || state.accessRole === "caregiver" ? (
             <>
           <Stack.Screen
             name="Tracker"
-            component={guidedScreen(TrackerScreen)}
+            component={themedScreen(TrackerScreen)}
             options={{ headerShown: false }}
           />
-          <Stack.Screen name="VitalsProgress" component={guidedScreen(VitalsProgressScreen)} options={{ headerShown: false }} />
+          <Stack.Screen name="VitalsProgress" component={themedScreen(VitalsProgressScreen)} options={{ headerShown: false }} />
           <Stack.Screen
             name="Insights"
-            component={guidedScreen(CareInsightsScreen)}
+            component={themedScreen(CareInsightsScreen)}
             options={{ title: "Care timeline & insights" }}
           />
           <Stack.Screen
             name="CareCalendar"
-            component={guidedScreen(CareCalendarScreen)}
+            component={themedScreen(CareCalendarScreen)}
             options={{ headerShown: false }}
           />
           <Stack.Screen
             name="CareDocuments"
-            component={guidedScreen(CareDocumentsScreen)}
+            component={themedScreen(CareDocumentsScreen)}
             options={{ title: "Care Document Vault" }}
           />
           <Stack.Screen
             name="CareContacts"
-            component={guidedScreen(CareContactsScreen)}
+            component={themedScreen(CareContactsScreen)}
             options={{ title: "Care contacts & providers" }}
           />
           <Stack.Screen
             name="CareCommunicationLog"
-            component={guidedScreen(CareCommunicationLogScreen)}
+            component={themedScreen(CareCommunicationLogScreen)}
             options={{ title: "Provider & insurance communication" }}
           />
           <Stack.Screen
             name="FamilyCommunication"
-            component={guidedScreen(FamilyCommunicationScreen)}
+            component={themedScreen(FamilyCommunicationScreen)}
             options={{ title: "Family communication" }}
           />
           <Stack.Screen
             name="CareTasks"
-            component={guidedScreen(CareTasksScreen)}
+            component={themedScreen(CareTasksScreen)}
             options={{ title: "Care tasks & shared care plan" }}
           />
           <Stack.Screen
             name="CareShiftBoard"
-            component={guidedScreen(CareShiftBoardScreen)}
+            component={themedScreen(CareShiftBoardScreen)}
             options={{ headerShown: false }}
           />
           <Stack.Screen
             name="OnShiftCaregiver"
-            component={guidedScreen(OnShiftCaregiverScreen)}
+            component={themedScreen(OnShiftCaregiverScreen)}
             options={{ title: "On-shift caregiver" }}
           />
           <Stack.Screen
             name="CareSchedule"
-            component={guidedScreen(CareScheduleScreen)}
+            component={themedScreen(CareScheduleScreen)}
             options={{ title: "Caregiver availability & schedule" }}
           />
           <Stack.Screen
             name="CareAnalytics"
-            component={guidedScreen(CareAnalyticsScreen)}
+            component={themedScreen(CareAnalyticsScreen)}
             options={{ title: "Care coordination analytics" }}
           />
           <Stack.Screen
             name="CareCoordinationInbox"
-            component={guidedScreen(CareCoordinationInboxScreen)}
+            component={themedScreen(CareCoordinationInboxScreen)}
             options={{ title: "Needs coordination" }}
           />
           <Stack.Screen
             name="CareContinuity"
-            component={guidedScreen(CareContinuityScreen)}
+            component={themedScreen(CareContinuityScreen)}
             options={{ title: "Live care team & continuity" }}
           />
           <Stack.Screen
             name="CareCoverageRequirements"
-            component={guidedScreen(CareCoverageRequirementsScreen)}
+            component={themedScreen(CareCoverageRequirementsScreen)}
             options={{ title: "Recurring care coverage" }}
           />
           <Stack.Screen
             name="WeeklyCoveragePlan"
-            component={guidedScreen(WeeklyCoveragePlanScreen)}
+            component={themedScreen(WeeklyCoveragePlanScreen)}
             options={{ title: "Weekly coverage approval" }}
           />
           <Stack.Screen
             name="SmartCoveragePlanner"
-            component={guidedScreen(SmartCoveragePlannerScreen)}
+            component={themedScreen(SmartCoveragePlannerScreen)}
             options={{ title: "Smart Coverage Planner" }}
           />
           <Stack.Screen
             name="CoverageInsights"
-            component={guidedScreen(CoverageInsightsScreen)}
+            component={themedScreen(CoverageInsightsScreen)}
             options={{ title: "Caregiver coverage insights" }}
           />
           <Stack.Screen
             name="CoverageForecast"
-            component={guidedScreen(CoverageForecastScreen)}
+            component={themedScreen(CoverageForecastScreen)}
             options={{ title: "Proactive coverage forecast" }}
           />
           <Stack.Screen
             name="CareCoverageRequests"
-            component={guidedScreen(CareCoverageRequestsScreen)}
+            component={themedScreen(CareCoverageRequestsScreen)}
             options={{ title: "Open caregiver coverage" }}
           />
           <Stack.Screen
             name="CarePacket"
-            component={guidedScreen(CarePacketScreen)}
+            component={themedScreen(CarePacketScreen)}
             options={{ title: "Care packet & printable summary" }}
           />
           <Stack.Screen
             name="Assistant"
-            component={guidedScreen(EnVizionAIScreen)}
+            component={themedScreen(EnVizionAIScreen)}
             options={{ headerShown: false }}
           />
           <Stack.Screen
             name="Handoff"
-            component={guidedScreen(HandoffScreen)}
+            component={themedScreen(HandoffScreen)}
             options={{ title: "Talk to our team" }}
           />
           <Stack.Screen
             name="TeamConversation"
-            component={guidedScreen(TeamConversationScreen)}
+            component={themedScreen(TeamConversationScreen)}
             options={{ title: "Team conversation" }}
           />
           <Stack.Screen
             name="CarePlan"
-            component={guidedScreen(CarePlanScreen)}
+            component={themedScreen(CarePlanScreen)}
             options={{ title: "Daily care plan", headerShown: false }}
           />
           <Stack.Screen
             name="Medications"
-            component={guidedScreen(MedicationManagementScreen)}
+            component={themedScreen(MedicationManagementScreen)}
             options={{ headerShown: false }}
           />
           <Stack.Screen
             name="Summary"
-            component={guidedScreen(SummaryScreen)}
+            component={themedScreen(SummaryScreen)}
             options={{ headerShown: false }}
           />
           <Stack.Screen
             name="Appointments"
-            component={guidedScreen(AppointmentScreen)}
+            component={themedScreen(AppointmentScreen)}
             options={{ title: "Appointment prep" }}
           />
           <Stack.Screen
             name="DoctorVisitCompanion"
-            component={guidedScreen(DoctorVisitCompanionScreen)}
+            component={themedScreen(DoctorVisitCompanionScreen)}
             options={{ title: "Doctor Visit Companion" }}
           />
           <Stack.Screen
             name="Transition"
-            component={guidedScreen(HospitalToHomeScreen)}
+            component={themedScreen(HospitalToHomeScreen)}
             options={{ title: "Hospital to home" }}
           />
           <Stack.Screen
             name="Emergency"
-            component={guidedScreen(EmergencyCenterScreen)}
+            component={themedScreen(EmergencyCenterScreen)}
             options={{ headerShown: false }}
           />
           <Stack.Screen
             name="Guide"
-            component={guidedScreen(GuideScreen)}
+            component={themedScreen(GuideScreen)}
             options={{ title: "Your resource library" }}
           />
           <Stack.Screen
             name="Specialists"
-            component={guidedScreen(SpecialistsScreen)}
+            component={themedScreen(SpecialistsScreen)}
             options={{ title: "Healthcare navigation" }}
           />
           <Stack.Screen
             name="Specialist"
-            component={guidedScreen(SpecialistScreen)}
+            component={themedScreen(SpecialistScreen)}
             options={{ title: "Specialist guide" }}
           />
           <Stack.Screen
             name="Coaching"
-            component={guidedScreen(CoachingScreen)}
+            component={themedScreen(CoachingScreen)}
             options={{ title: "Advocate coaching" }}
           />
           <Stack.Screen
             name="Wellness"
-            component={guidedScreen(WellnessScreen)}
+            component={themedScreen(WellnessScreen)}
             options={{ headerShown: false }}
           />
           <Stack.Screen
             name="Resources"
-            component={guidedScreen(ResourcesScreen)}
+            component={themedScreen(ResourcesScreen)}
             options={{ title: "Trusted resources" }}
           />
           <Stack.Screen
             name="Profile"
-            component={guidedScreen(ProfileDashboardScreen)}
+            component={themedScreen(ProfileDashboardScreen)}
             options={{ title: "Your profile" }}
           />
           <Stack.Screen
             name="PrivacyData"
-            component={guidedScreen(PrivacyDataScreen)}
+            component={themedScreen(PrivacyDataScreen)}
             options={{ title: "Account, privacy & data" }}
           />
           <Stack.Screen
             name="Accessibility"
-            component={guidedScreen(AccessibilityScreen)}
+            component={themedScreen(AccessibilityScreen)}
             options={{ title: "Accessibility & display" }}
           />
           <Stack.Screen
             name="LaunchValidation"
-            component={guidedScreen(LaunchValidationScreen)}
+            component={themedScreen(LaunchValidationScreen)}
             options={{ title: "Pilot launch validation" }}
           />
           <Stack.Screen
             name="PilotFeedback"
-            component={guidedScreen(PilotFeedbackScreen)}
+            component={themedScreen(PilotFeedbackScreen)}
             options={{ title: "Pilot feedback" }}
           />
           <Stack.Screen
             name="LaunchCenter"
-            component={guidedScreen(LaunchCenterScreen)}
+            component={themedScreen(LaunchCenterScreen)}
             options={{ title: "Launch Center" }}
           />
           <Stack.Screen
             name="CareTeamChat"
-            component={guidedScreen(CareTeamChatScreen)}
+            component={themedScreen(CareTeamChatScreen)}
             options={{ headerShown: false }}
           />
           <Stack.Screen
             name="CareTeam"
-            component={guidedScreen(CareTeamScreen)}
+            component={themedScreen(CareTeamScreen)}
             options={{ title: "Care team & sharing", headerShown: false }}
           />
           <Stack.Screen
             name="CareTeamActivity"
-            component={guidedScreen(CareTeamActivityScreen)}
+            component={themedScreen(CareTeamActivityScreen)}
             options={{ title: "Care team activity" }}
           />
           <Stack.Screen
             name="CareTeamAccessReport"
-            component={guidedScreen(CareTeamAccessReportScreen)}
+            component={themedScreen(CareTeamAccessReportScreen)}
             options={{ title: "Care team access report" }}
           />
           <Stack.Screen
             name="CareTeamSecurityReview"
-            component={guidedScreen(CareTeamSecurityReviewScreen)}
+            component={themedScreen(CareTeamSecurityReviewScreen)}
             options={{ title: "Care team security review" }}
           />
           <Stack.Screen
             name="CareTeamSecurityRemediation"
-            component={guidedScreen(CareTeamSecurityRemediationScreen)}
+            component={themedScreen(CareTeamSecurityRemediationScreen)}
             options={{ title: "Security remediation" }}
           />
-          <Stack.Screen name="AdvocateHandover" component={guidedScreen(AdvocateHandoverScreen)} options={{ title: "Primary Advocate handover", headerShown: false }} />
+          <Stack.Screen name="AdvocateHandover" component={themedScreen(AdvocateHandoverScreen)} options={{ title: "Primary Advocate handover", headerShown: false }} />
           <Stack.Screen
             name="CareAccessRecertification"
-            component={guidedScreen(CareAccessRecertificationScreen)}
+            component={themedScreen(CareAccessRecertificationScreen)}
             options={{ title: "90-day access review", headerShown: false }}
           />
           <Stack.Screen
             name="Notifications"
-            component={guidedScreen(NotificationsScreen)}
+            component={themedScreen(NotificationsScreen)}
             options={{ title: "Notifications", headerShown: false }}
           />
           <Stack.Screen
             name="NotificationSettings"
-            component={guidedScreen(NotificationSettingsScreen)}
+            component={themedScreen(NotificationSettingsScreen)}
             options={{ title: "Notification preferences" }}
           />
             </>
           ) : state.accessRole === "patient" ? (
             <>
-              <Stack.Screen name="PatientDay" component={guidedScreen(PatientDayScreen)} options={{ title: "My Day" }}/>
-              <Stack.Screen name="PatientMedications" component={guidedScreen(PatientMedicationsScreen)} options={{ title: "My Medications" }}/>
-              <Stack.Screen name="PatientAppointments" component={guidedScreen(PatientAppointmentsScreen)} options={{ title: "My Appointments" }}/>
-              <Stack.Screen name="PatientHealth" component={guidedScreen(PatientHealthScreen)} options={{ title: "My Health" }}/>
-              <Stack.Screen name="PatientHistory" component={guidedScreen(PatientHistoryScreen)} options={{ title: "My Care History" }}/>
-              <Stack.Screen name="CareTeamChat" component={guidedScreen(CareTeamChatScreen)} options={{ headerShown: false }}/>
-              <Stack.Screen name="Assistant" component={guidedScreen(EnVizionAIScreen)} options={{ headerShown: false }}/>
-              <Stack.Screen name="PrivacyData" component={guidedScreen(PrivacyDataScreen)} options={{ title: "Privacy & care sharing" }}/>
-              <Stack.Screen name="Accessibility" component={guidedScreen(AccessibilityScreen)} options={{ title: "Accessibility & display" }}/>
-              <Stack.Screen name="Notifications" component={guidedScreen(NotificationsScreen)} options={{ title: "Notifications", headerShown: false }}/>
-              <Stack.Screen name="NotificationSettings" component={guidedScreen(NotificationSettingsScreen)} options={{ title: "Notification preferences" }}/>
+              <Stack.Screen name="PatientDay" component={themedScreen(PatientDayScreen)} options={{ title: "My Day" }}/>
+              <Stack.Screen name="PatientMedications" component={themedScreen(PatientMedicationsScreen)} options={{ title: "My Medications" }}/>
+              <Stack.Screen name="PatientAppointments" component={themedScreen(PatientAppointmentsScreen)} options={{ title: "My Appointments" }}/>
+              <Stack.Screen name="PatientHealth" component={themedScreen(PatientHealthScreen)} options={{ title: "My Health" }}/>
+              <Stack.Screen name="PatientHistory" component={themedScreen(PatientHistoryScreen)} options={{ title: "My Care History" }}/>
+              <Stack.Screen name="CareTeamChat" component={themedScreen(CareTeamChatScreen)} options={{ headerShown: false }}/>
+              <Stack.Screen name="Assistant" component={themedScreen(EnVizionAIScreen)} options={{ headerShown: false }}/>
+              <Stack.Screen name="PrivacyData" component={themedScreen(PrivacyDataScreen)} options={{ title: "Privacy & care sharing" }}/>
+              <Stack.Screen name="Accessibility" component={themedScreen(AccessibilityScreen)} options={{ title: "Accessibility & display" }}/>
+              <Stack.Screen name="Notifications" component={themedScreen(NotificationsScreen)} options={{ title: "Notifications", headerShown: false }}/>
+              <Stack.Screen name="NotificationSettings" component={themedScreen(NotificationSettingsScreen)} options={{ title: "Notification preferences" }}/>
             </>
           ) : (
             <>
-              <Stack.Screen name="FamilyAppointments" component={guidedScreen(FamilyAppointmentsScreen)}
+              <Stack.Screen name="FamilyAppointments" component={themedScreen(FamilyAppointmentsScreen)}
                 options={{title:"Shared appointments",headerShown:false}}/>
-              <Stack.Screen name="CareTeamChat" component={guidedScreen(CareTeamChatScreen)}
+              <Stack.Screen name="CareTeamChat" component={themedScreen(CareTeamChatScreen)}
                 options={{headerShown:false}}/>
-              <Stack.Screen name="FamilyProfile" component={guidedScreen(FamilyProfileScreen)}
+              <Stack.Screen name="FamilyProfile" component={themedScreen(FamilyProfileScreen)}
                 options={{title:"Your profile"}}/>
-              <Stack.Screen name="PrivacyData" component={guidedScreen(PrivacyDataScreen)}
+              <Stack.Screen name="PrivacyData" component={themedScreen(PrivacyDataScreen)}
                 options={{title:"Account, privacy & data"}}/>
-              <Stack.Screen name="Accessibility" component={guidedScreen(AccessibilityScreen)}
+              <Stack.Screen name="Accessibility" component={themedScreen(AccessibilityScreen)}
                 options={{title:"Accessibility & display"}}/>
-              <Stack.Screen name="Notifications" component={guidedScreen(NotificationsScreen)}
+              <Stack.Screen name="Notifications" component={themedScreen(NotificationsScreen)}
                 options={{title:"Notifications",headerShown:false}}/>
-              <Stack.Screen name="NotificationSettings" component={guidedScreen(NotificationSettingsScreen)}
+              <Stack.Screen name="NotificationSettings" component={themedScreen(NotificationSettingsScreen)}
                 options={{title:"Notification preferences"}}/>
-              <Stack.Screen name="PilotFeedback" component={guidedScreen(PilotFeedbackScreen)}
+              <Stack.Screen name="PilotFeedback" component={themedScreen(PilotFeedbackScreen)}
                 options={{title:"Pilot feedback"}}/>
             </>
           )}
@@ -800,52 +800,52 @@ function StaffSignedInApp({ reducedMotion }: { reducedMotion: boolean }) {
       >
         <StaffStack.Screen
           name="StaffWorkspace"
-          component={guidedScreen(StaffWorkspaceScreen)}
+          component={themedScreen(StaffWorkspaceScreen)}
           options={{ headerShown: false }}
         />
         <StaffStack.Screen
           name="StaffManagement"
-          component={guidedScreen(StaffManagementScreen)}
+          component={themedScreen(StaffManagementScreen)}
           options={{ title: "Manage staff" }}
         />
         <StaffStack.Screen
           name="PilotAdmin"
-          component={guidedScreen(PilotAdminScreen)}
+          component={themedScreen(PilotAdminScreen)}
           options={{ title: "Pilot administration" }}
         />
         <StaffStack.Screen
           name="PilotIntelligence"
-          component={guidedScreen(PilotIntelligenceScreen)}
+          component={themedScreen(PilotIntelligenceScreen)}
           options={{ title: "Pilot intelligence" }}
         />
         <StaffStack.Screen
           name="AccessGovernanceAdmin"
-          component={guidedScreen(AccessGovernanceAdminScreen)}
+          component={themedScreen(AccessGovernanceAdminScreen)}
           options={{ title: "Access governance" }}
         />
         <StaffStack.Screen
           name="ClinicalContent"
-          component={guidedScreen(StaffClinicalContentScreen)}
+          component={themedScreen(StaffClinicalContentScreen)}
           options={{ title: "Clinical content" }}
         />
         <StaffStack.Screen
           name="ClinicalContentEditor"
-          component={guidedScreen(ClinicalContentEditorScreen)}
+          component={themedScreen(ClinicalContentEditorScreen)}
           options={{ title: "Content review" }}
         />
         <StaffStack.Screen
           name="StaffSupportThread"
-          component={guidedScreen(StaffSupportThreadScreen)}
+          component={themedScreen(StaffSupportThreadScreen)}
           options={{ title: "Support conversation" }}
         />
         <StaffStack.Screen
           name="Notifications"
-          component={guidedScreen(NotificationsScreen)}
+          component={themedScreen(NotificationsScreen)}
           options={{ title: "Notifications", headerShown: false }}
         />
         <StaffStack.Screen
           name="NotificationSettings"
-          component={guidedScreen(NotificationSettingsScreen)}
+          component={themedScreen(NotificationSettingsScreen)}
           options={{ title: "Notification preferences" }}
         />
       </StaffStack.Navigator>
