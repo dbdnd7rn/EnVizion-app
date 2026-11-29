@@ -136,7 +136,7 @@ export function GuidedTour({ role, steps, enabled = true, navigateTab }: {
         <View pointerEvents="none" style={[styles.shade, { top: rect.y, left: rect.x + rect.width, right: 0, height: rect.height, backgroundColor: shade }]} />
         <View pointerEvents="none" style={[styles.shade, { top: rect.y + rect.height, left: 0, right: 0, bottom: 0, backgroundColor: shade }]} />
         <View pointerEvents="none" style={[styles.shade, { left: rect.x, top: rect.y, width: rect.width, height: rect.height, borderColor: "#FFFFFF", borderWidth: 2, borderRadius: 13 }]} />
-      </> : <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: shade }]} />}
+      </> : <View pointerEvents="none" style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }, { backgroundColor: shade }]} />}
       <View style={[styles.card, { left, top, width: cardWidth, maxHeight: Math.max(100, h - margin * 2) }]}
         onLayout={event => setCardHeight(event.nativeEvent.layout.height)}>
         {anchored && <View pointerEvents="none" style={[styles.arrow, { left: arrowLeft, ...(above ? { bottom: -7 } : { top: -7 }) }]} />}
