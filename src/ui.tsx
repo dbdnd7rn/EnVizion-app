@@ -1,3 +1,5 @@
+import { useFeatureAnchor, useFeatureScope } from "./GuidedTour";
+import { useEffect as useTourEffect, useRef as useTourRef } from "react";
 import { themeShadow, themeSurface } from "./themeColors";
 import React, { useEffect, useRef, useState } from "react";
 import { createPalette, themedStyles, themeBackground, themeForeground, themeBorder, themeAction, artworkColor, artworkBackdrop } from "./themeColors";
@@ -156,8 +158,9 @@ export function Button({
   icon?: string;
   disabled?: boolean;
 }) {
+  const tourRef = useFeatureAnchor(title);
   return (
-    <Pressable
+    <Pressable ref={tourRef} collapsable={false}
       accessibilityRole="button"
       accessibilityLabel={title}
       disabled={disabled}
@@ -221,8 +224,21 @@ export function Card({
 }
 export function Page({ children }: { children: React.ReactNode }) {
   useAppearance();
+  const tourScope = useFeatureScope();
+  const scrollRef = useTourRef<ScrollView>(null);
+  const contentRef = useTourRef<View>(null);
+  useTourEffect(() => {
+    if (!tourScope) return;
+    const scrollToTarget = (target: View) => {
+      contentRef.current?.measureInWindow((_x, cy) => target.measureInWindow((_tx, ty) => {
+        if (Number.isFinite(ty - cy)) scrollRef.current?.scrollTo({ y: Math.max(0, ty - cy - 100), animated: false });
+      }));
+    };
+    tourScope.scroll.current = scrollToTarget;
+    return () => { if (tourScope.scroll.current === scrollToTarget) tourScope.scroll.current = null; };
+  }, [tourScope]);
   return (
-    <ScrollView
+    <ScrollView ref={scrollRef}
       style={{ flex: 1, backgroundColor: C.paper }}
       contentContainerStyle={{
         paddingHorizontal: 20,
@@ -235,7 +251,7 @@ export function Page({ children }: { children: React.ReactNode }) {
       showsVerticalScrollIndicator={false}
       horizontal={false}
     >
-      <View
+      <View ref={contentRef} collapsable={false}
         style={{
           width: "100%",
           maxWidth: 440,
@@ -257,8 +273,9 @@ export function Heading({
   title: string;
   body?: string;
 }) {
+  const tourRef = useFeatureAnchor(title);
   return (
-    <View style={{ gap: 8 }}>
+    <View ref={tourRef} collapsable={false} style={{ gap: 8 }}>
       {eyebrow && <Text style={S.eyebrow}>{eyebrow}</Text>}
       <Text accessibilityRole="header" style={S.title}>
         {title}
@@ -276,8 +293,9 @@ export function Section({
   action?: string;
   onPress?: () => void;
 }) {
+  const tourRef = useFeatureAnchor(title);
   return (
-    <View style={S.between}>
+    <View ref={tourRef} collapsable={false} style={S.between}>
       <Text accessibilityRole="header" style={S.h2}>
         {title}
       </Text>

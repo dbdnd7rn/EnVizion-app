@@ -2,6 +2,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewProps } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useIsFocused } from "@react-navigation/native";
+import { getFeatureGuide, featureTarget } from "./featureTourCatalog";
 import { BottomTabBar, type BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useAuth } from "./auth";
 import { CARE_TOUR, FAMILY_TOUR, PATIENT_TOUR, visibleTourRect, type TourStep, type TourRect } from "./guidedTourSteps";
@@ -37,8 +39,9 @@ export function TourReplayButton({ onOpen }: { onOpen?: () => void }) {
   </Pressable>;
 }
 type Phase = "hidden" | "welcome" | "steps" | "done";
-export function GuidedTour({ role, steps, enabled = true, navigateTab }: {
+export function GuidedTour({ role, steps, enabled = true, navigateTab, manualRequest, featureName, scrollTarget, onClose }: {
   role: string; steps: readonly TourStep[]; enabled?: boolean; navigateTab?: (tab: string) => void;
+  manualRequest?: number; featureName?: string; scrollTarget?: (target: View) => void; onClose?: () => void;
 }) {
   const context = useContext(TourContext);
   const { user } = useAuth();
@@ -55,7 +58,7 @@ export function GuidedTour({ role, steps, enabled = true, navigateTab }: {
   const key = user?.id ? "envizion.guided-tour.v1:" + user.id + ":" + role : null;
   const step = steps[index];
   const active = enabled && !!context && !!key && phase !== "hidden";
-  const request = context?.request ?? 0;
+  const request = manualRequest ?? context?.request ?? 0;
   const anchors = context?.anchors;
   const navigateRef = useRef(navigateTab);
   navigateRef.current = navigateTab;
@@ -63,7 +66,7 @@ export function GuidedTour({ role, steps, enabled = true, navigateTab }: {
     setPhase("hidden"); setIndex(0); setRect(null); setCardHeight(0);
   }, [key]);
   useEffect(() => {
-    if (!key || !enabled || !context) return;
+    if (!key || !enabled || !context || manualRequest !== undefined) return;
     let alive = true;
     if (!remembered.current.has(key)) {
       void AsyncStorage.getItem(key).then(value => {
@@ -75,17 +78,18 @@ export function GuidedTour({ role, steps, enabled = true, navigateTab }: {
       });
     }
     return () => { alive = false; };
-  }, [key, enabled, !!context]);
+  }, [key, enabled, !!context, manualRequest !== undefined]);
   useEffect(() => {
     if (!enabled || !key || request === 0 || request === handledRequest.current) return;
     handledRequest.current = request;
     remembered.current.add(key);
-    setIndex(0); setRect(null); setCardHeight(0); setPhase("welcome");
-  }, [enabled, key, request]);
+    setIndex(0); setRect(null); setCardHeight(0); setPhase(manualRequest === undefined ? "welcome" : "steps");
+  }, [enabled, key, request, manualRequest]);
   const close = useCallback((status: "skipped" | "completed") => {
     setPhase("hidden");
+    onClose?.();
     if (key) { remembered.current.add(key); void AsyncStorage.setItem(key, status).catch(() => {}); }
-  }, [key]);
+  }, [key, onClose]);
   useEffect(() => {
     if (!active || phase !== "steps" || !step) return;
     setRect(null); setCardHeight(0);
@@ -103,6 +107,7 @@ export function GuidedTour({ role, steps, enabled = true, navigateTab }: {
             if (!alive) return;
             const next = visibleTourRect({ x: x - ox, y: y - oy, width, height }, bounds.width, bounds.height);
             setRect(next);
+            if (!next && attempts === 2) scrollTarget?.(target);
           });
         });
       }
@@ -110,7 +115,7 @@ export function GuidedTour({ role, steps, enabled = true, navigateTab }: {
     };
     timer = setTimeout(measure, 80);
     return () => { alive = false; clearTimeout(timer); };
-  }, [active, phase, step, anchors, bounds.width, bounds.height, windowWidth, windowHeight, showTick]);
+  }, [active, phase, step, anchors, bounds.width, bounds.height, windowWidth, windowHeight, showTick, scrollTarget]);
   useEffect(() => {
     if (active && phase === "steps" && step) AccessibilityInfo.announceForAccessibility("Step " + (index + 1) + " of " + steps.length + ". " + step.title + ". " + step.body);
   }, [active, phase, step, index, steps.length]);
@@ -141,9 +146,9 @@ export function GuidedTour({ role, steps, enabled = true, navigateTab }: {
         onLayout={event => setCardHeight(event.nativeEvent.layout.height)}>
         {anchored && <View pointerEvents="none" style={[styles.arrow, { left: arrowLeft, ...(above ? { bottom: -7 } : { top: -7 }) }]} />}
         <ScrollView bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.cardContent}>
-          <Text style={styles.kicker}>{phase === "steps" ? "QUICK TOUR · " + (index + 1) + " / " + steps.length : "ENVIZION LIFE"}</Text>
+          <Text style={styles.kicker}>{phase === "steps" ? (featureName ? featureName.toUpperCase() : "QUICK TOUR") + " · " + (index + 1) + " / " + steps.length : "ENVIZION LIFE"}</Text>
           <Text accessibilityRole="header" style={styles.title}>{phase === "welcome" ? "Find your way around." : phase === "done" ? "You're ready to go." : step?.title}</Text>
-          <Text style={styles.body}>{phase === "welcome" ? "Take a short guided tour of your care tools. You can skip it and return whenever you like." : phase === "done" ? "Explore at your own pace. You can take the tour again from your profile or support area." : step?.body}</Text>
+          <Text style={styles.body}>{phase === "welcome" ? "Take a short guided tour of your care tools. You can skip it and return whenever you like." : phase === "done" ? (featureName ? "You can reopen this guide whenever you need it." : "Explore at your own pace. You can take the tour again from your profile or support area.") : step?.body}</Text>
           {phase === "steps" && <View accessibilityLabel={"Step " + (index + 1) + " of " + steps.length} style={styles.progress}>
             {steps.map((_, i) => <View key={i} style={[styles.segment, { backgroundColor: i <= index ? "#FFFFFF" : "#5D5D60" }]} />)}
           </View>}
@@ -192,3 +197,61 @@ const styles = StyleSheet.create({
   replay: { minHeight: 48, borderRadius: 16, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#34363A", borderWidth: 1, borderColor: "#5B5E63" },
   replayText: { color: "#FFFFFF", fontSize: 14, fontFamily: "DMSans_600SemiBold" },
 });
+
+type FeatureScope = { route: string; scroll: React.RefObject<((target: View) => void) | null> };
+const FeatureScopeContext = createContext<FeatureScope | null>(null);
+export function useFeatureScope() { return useContext(FeatureScopeContext); }
+export function useFeatureAnchor(label: string) {
+  const scope = useFeatureScope();
+  const context = useContext(TourContext);
+  const ref = useRef<View>(null);
+  const anchors = context?.anchors;
+  const route = scope?.route;
+  const id = route && getFeatureGuide(route)?.steps.some(step => step.target === label) ? featureTarget(route, label) : null;
+  useEffect(() => {
+    if (!id || !anchors) return;
+    anchors.set(id, ref);
+    return () => { if (anchors.get(id) === ref) anchors.delete(id); };
+  }, [id, anchors]);
+  return id ? ref : undefined;
+}
+export function FeatureTarget({ label, children, ...props }: ViewProps & { label: string }) {
+  const ref = useFeatureAnchor(label);
+  if (!ref) return <>{children}</>;
+  return <View {...props} ref={ref} collapsable={false}>{children}</View>;
+}
+export function ContextualGuideScreen({ route, children }: { route: string; children: React.ReactNode }) {
+  const guide = getFeatureGuide(route);
+  const { user } = useAuth();
+  const context = useContext(TourContext);
+  const focused = useIsFocused();
+  const [request, setRequest] = useState(0);
+  const [seen, setSeen] = useState(true);
+  const scroll = useRef<((target: View) => void) | null>(null);
+  const scope = useMemo(() => ({ route, scroll }), [route]);
+  const steps = useMemo(() => guide?.steps.map(step => ({...step, target: featureTarget(route, step.target)})) ?? [], [route, guide]);
+  const role = "feature:" + route;
+  const key = user?.id ? "envizion.guided-tour.v1:" + user.id + ":" + role : null;
+  useEffect(() => {
+    let alive = true;
+    setSeen(true);
+    if (key && guide) void AsyncStorage.getItem(key).then(value => { if (alive) setSeen(!!value); }).catch(() => {});
+    return () => { alive = false; };
+  }, [key, guide]);
+  const scrollTarget = useCallback((target: View) => scroll.current?.(target), []);
+  const onClose = useCallback(() => setSeen(true), []);
+  if (!guide || !context || !user) return <>{children}</>;
+  return <FeatureScopeContext.Provider value={scope}>
+    <View style={{ flex: 1 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={"Quick guide: " + guide.title}
+        accessibilityHint="Optional; opens a step-by-step feature guide"
+        onPress={() => setRequest(value => value + 1)}
+        style={{ minHeight: 44, paddingHorizontal: 18, paddingVertical: 7, backgroundColor: "#34363A", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <Text style={{ flex: 1, color: "#FFFFFF", fontFamily: "DMSans_600SemiBold", fontSize: 13 }}>{seen ? "Quick guide" : "New here? Quick guide"}</Text>
+        <Text style={{ color: "#E4E4E7", fontSize: 13 }}>Learn →</Text>
+      </Pressable>
+      <View style={{ flex: 1 }}>{children}</View>
+      <GuidedTour role={role} steps={steps} enabled={focused} manualRequest={request} featureName={guide.title} scrollTarget={scrollTarget} onClose={onClose} />
+    </View>
+  </FeatureScopeContext.Provider>;
+}
