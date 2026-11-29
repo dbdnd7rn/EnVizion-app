@@ -1,3 +1,4 @@
+import { useFeatureAnchor } from "../GuidedTour";
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -91,6 +92,7 @@ function MeasureChart({
 }
 
 export function VitalsProgressScreen() {
+  const tourAnchor0 = useFeatureAnchor("Refresh vitals progress");
   const { state } = useCare();
   const n = useNav();
   const [unit, setUnit] = useState<TemperatureUnit>("F");
@@ -199,7 +201,7 @@ export function VitalsProgressScreen() {
       {Boolean(customError) && <Text accessibilityRole="alert" style={{ color: C.rose }}>{customError}</Text>}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <Text style={[S.h3, { color: themeForeground("#1C173D") }]}>History</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Refresh vitals progress" onPress={() => setRefreshId(x => x + 1)} style={{ padding: 10, flexDirection: "row", alignItems: "center", gap: 4 }}>
+        <Pressable ref={tourAnchor0} collapsable={false} accessibilityRole="button" accessibilityLabel="Refresh vitals progress" onPress={() => setRefreshId(x => x + 1)} style={{ padding: 10, flexDirection: "row", alignItems: "center", gap: 4 }}>
           <Icon name="refresh" size={17} color={themeForeground("#773895")} />
           <Text style={{ color: themeForeground("#773895") }}>Refresh</Text>
         </Pressable>
