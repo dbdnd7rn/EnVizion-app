@@ -1,3 +1,4 @@
+import { TourReplayButton } from "../GuidedTour";
 import React, { useCallback, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -341,6 +342,7 @@ export function FamilyProfileScreen() {
         }}>
           Your personal information, role and account preferences.
         </Text>
+        <TourReplayButton onOpen={() => n.navigate("Main")} />
       </View>
 
       <FamilyProfileCard>

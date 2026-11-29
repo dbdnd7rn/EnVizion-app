@@ -1,3 +1,4 @@
+import { useFeatureAnchor } from "../GuidedTour";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeAction } from "../themeColors";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -83,6 +84,8 @@ const starters = [
 ] as const;
 
 export function EnVizionAIScreen() {
+  const tourAnchor0 = useFeatureAnchor("Start a new AI conversation");
+  const tourAnchor1 = useFeatureAnchor("Privacy and AI settings");
   const n = useNav();
   const reducedMotion = useAIMotionPreference();
   const { state, dispatch } = useCare();
@@ -267,7 +270,7 @@ export function EnVizionAIScreen() {
             Your care toolkit companion
           </Text>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Start a new AI conversation"
+        <Pressable ref={tourAnchor0} collapsable={false} accessibilityRole="button" accessibilityLabel="Start a new AI conversation"
           disabled={busy||saving} onPress={() => {
             requestId.current += 1;
             dispatch({ type: "conversation-clear" });
@@ -319,7 +322,7 @@ export function EnVizionAIScreen() {
         )}
 
         <View style={[glass(), { padding: settingsOpen ? 17 : 12, gap: settingsOpen ? 12 : 0, backgroundColor: themeBackground("#FBF7FDEB") }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Privacy and AI settings"
+          <Pressable ref={tourAnchor1} collapsable={false} accessibilityRole="button" accessibilityLabel="Privacy and AI settings"
             accessibilityState={{ expanded: settingsOpen }}
             onPress={() => setSettingsOpen(v => !v)}
             style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}>

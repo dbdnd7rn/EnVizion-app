@@ -1,3 +1,4 @@
+import { TourReplayButton } from "../GuidedTour";
 import { themeTint } from "../themeColors";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeIconSurface } from "../themeColors";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -366,6 +367,7 @@ export function ProfileDashboardScreen() {
               icon={item.icon} onPress={() => n.navigate(item.route)} />
           ))}
         </View>
+        <TourReplayButton onOpen={() => n.navigate("Main")} />
         <ProfileEntry title="Notification preferences"
           subtitle="Push updates, quiet hours and alert categories."
           icon="notifications-outline"

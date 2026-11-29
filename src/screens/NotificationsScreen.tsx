@@ -1,3 +1,4 @@
+import { useFeatureAnchor } from "../GuidedTour";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themedStyles, themeSurface } from "../themeColors";
 import React, {
   useEffect,
@@ -241,6 +242,9 @@ function BackgroundGlow() {
 }
 
 export function NotificationsScreen() {
+  const tourAnchor0 = useFeatureAnchor("Show all notifications");
+  const tourAnchor1 = useFeatureAnchor("Mark all notifications read");
+  const tourAnchor2 = useFeatureAnchor("Notification preferences");
   const n = useNav();
   const { state, refresh: refreshCare } = useCare();
   const {
@@ -397,7 +401,7 @@ export function NotificationsScreen() {
               Notifications
             </Text>
 
-            <Pressable
+            <Pressable ref={tourAnchor2} collapsable={false}
               accessibilityRole="button"
               accessibilityLabel="Notification preferences"
               onPress={() => n.navigate("NotificationSettings")}
@@ -428,7 +432,7 @@ export function NotificationsScreen() {
 
           <View style={styles.controlsRow}>
             <View style={[styles.segmented, glassShadow]}>
-              <Pressable
+              <Pressable ref={tourAnchor0} collapsable={false}
                 accessibilityRole="button"
                 accessibilityState={{ selected: filter === "all" }}
                 accessibilityLabel="Show all notifications"
@@ -502,7 +506,7 @@ export function NotificationsScreen() {
           </View>
 
           <View style={styles.markRow}>
-            <Pressable
+            <Pressable ref={tourAnchor1} collapsable={false}
               accessibilityRole="button"
               accessibilityLabel="Mark all notifications read"
               accessibilityState={{

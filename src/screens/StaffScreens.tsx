@@ -1,3 +1,5 @@
+import { STAFF_TOUR } from "../guidedTourSteps";
+import { TourAnchor, TourReplayButton, GuidedTour } from "../GuidedTour";
 import { themeForeground, themeSurface } from "../themeColors";
 import { themeAction } from "../themeColors";
 import { useAppearance } from "../appearance";
@@ -513,10 +515,12 @@ export function StaffWorkspaceScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <View style={{ width: "100%", maxWidth: 1000, alignSelf: "center", gap: 21 }}>
+        <GuidedTour role={"staff-" + member.role} steps={STAFF_TOUR} />
+        <TourReplayButton />
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <Brand />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <NotificationBell onPress={() => n.navigate("Notifications")} />
+            <TourAnchor id="staff-notifications"><NotificationBell onPress={() => n.navigate("Notifications")} /></TourAnchor>
             <View style={{
               width: 43, height: 43, borderRadius: 23, borderWidth: 2,
               borderColor: dark ? "#735693" : "#EBDDFA",
@@ -615,9 +619,9 @@ export function StaffWorkspaceScreen() {
                 width: 4, height: 25, borderRadius: 3,
                 backgroundColor: dark ? "#C69AFA" : "#B962ED",
               }} />
-              <Text style={{ fontFamily: "DMSans_700Bold", fontSize: narrow ? 19 : 22, color: ink }}>
+              <TourAnchor id="staff-operations"><Text style={{ fontFamily: "DMSans_700Bold", fontSize: narrow ? 19 : 22, color: ink }}>
                 Live operations
-              </Text>
+              </Text></TourAnchor>
             </View>
             <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 11.5, color: muted }}>
               {member.role === "admin" ? "Admin access" : member.role === "advocate" ? "Advocate access" : "Support access"}
@@ -647,9 +651,9 @@ export function StaffWorkspaceScreen() {
           borderColor: border, gap: 15,
         }}>
           <View style={{ gap: 4 }}>
-            <Text style={{ fontFamily: "DMSans_700Bold", fontSize: narrow ? 20 : 22, color: ink }}>
+            <TourAnchor id="staff-quick-access"><Text style={{ fontFamily: "DMSans_700Bold", fontSize: narrow ? 20 : 22, color: ink }}>
               Quick access
-            </Text>
+            </Text></TourAnchor>
             <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 12.5, color: muted }}>
               Everything you need to manage and support.
             </Text>

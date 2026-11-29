@@ -1,3 +1,4 @@
+import { FeatureTarget } from "../GuidedTour";
 import { themeBorder, artworkColor, themeSurface, themeIconSurface } from "../themeColors";
 import { themeBackground, themeForeground, themeShadow, themeAction } from "../themeColors";
 import React, { useEffect, useRef, useState } from "react";
@@ -1235,7 +1236,7 @@ export function TrackerScreen({
               NEW OBSERVATION
             </Text>
 
-            <Pressable
+            <FeatureTarget label="Track progress"><Pressable
               accessibilityRole="button"
               accessibilityLabel="Track progress"
               onPress={() => n.navigate("VitalsProgress")}
@@ -1261,7 +1262,7 @@ export function TrackerScreen({
                 Track progress
               </Text>
               <Icon name="chevron-forward" size={15} color={themeForeground("#7C3AA0")} />
-            </Pressable>
+            </Pressable></FeatureTarget>
           </View>
 
           <View
@@ -1415,7 +1416,7 @@ export function TrackerScreen({
             </Text>
           )}
 
-          <Pressable
+          <FeatureTarget label="Save observation"><Pressable
             accessibilityRole="button"
             accessibilityLabel="Save observation"
             accessibilityState={{ disabled: saving || readOnly }}
@@ -1451,7 +1452,7 @@ export function TrackerScreen({
             >
               {saving ? "Saving observation…" : "Save observation"}
             </Text>
-          </Pressable>
+          </Pressable></FeatureTarget>
         </Card>
 
         <View style={S.between}>
@@ -3155,11 +3156,11 @@ export function AppointmentScreen() {
 
   return (
     <Page>
-      <Heading
+      <FeatureTarget label="appointment-guide"><Heading
         eyebrow="MAKE ROOM FOR YOUR QUESTIONS"
         title="Walk in feeling prepared"
         body="Keep the important things together for your next appointment."
-      />
+      /></FeatureTarget>
       {readOnly && <ReadOnlyCareNotice />}
       <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
         <View style={S.row}>

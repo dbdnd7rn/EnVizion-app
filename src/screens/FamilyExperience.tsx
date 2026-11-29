@@ -1,3 +1,5 @@
+import { FeatureTarget } from "../GuidedTour";
+import { TourReplayButton } from "../GuidedTour";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {AccessibilityInfo,ActivityIndicator,Animated,Pressable,Text,TextInput,View,useWindowDimensions,Platform} from "react-native";
 import {useFocusEffect} from "@react-navigation/native";
@@ -285,8 +287,8 @@ export function FamilyUpdatesScreen(){
   },[state.careRecipientId]));
   const selectedReports=reports.filter(x=>x.period===section);
   return <Page>
-    <FamilyHeading eyebrow="FAMILY CARE OVERVIEW" title="Stay close to their care."
-      description="Daily routines, weekly progress, and messages approved for family sharing."/>
+    <FeatureTarget label="Stay close to their care."><FamilyHeading eyebrow="FAMILY CARE OVERVIEW" title="Stay close to their care."
+      description="Daily routines, weekly progress, and messages approved for family sharing."/></FeatureTarget>
     <View style={{flexDirection:"row",gap:7}}>
       {([
         ["daily","Daily Care"],["weekly","Weekly Summary"],["caregiver","Caregiver Updates"],
@@ -357,8 +359,8 @@ export function FamilyAppointmentsScreen(){
     <Text style={S.small}>{x.location||"Location to be confirmed"}</Text>
   </FamilyCard>;
   return <Page>
-    <FamilyHeading eyebrow="SHARED APPOINTMENTS" title="Looking ahead."
-      description="Only visits explicitly shared by the care team appear here. Private appointment notes and questions stay protected."/>
+    <FeatureTarget label="Looking ahead."><FamilyHeading eyebrow="SHARED APPOINTMENTS" title="Looking ahead."
+      description="Only visits explicitly shared by the care team appear here. Private appointment notes and questions stay protected."/></FeatureTarget>
     {loading||error||!items.length?<FamilyStatus loading={loading} error={error}
       empty="No appointments have been shared with you yet."/>:<>
       <Text style={S.h2}>Upcoming visits</Text>
@@ -406,6 +408,7 @@ export function FamilyHelpScreen(){
     finally{setBusy(false);}
   }
   return <Page>
+    <TourReplayButton />
     <FamilyHeading eyebrow="FAMILY SUPPORT" title="Little acts, big difference."
       description="Let the caregivers know how you can help with everyday, non-medical activities."/>
     <FamilyCard>

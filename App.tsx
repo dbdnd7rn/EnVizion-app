@@ -7,8 +7,9 @@ import {
   Text,
   View,
 } from "react-native";
-import { NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
-import { AppearanceProvider, themedScreen, useAppearance } from "./src/appearance";
+import { ContextualGuideScreen, GuidedTabBar, GuidedTourProvider, TourAnchor } from "./src/GuidedTour";
+import { useIsFocused, useRoute, NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
+import { AppearanceProvider, themedScreen as baseThemedScreen, useAppearance } from "./src/appearance";
 import { themeBackground, themeAction, themeForeground } from "./src/themeColors";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -118,14 +119,29 @@ import {
 } from "./src/screens/SupportScreens";
 import { WellnessScreen } from "./src/screens/WellnessScreen";
 
+const guidedScreens = new WeakMap<React.ComponentType<any>, React.ComponentType<any>>();
+function themedScreen<P extends object>(Screen: React.ComponentType<P>): React.ComponentType<P> {
+  const cached = guidedScreens.get(Screen);
+  if (cached) return cached as React.ComponentType<P>;
+  const Themed = baseThemedScreen(Screen);
+  const Guided = (props: P) => {
+    const route = useRoute();
+    return <ContextualGuideScreen route={route.name}><Themed {...props} /></ContextualGuideScreen>;
+  };
+  Guided.displayName = "Guided" + (Screen.displayName || Screen.name || "Screen");
+  guidedScreens.set(Screen, Guided);
+  return Guided;
+}
 const Stack = createNativeStackNavigator<RootStack>();
 const StaffStack = createNativeStackNavigator<RootStack>();
 const Tab = createBottomTabNavigator<Tabs>();
 
 function PatientTabs() {
+  const focused = useIsFocused();
   const { dark } = useAppearance();
   return (
     <Tab.Navigator
+      tabBar={props => <GuidedTabBar {...props} enabled={focused} />}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarHideOnKeyboard: true,
@@ -140,7 +156,7 @@ function PatientTabs() {
         },
         tabBarItemStyle: { paddingVertical: 1 },
         tabBarLabelStyle: { fontFamily: "DMSans_600SemiBold", fontSize: 10.5, marginTop: 1 },
-        tabBarIcon: ({ color, focused }) => <View style={{
+        tabBarIcon: ({ color, focused }) => <TourAnchor id={"tab:" + route.name} style={{
           width: 40, height: 32, borderRadius: 17, justifyContent: "center", alignItems: "center",
           backgroundColor: focused ? themeBackground("#F0E2F8") : "transparent",
         }}>
@@ -152,7 +168,7 @@ function PatientTabs() {
               PatientProfile: focused ? "person" : "person-outline",
             } as Record<string, string>)[route.name] || "ellipse-outline"}
             color={color} size={21}/>
-        </View>,
+        </TourAnchor>,
       })}>
       <Tab.Screen name="PatientHome" component={themedScreen(PatientHomeScreen)} options={{ tabBarLabel: "Home" }}/>
       <Tab.Screen name="PatientCare" component={themedScreen(PatientCareHubScreen)} options={{ tabBarLabel: "My Care" }}/>
@@ -164,8 +180,9 @@ function PatientTabs() {
 
 /** Same bottom navigation, fonts and theme as the main caregiver experience, with only family-authorized tools. */
 function FamilyTabs(){
+  const focused=useIsFocused();
   const {dark}=useAppearance();
-  return <Tab.Navigator screenOptions={({route})=>({
+  return <Tab.Navigator tabBar={props => <GuidedTabBar {...props} enabled={focused} />} screenOptions={({route})=>({
     headerShown:false,
     tabBarHideOnKeyboard:true,
     tabBarActiveTintColor:C.purple,
@@ -180,14 +197,14 @@ function FamilyTabs(){
     },
     tabBarItemStyle:{paddingVertical:2},
     tabBarLabelStyle:{fontFamily:"DMSans_600SemiBold",fontSize:10,marginTop:2},
-    tabBarIcon:({color,focused})=><Icon
+    tabBarIcon:({color,focused})=><TourAnchor id={'tab:' + route.name}><Icon
       name={({
         FamilyHome:focused?"home":"home-outline",
         FamilyUpdates:focused?"grid":"grid-outline",
         FamilyChat:focused?"chatbubbles":"chatbubbles-outline",
         FamilyHelp:focused?"heart":"heart-outline",
       } as Record<string,string>)[route.name]||"ellipse-outline"}
-      color={color} size={23}/>,
+      color={color} size={23}/></TourAnchor>,
   })}>
     <Tab.Screen name="FamilyHome" component={themedScreen(FamilyHomeScreen)} options={{tabBarLabel:"Home"}}/>
     <Tab.Screen name="FamilyUpdates" component={themedScreen(FamilyUpdatesScreen)} options={{tabBarLabel:"Updates"}}/>
@@ -197,12 +214,14 @@ function FamilyTabs(){
 }
 
 function MainTabs() {
+  const focused = useIsFocused();
   const { dark } = useAppearance();
   const { state } = useCare();
   if (state.accessRole === "patient") return <PatientTabs />;
   if (state.accessRole === "viewer") return <FamilyTabs />;
   return (
     <Tab.Navigator
+      tabBar={props => <GuidedTabBar {...props} enabled={focused} />}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: C.purple,
@@ -230,7 +249,7 @@ function MainTabs() {
           marginTop: 2,
         },
         tabBarIcon: ({ color, focused }) => (
-          <Icon
+          <TourAnchor id={"tab:" + route.name}><Icon
             name={( 
               {
                 Home: focused ? "home" : "home-outline",
@@ -241,7 +260,7 @@ function MainTabs() {
             }
             color={color}
             size={23}
-          />
+          /></TourAnchor>
         ),
       })}
     >
@@ -325,7 +344,7 @@ function SignedInApp({ reducedMotion }: { reducedMotion: boolean }) {
     <NotificationsProvider>
       <CareProvider>
         <CarePresenceProvider>
-          <SignedInNavigation reducedMotion={reducedMotion} />
+          <GuidedTourProvider><SignedInNavigation reducedMotion={reducedMotion} /></GuidedTourProvider>
         </CarePresenceProvider>
       </CareProvider>
     </NotificationsProvider>
@@ -992,7 +1011,7 @@ function AuthGate({ reducedMotion }: { reducedMotion: boolean }) {
     );
   }
 
-  if (staff) return <StaffSignedInApp reducedMotion={reducedMotion} />;
+  if (staff) return <GuidedTourProvider><StaffSignedInApp reducedMotion={reducedMotion} /></GuidedTourProvider>;
 
   return (
     <ProfileAvatarProvider>

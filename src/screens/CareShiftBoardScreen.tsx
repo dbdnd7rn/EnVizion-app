@@ -1,3 +1,4 @@
+import { useFeatureAnchor } from "../GuidedTour";
 import { themeBackground, themeBorder, themeShadow, artworkColor, themeIconSurface, themeSurface } from "../themeColors";
 import { themeForeground } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -449,6 +450,8 @@ function ShiftTab({
 }
 
 export function CareShiftBoardScreen() {
+  const tourAnchor0 = useFeatureAnchor("Open notifications");
+  const tourAnchor1 = useFeatureAnchor("Open active care profile");
   const n = useNav();
   const { state } = useCare();
   const { setActivity } = useCarePresence();
@@ -1167,7 +1170,7 @@ export function CareShiftBoardScreen() {
             Caregiver shift board
           </Text>
 
-          <Pressable
+          <Pressable ref={tourAnchor0} collapsable={false}
             accessibilityRole="button"
             accessibilityLabel="Open notifications"
             onPress={() => n.navigate("Notifications")}
@@ -1273,7 +1276,7 @@ export function CareShiftBoardScreen() {
         </ShiftReveal>
 
         <ShiftReveal delay={55}>
-          <Pressable
+          <Pressable ref={tourAnchor1} collapsable={false}
             accessibilityRole="button"
             accessibilityLabel="Open active care profile"
             onPress={() => n.navigate("CareTeam")}

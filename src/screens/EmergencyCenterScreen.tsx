@@ -1,3 +1,4 @@
+import { FeatureTarget } from "../GuidedTour";
 import { themeForeground, themeBorder, themeShadow, themeTint } from "../themeColors";
 import { themeBackground, themeAction, themeSurface, themeIconSurface } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1092,7 +1093,7 @@ export function EmergencyCenterScreen() {
         </View>
       </View>
 
-      <Pressable
+      <FeatureTarget label="Emergency alert"><Pressable
         accessibilityRole="button"
         accessibilityLabel="Emergency alert"
         accessibilityHint="Open emergency warning-sign guidance. EnVizion does not automatically notify responders."
@@ -1154,7 +1155,7 @@ export function EmergencyCenterScreen() {
           </Text>
         </View>
         <Icon name="chevron-forward-outline" size={23} color={themeForeground("#D63A56")} />
-      </Pressable>
+      </Pressable></FeatureTarget>
 
       <View style={{ flexDirection: "row", gap: 10 }}>
         <SmallStatusCard

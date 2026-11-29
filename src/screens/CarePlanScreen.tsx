@@ -1,3 +1,4 @@
+import { FeatureTarget } from "../GuidedTour";
 import { themeBackground, themeBorder, themeShadow, artworkColor, themeSurface } from "../themeColors";
 import { themeForeground } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -864,7 +865,7 @@ export function CarePlanScreen() {
           />
           <View style={{ padding: 22, gap: 20 }}>
             <View style={{ gap: 4 }}>
-              <Text
+              <FeatureTarget label="Today’s plan"><Text
                 style={{
                   fontFamily: "DMSans_700Bold",
                   fontSize: 10,
@@ -874,7 +875,7 @@ export function CarePlanScreen() {
                 }}
               >
                 Today’s plan
-              </Text>
+              </Text></FeatureTarget>
               <Text
                 style={{
                   fontFamily: "Lora_500Medium",
@@ -948,10 +949,10 @@ export function CarePlanScreen() {
 
       <Entrance delay={165} reducedMotion={reducedMotion}>
         <View style={{ gap: 13 }}>
-          <SectionHeading
+          <FeatureTarget label="Today’s care"><SectionHeading
             title="Today’s care"
             meta={`${today.length} ${today.length === 1 ? "routine" : "routines"}`}
-          />
+          /></FeatureTarget>
 
           {loading ? (
             <Card style={{ alignItems: "center", paddingVertical: 28 }}>
@@ -1375,10 +1376,10 @@ export function CarePlanScreen() {
 
       <Entrance delay={210} reducedMotion={reducedMotion}>
         <View style={{ gap: 13 }}>
-          <SectionHeading
+          <FeatureTarget label="Active plan library"><SectionHeading
             title="Active plan library"
             meta={`${items.length} active`}
-          />
+          /></FeatureTarget>
 
           {loading ? null : !items.length ? (
             <View

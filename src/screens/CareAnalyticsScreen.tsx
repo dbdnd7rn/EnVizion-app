@@ -1,3 +1,4 @@
+import { useFeatureAnchor } from "../GuidedTour";
 import { themeBackground, themeForeground, themeBorder, themeTint, artworkColor, themeSurface } from "../themeColors";
 import { themeShadow } from "../themeColors";
 import React, {
@@ -531,6 +532,8 @@ function AccordionHeader({
 }
 
 export function CareAnalyticsScreen() {
+  const tourAnchor0 = useFeatureAnchor("Previous reporting week");
+  const tourAnchor1 = useFeatureAnchor("Create PDF report for selected week");
   const n = useNav();
   const { state } = useCare();
   const careRecipientId = state.careRecipientId;
@@ -907,7 +910,7 @@ export function CareAnalyticsScreen() {
               gap: 13,
             }}
           >
-            <Pressable
+            <Pressable ref={tourAnchor0} collapsable={false}
               accessibilityRole="button"
               accessibilityLabel="Previous reporting week"
               disabled={loading}
@@ -1510,7 +1513,7 @@ export function CareAnalyticsScreen() {
                 </View>
               </View>
 
-              <Pressable
+              <Pressable ref={tourAnchor1} collapsable={false}
                 accessibilityRole="button"
                 accessibilityLabel="Create PDF report for selected week"
                 accessibilityState={{ disabled: viewer || exporting }}

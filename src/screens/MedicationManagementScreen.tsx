@@ -1,3 +1,4 @@
+import { FeatureTarget } from "../GuidedTour";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeTint, artworkColor } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Platform, Pressable, Text, TextInput, View } from "react-native";
@@ -841,16 +842,16 @@ export function MedicationManagementScreen() {
         </MotionBlock>
 
         <MotionBlock reducedMotion={reducedMotion} delay={120}>
-          <MedicationSummaryPanel
+          <FeatureTarget label="Medication summary"><MedicationSummaryPanel
             activeCount={active.length}
             refillCount={refillAttention.length}
             latestReview={latestReconciliation}
-          />
+          /></FeatureTarget>
         </MotionBlock>
       </View>
 
       <MotionBlock reducedMotion={reducedMotion} delay={150}>
-        <Pressable
+        <FeatureTarget label="Add medication"><Pressable
           accessibilityRole="button"
           disabled={readOnly || busyId !== null}
           onPress={() => startEdit()}
@@ -892,7 +893,7 @@ export function MedicationManagementScreen() {
           <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 16, color: themeForeground("#FFFFFF") }}>
             Add medication
           </Text>
-        </Pressable>
+        </Pressable></FeatureTarget>
       </MotionBlock>
 
       {Boolean(message) && (
@@ -902,7 +903,7 @@ export function MedicationManagementScreen() {
       )}
 
       <MotionBlock reducedMotion={reducedMotion} delay={185}>
-        <Text
+        <FeatureTarget label="Medication list"><Text
           accessibilityRole="header"
           style={{
             fontFamily: "Lora_500Medium",
@@ -913,7 +914,7 @@ export function MedicationManagementScreen() {
           }}
         >
           Medication list
-        </Text>
+        </Text></FeatureTarget>
       </MotionBlock>
 
       <MotionBlock reducedMotion={reducedMotion} delay={190}>

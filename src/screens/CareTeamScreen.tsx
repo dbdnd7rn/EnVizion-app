@@ -1,3 +1,4 @@
+import { FeatureTarget } from "../GuidedTour";
 import { themeAction } from "../themeColors";
 import { themeBorder, themeShadow, themeSurface } from "../themeColors";
 import { themeBackground, themeForeground, themeIconSurface } from "../themeColors";
@@ -378,7 +379,7 @@ export function CareTeamScreen() {
           </View>
         )}
         <View style={{flex:1,gap:5}}>
-          <Text style={[S.eyebrow,{color:themeForeground(P),letterSpacing:1.5}]}>ACTIVE CARE PROFILE</Text>
+          <FeatureTarget label="ACTIVE CARE PROFILE"><Text style={[S.eyebrow,{color:themeForeground(P),letterSpacing:1.5}]}>ACTIVE CARE PROFILE</Text></FeatureTarget>
           <Text numberOfLines={2} style={{fontFamily:"DMSans_700Bold",fontSize:23,
             color:themeForeground(INK)}}>{state.careRecipientName||"Care profile"}</Text>
           <Text style={{fontFamily:"DMSans_600SemiBold",fontSize:12.5,
