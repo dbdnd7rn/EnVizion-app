@@ -60,7 +60,7 @@ export type RootStack = {
   Handoff: undefined;
   TeamConversation: undefined;
   Appointments: undefined;
-  DoctorVisitCompanion: undefined;
+  DoctorVisitCompanion: { learningQuestion?: string } | undefined;
   Transition: undefined;
   Specialists: undefined;
   Specialist: {
