@@ -422,9 +422,9 @@ export function EnVizionAIScreen() {
                 }}/>
             )}
             {item.role === "assistant" && item.learning && (
-              <ActionButton title={item.learning.guideId ? "Open published guide" : "Browse learning library"} icon="book-outline" secondary
+              <ActionButton title={item.learning.guideId ? "Open published guide" : item.learning.topicId ? "Open condition resources" : "Browse learning library"} icon="book-outline" secondary
                 onPress={() => {
-                  const guideId = item.learning?.guideId;
+                  const guideId = item.learning?.guideId ?? item.learning?.topicId;
                   if (guideId) n.navigate("Guide", { id: guideId });
                   else n.navigate("Main", { screen: "Library" });
                 }} />
