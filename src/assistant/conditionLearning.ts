@@ -9,13 +9,26 @@ const normalize = (value: string) => value.toLowerCase().replace(/[’']/g, "").
 const topics = [
   { label: "COPD", aliases: ["copd", "chronic obstructive pulmonary disease", "living with copd"], match: /\bcopd\b|chronic obstructive pulmonary disease/i },
   { label: "CHF", aliases: ["chf", "heart failure", "congestive heart failure", "understanding heart failure"], match: /\bchf\b|heart failure/i },
-  { label: "Diabetes", aliases: ["diabetes", "type 1 diabetes", "type 2 diabetes"], match: /diabetes/i },
-  { label: "Kidney disease", aliases: ["kidney disease", "kidney health", "kidney failure", "renal failure", "dialysis", "renal failure and dialysis"], match: /kidney|renal failure|dialysis/i },
-  { label: "Stroke", aliases: ["stroke", "stroke recovery", "tia", "transient ischemic attack", "after a stroke or tia", "stroke and tia"], match: /\bstroke\b|\btia\b|transient ischemic attack/i },
-  { label: "Dementia", aliases: ["dementia", "alzheimers", "alzheimers disease", "memory care", "memory and neurological care", "memory & neurological care"], match: /dementia|alzheimer|memory/i },
+  { label: "Diabetes", aliases: ["diabetes"], match: /diabetes/i },
+  { label: "Type 1 diabetes", aliases: ["type 1 diabetes"], match: /type[ -]?1 diabetes/i },
+  { label: "Type 2 diabetes", aliases: ["type 2 diabetes"], match: /type[ -]?2 diabetes/i },
+  { label: "Kidney disease", aliases: ["kidney disease", "kidney health"], match: /kidney|renal/i },
+  { label: "Renal failure", aliases: ["kidney failure", "renal failure"], match: /kidney failure|renal failure/i },
+  { label: "Dialysis", aliases: ["dialysis", "renal failure and dialysis"], match: /dialysis/i },
+  { label: "Stroke", aliases: ["stroke", "stroke recovery", "after a stroke or tia", "stroke and tia"], match: /\bstroke\b/i },
+  { label: "TIA", aliases: ["tia", "transient ischemic attack"], match: /\btia\b|transient ischemic attack/i },
+  { label: "Dementia", aliases: ["dementia"], match: /dementia/i },
+  { label: "Alzheimer’s disease", aliases: ["alzheimers", "alzheimers disease", "alzheimer disease"], match: /alzheimer/i },
+  { label: "Memory care", aliases: ["memory care", "memory and neurological care", "memory & neurological care"], match: /memory/i },
   { label: "Parkinson’s disease", aliases: ["parkinsons", "parkinsons disease", "parkinson disease"], match: /parkinson/i },
 ];
 function topicFor(value: string) { return topics.find(t => t.aliases.includes(normalize(value))); }
+
+export function learningPromptForGuide(guide: Pick<LearningGuide, "id" | "title">) {
+  const explicit = topicFor(guide.title) ?? topicFor(guide.id);
+  const inferred = topics.find(t => t.match.test(guide.title + " " + guide.id));
+  return explicit || inferred ? "Learn about " + (explicit ?? inferred)!.label : "Browse condition guides";
+}
 
 export function parseLearningRequest(message: string): Request | null {
   const text = normalize(message).replace(/[?!.]+$/, "").trim();
