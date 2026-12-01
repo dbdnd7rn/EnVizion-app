@@ -21,6 +21,7 @@ import {
 import { loadPublishedGuides, type ClinicalContentRecord } from "../clinicalContent";
 import { ConditionArtwork } from "../components/ConditionArtwork";
 import { focusAreas, matchesFocus, type FocusId } from "../conditionJourney";
+import { conditionTopics } from "../conditionReferences";
 import { NotificationBell } from "../notifications";
 import { ProfileAvatar } from "../profileAvatar";
 import { findCareTools, type CareToolScope, type CareToolSort } from "../careToolSearch";
@@ -2625,8 +2626,9 @@ export function LibraryScreen() {
   const conditions = filtered.filter((g) => g.category === "Condition guide" && matchesFocus(g, focus))
     .sort((a, b) => Number(b.id === "copd") - Number(a.id === "copd") || a.title.localeCompare(b.title));
   const popular = filtered.filter((g) => g.category !== "Condition guide" && !focus.length);
+  const externalTopics = filter === "Saved" ? [] : conditionTopics.filter(t => !guides.some(g => g.id === t.id) && matchesFocus(t, focus) && (t.title + " " + t.id + " " + t.keywords).toLowerCase().includes(search));
   const showExplore = filter === "All" && !search && !focus.length;
-  function guideTile(guide: ClinicalContentRecord) {
+  function guideTile(guide: { id:string;title:string;icon:string;readTime?:string;url?:string;category?:string }) {
     return (
       <Pressable key={guide.id} accessibilityRole="button" accessibilityLabel={"Open " + guide.title}
         onPress={() => n.navigate("Guide", { id: guide.id })}
@@ -2638,8 +2640,8 @@ export function LibraryScreen() {
         <ConditionArtwork id={guide.id} title={guide.title} icon={guide.icon} size={66} />
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <Text style={[S.h3, { fontSize: 16 }]}>{guide.title}</Text>
-          <Text style={S.small}>{guide.readTime}{guide.url ? " · Reference available" : ""}</Text>
-          {guide.category === "Condition guide" && <Text style={[S.small, { color: themeForeground("#74328F") }]}>Learn · Track · Plan</Text>}
+          <Text style={S.small}>{guide.readTime ?? "External learning & care tools"}{guide.url ? " · Reference available" : ""}</Text>
+          {(guide.category === "Condition guide" || !guide.category) && <Text style={[S.small, { color: themeForeground("#74328F") }]}>Learn · Track · Plan</Text>}
         </View>
         <Icon name={state.saved.includes(guide.id) ? "bookmark" : "chevron-forward"} size={19} />
       </Pressable>
@@ -2707,7 +2709,7 @@ export function LibraryScreen() {
               <Icon name={selected?"checkmark-circle":"ellipse-outline"} size={22}/>
             </Pressable>;
           })}
-          {!!focus.length && <Txt style={S.small}>{conditions.length} matching published {conditions.length === 1 ? "guide" : "guides"}</Txt>}
+          {!!focus.length && <Txt style={S.small}>{conditions.length + externalTopics.length} matching topics</Txt>}
         </View>}
 
         <Row title="Ask EnVizion Assistant" subtitle="Get help with the toolkit and prepare care questions" icon="sparkles-outline" onPress={() => n.navigate("Assistant")} />
@@ -2722,7 +2724,11 @@ export function LibraryScreen() {
               <Section title="Explore health conditions" />
               {conditions.map(guideTile)}
             </>}
-            {showExplore && !conditions.length && !message && <Card>
+            {externalTopics.length > 0 && <>
+              <Section title={conditions.length ? "More condition topics" : "Explore health conditions"} />
+              {externalTopics.map(topic => guideTile(topic))}
+            </>}
+            {showExplore && !conditions.length && !externalTopics.length && !message && <Card>
               <Text style={S.h3}>Condition guides</Text>
               <Txt>Guides will appear here after clinical review and publication.</Txt>
             </Card>}
@@ -2730,9 +2736,9 @@ export function LibraryScreen() {
               <Section title={filter === "Saved" ? "Other saved guides" : "More caregiver guides"} />
               {popular.map((guide) => guideTile(guide))}
             </>}
-            {!(conditions.length || popular.length) && !showExplore && !message && <Card>
+            {!(conditions.length || popular.length || externalTopics.length) && !showExplore && !message && <Card>
               <Text style={S.h3}>{filter === "Saved" ? "No saved guides found" : "No guides found"}</Text>
-              <Txt>Try another focus area, clear the search or browse all published guides. New education appears after clinical publication.</Txt>
+              <Txt>Try another focus area or clear the search.</Txt>
             </Card>}
           </View>}
         <Section title="References & visit support" />
