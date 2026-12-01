@@ -20,7 +20,7 @@ jobs:
           node --input-type=module <<'EOF'
           import fs from 'node:fs';
           const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
-          pkg.overrides={...pkg.overrides,"node-forge":"1.4.4","glob":"14.0.7","minimatch":"11.0.10"};
+          pkg.overrides={...pkg.overrides,"node-forge":"1.4.4","glob":"14.0.7","minimatch":"11.0.10","cross-spawn":"7.1.0"};
           fs.writeFileSync('package.json',JSON.stringify(pkg,null,2)+'\n');
           EOF
           cp package-lock.json /tmp/envizion-original-lock.json
