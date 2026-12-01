@@ -1,5 +1,7 @@
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeAction } from "../themeColors";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useRoute, type RouteProp } from "@react-navigation/native";
+import type { RootStack } from "../navigation";
 import {
   ActivityIndicator, Dimensions, Keyboard, Platform, Pressable, ScrollView,
   Switch, Text, TextInput, View,
@@ -85,11 +87,14 @@ const starters = [
 
 export function EnVizionAIScreen() {
   const n = useNav();
+  const route = useRoute<RouteProp<RootStack, "Assistant">>();
+  const learningPrompt = route.params?.learningPrompt;
   const reducedMotion = useAIMotionPreference();
   const { state, dispatch } = useCare();
   const scroll = useRef<ScrollView>(null);
   const [keyboardInset, setKeyboardInset] = useState(0);
-  const [draftText, setDraftText] = useState("");
+  const [draftText, setDraftText] = useState(learningPrompt ?? "");
+  useEffect(() => { if (learningPrompt) setDraftText(learningPrompt); }, [learningPrompt]);
   const [careDataAllowed, setCareDataAllowed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profilePrompt, setProfilePrompt] = useState<string | null>(null);
