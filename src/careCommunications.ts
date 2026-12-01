@@ -128,6 +128,19 @@ export async function loadCareCommunications(
   return (data ?? []).map(mapCommunication);
 }
 
+/** The condition journey reads only the selected profile's explicitly tagged notes. */
+export async function loadConditionObservations(careRecipientId: string, tag: string): Promise<CareCommunication[]> {
+  const { data, error } = await supabase
+    .from("care_communications")
+    .select(selectFields)
+    .eq("care_recipient_id", careRecipientId)
+    .eq("tag", tag)
+    .order("occurred_at", { ascending: false })
+    .limit(20);
+  if (error) throw error;
+  return (data ?? []).map(mapCommunication);
+}
+
 export async function createCareCommunication(
   careRecipientId: string,
   input: CareCommunicationInput,
