@@ -42,7 +42,8 @@ export function parseLearningRequest(message: string): Request | null {
     const match = text.match(pattern);
     if (match && topicFor(match[1])) return { mode, topic: match[1] };
   }
-  if (topicFor(text)) return { mode: "overview", topic: text };
+  // Bare stroke/TIA may describe an emergency; require explicit education wording.
+  if (topicFor(text) && !/\bstroke\b|\btia\b|transient ischemic attack/.test(text)) return { mode: "overview", topic: text };
   return null; // symptoms, diagnosis, treatment and open-ended clinical requests remain with the existing assistant.
 }
 
