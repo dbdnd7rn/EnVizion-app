@@ -1,5 +1,7 @@
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeAction } from "../themeColors";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useRoute, type RouteProp } from "@react-navigation/native";
+import type { RootStack } from "../navigation";
 import {
   ActivityIndicator, Dimensions, Keyboard, Platform, Pressable, ScrollView,
   Switch, Text, TextInput, View,
@@ -76,6 +78,7 @@ function Editable({ label, value, onChange, multiline = false }: {
 }
 
 const starters = [
+  { icon: "book-outline", title: "Learn about a condition", prompt: "Browse condition guides" },
   { icon: "heart-outline", title: "Check in with me", prompt: "Check in with me" },
   { icon: "stats-chart-outline", title: "My care rhythm", prompt: "Show care trends" },
   { icon: "calendar-outline", title: "Set a reminder", prompt: "Help me create a reminder. Ask me for its date, time and description." },
@@ -84,11 +87,14 @@ const starters = [
 
 export function EnVizionAIScreen() {
   const n = useNav();
+  const route = useRoute<RouteProp<RootStack, "Assistant">>();
+  const learningPrompt = route.params?.learningPrompt;
   const reducedMotion = useAIMotionPreference();
   const { state, dispatch } = useCare();
   const scroll = useRef<ScrollView>(null);
   const [keyboardInset, setKeyboardInset] = useState(0);
-  const [draftText, setDraftText] = useState("");
+  const [draftText, setDraftText] = useState(learningPrompt ?? "");
+  useEffect(() => { if (learningPrompt) setDraftText(learningPrompt); }, [learningPrompt]);
   const [careDataAllowed, setCareDataAllowed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profilePrompt, setProfilePrompt] = useState<string | null>(null);
@@ -187,7 +193,7 @@ export function EnVizionAIScreen() {
         includeCareData,
       });
       if (id !== requestId.current) return;
-      dispatch({ type: "conversation-turn", messages: [{ ...makeMessage("assistant", response.reply), resource: response.resource, trends: response.trends, suggestions: response.suggestions }] });
+      dispatch({ type: "conversation-turn", messages: [{ ...makeMessage("assistant", response.reply), resource: response.resource, learning: response.learning, trends: response.trends, suggestions: response.suggestions }] });
       if (response.action) setPending(response.action);
     } catch (error) {
       if (id !== requestId.current) return;
@@ -414,6 +420,14 @@ export function EnVizionAIScreen() {
                   setPending(null);
                   void send(question, false, true);
                 }}/>
+            )}
+            {item.role === "assistant" && item.learning && (
+              <ActionButton title={item.learning.guideId ? "Open published guide" : item.learning.topicId ? "Open condition resources" : "Browse learning library"} icon="book-outline" secondary
+                onPress={() => {
+                  const guideId = item.learning?.guideId ?? item.learning?.topicId;
+                  if (guideId) n.navigate("Guide", { id: guideId });
+                  else n.navigate("Main", { screen: "Library" });
+                }} />
             )}
             {item.role === "assistant" && item.resource && (
               <ActionButton title={item.resource.label} icon="arrow-forward-outline" secondary

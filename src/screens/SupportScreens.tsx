@@ -9,6 +9,11 @@ import { useCare } from "../store";
 import { specialists, trustedResources } from "../content";
 import { SpecialistArtwork, SPECIALIST_PALETTES, SPECIALIST_QUESTIONS, SPECIALIST_NOTES } from "../components/SpecialistArtwork";
 import { loadPublishedGuide, type ClinicalContentRecord } from "../clinicalContent";
+import { ConditionArtwork } from "../components/ConditionArtwork";
+import { ConditionObservation } from "../components/ConditionObservation";
+import { conditionTrackers, isQuestionSection } from "../conditionJourney";
+import { topicById, referencesForCondition, questionsForCondition, safeReference } from "../conditionReferences";
+import { learningPromptForGuide } from "../assistant/conditionLearning";
 import {
   Brand,
   Button,
@@ -929,7 +934,10 @@ export function OnboardingScreen() {
 export function GuideScreen({
   route,
 }: NativeStackScreenProps<RootStack, "Guide">) {
+  const n = useNav();
   const { state, dispatch } = useCare();
+  const [expandedQuestions, setExpandedQuestions] = useState(true);
+  const [stage, setStage] = useState<"Learn" | "Track" | "Plan">("Learn");
   const [guide, setGuide] = useState<ClinicalContentRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -937,6 +945,9 @@ export function GuideScreen({
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setGuide(null);
+    setExpandedQuestions(true);
+    setStage("Learn");
     setMessage("");
 
     loadPublishedGuide(route.params.id)
@@ -969,7 +980,8 @@ export function GuideScreen({
     );
   }
 
-  if (!guide) {
+  const topic = topicById(route.params.id);
+  if (!guide && !topic) {
     return (
       <Page>
         <Heading
@@ -991,35 +1003,152 @@ export function GuideScreen({
     );
   }
 
-  const g = guide;
+  const g = guide ?? topic!;
+  const questionSections = (guide?.sections ?? []).filter(isQuestionSection);
+  const learningSections = (guide?.sections ?? []).filter((section) => !questionSections.includes(section));
+  const isCondition = !guide || guide.category === "Condition guide";
+  const sourceUrl = safeReference(guide?.url);
+  const references = isCondition ? referencesForCondition(g.id).filter(item => item.url !== sourceUrl) : [];
+  const visitQuestions = isCondition ? questionsForCondition(g.id) : [];
+  const openReference = (url: string) => Linking.openURL(url).catch(() => setMessage("The source could not open. Please try again."));
 
   return (
     <Page>
-      <Heading eyebrow={g.category} title={g.title} body={g.description} />
-
-      <View style={S.between}>
-        <Text style={S.small}>
-          {g.readTime} • Published version {g.version}
-        </Text>
-        <Icon name={g.icon} size={30} />
-      </View>
-
-      {g.sections.map((section) => (
-        <View key={section.title} style={{ gap: 8 }}>
-          <Text style={S.h2}>{section.title}</Text>
-          <Txt>{section.body}</Txt>
+      <Card style={{ backgroundColor: themeSurface("#EAF1FB"), borderRadius: 26, padding: 16, gap: 8 }}>
+        <View style={{ alignItems: "center", gap: 5 }}>
+          <ConditionArtwork id={g.id} title={g.title} icon={g.icon} size={108} />
+          <Text style={S.eyebrow}>{isCondition ? "CONDITION GUIDE" : guide?.category.toUpperCase()}</Text>
+          <Text accessibilityRole="header" style={[S.h2,{textAlign:"center"}]}>{g.title}</Text>
+          <Text style={S.small}>{guide ? guide.readTime + " · Published version " + guide.version : "External learning & care support"}</Text>
         </View>
+        <Txt style={{textAlign:"center"}}>{guide?.description ?? "Explore trusted references, record observations and prepare for care conversations."}</Txt>
+      </Card>
+      {isCondition && <View accessibilityRole="tablist" style={{flexDirection:"row",gap:6,borderRadius:20,padding:5,backgroundColor:themeBackground("#F1EDF6")}}>
+        {(["Learn","Track","Plan"] as const).map(item => <Pressable key={item} accessibilityRole="tab"
+          accessibilityState={{selected:stage===item}} onPress={() => setStage(item)}
+          style={{flex:1,minHeight:46,alignItems:"center",justifyContent:"center",borderRadius:15,
+            backgroundColor:stage===item?themeAction(C.purple):"transparent"}}>
+          <Text style={[S.h3,{fontSize:15,color:stage===item?C.white:C.ink}]}>{item}</Text>
+        </Pressable>)}
+      </View>}
+      {(!isCondition || stage === "Learn") && <>
+      <Section title={isCondition ? "About this condition" : "About this guide"} />
+      {learningSections.map((section, index) => (
+        <Card key={index} style={{ borderRadius: 20, gap: 6, padding: 14 }}>
+          <Text style={S.h3}>{section.title}</Text>
+          <Txt>{section.body}</Txt>
+        </Card>
       ))}
+      {!guide && <Card style={{borderRadius:18,padding:12,gap:6}}><Text style={S.h3}>EnVizion guide awaiting publication</Text><Txt>The in-app clinical guide is not currently available. You can still open independent trusted references below and use the care tools. No draft medical content is shown.</Txt></Card>}
+      {!!guide && !learningSections.length && <Txt>Read the published questions below and open the references for more information.</Txt>}
 
-      <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-        <Text style={S.h3}>Bring it into the conversation</Text>
-        <Txt>
-          What is one question you want to ask your loved one or healthcare team
-          after reading this?
-        </Txt>
+      <Card style={{ borderRadius: 22, gap: 8 }}>
+        <Text style={S.h3}>Trusted reference & further learning</Text>
+        {sourceUrl ? <>
+          <Text style={S.small}>{sourceUrl.replace(/^https?:\/\//i, "").split("/")[0]}</Text>
+          <Button title="Open disease-specific reference" icon="open-outline" secondary onPress={() =>
+            Linking.openURL(sourceUrl).catch(() => setMessage("The source could not open. Please try again."))} />
+        </> : null}
+        {references.map(item => <Row key={item.url} title={item.label} subtitle="External medical education" icon="open-outline" onPress={() => void openReference(item.url)}/>)}
+        {!sourceUrl && !references.length && <Txt>No external reference is attached to this guide.</Txt>}
+        <Button title="Browse reference directory" secondary icon="book-outline" onPress={() => n.navigate("Resources")} />
       </Card>
 
-      <Button
+      <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, padding: 14, gap: 10 }}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: expandedQuestions }}
+          onPress={() => setExpandedQuestions((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}>
+          <Icon name="chatbubbles-outline" size={24} />
+          <View style={{ flex: 1 }}>
+            <Text style={S.h3}>Questions to ask your healthcare provider</Text>
+            <Text style={S.small}>Prepare for your next appointment</Text>
+          </View>
+          <Icon name={expandedQuestions ? "chevron-up" : "chevron-down"} size={20} />
+        </Pressable>
+        {expandedQuestions && <>
+          {questionSections.map((section, index) => (
+            <View key={index} style={{ gap: 5, borderTopWidth: 1, borderTopColor: themeBorder("#E3D7EA"), paddingTop: 10 }}>
+              <Text style={S.h3}>{section.title}</Text>
+              <Txt>{section.body}</Txt>
+            </View>
+          ))}
+          {visitQuestions.length > 0 && <Text style={S.small}>Conversation starters — personalize these with the clinician.</Text>}
+          {visitQuestions.map(question => <Pressable key={question} accessibilityRole="button" accessibilityLabel={"Prepare visit question: " + question}
+            onPress={() => n.navigate("DoctorVisitCompanion", { learningQuestion: question })}
+            style={{flexDirection:"row",alignItems:"center",gap:10,borderRadius:14,borderWidth:1,borderColor:themeBorder("#DED2E8"),padding:12,backgroundColor:themeBackground(C.white)}}>
+            <Text style={[S.body,{flex:1}]}>{question}</Text><Icon name="add-circle-outline" size={23}/>
+          </Pressable>)}
+          <Txt>Choose a question to prepare an editable draft for your next visit.</Txt>
+          <Button title="Open Doctor Visit Companion" secondary icon="clipboard-outline" onPress={() => n.navigate("DoctorVisitCompanion")} />
+        </>}
+      </Card>
+
+      <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, gap: 8 }}>
+        <Text style={S.h3}>Ask EnVizion Assistant</Text>
+        <Txt>Find published condition education, external references and questions to ask your healthcare provider. The assistant does not diagnose or replace your healthcare provider.</Txt>
+        <Button title="Ask about this guide" icon="chatbubble-ellipses-outline" onPress={() => n.navigate("Assistant", { learningPrompt: learningPromptForGuide(g) })} />
+      </Card>
+
+      {isCondition && <Button title="Continue to Track" icon="arrow-forward-outline" onPress={() => setStage("Track")}/>}
+      </>}
+
+      {isCondition && stage === "Track" && <>
+        <ConditionObservation key={g.id + ":" + (state.careRecipientId ?? "none")} guide={g} />
+        <Section title="Related tracking tools" />
+        {conditionTrackers(g).map(kind => <Row key={kind} title={kind} subtitle="Open the existing care journal" icon="pulse-outline" onPress={() => n.navigate("Tracker", { kind })}/>)}
+        <Row title="Care timeline & insights" subtitle="Review the care history" icon="stats-chart-outline" onPress={() => n.navigate("Insights")}/>
+        <Button title="Continue to Plan" onPress={() => setStage("Plan")} icon="arrow-forward-outline"/>
+      </>}
+
+      {isCondition && stage === "Plan" && <>
+        <Section title="Prepare and act" />
+        <Card style={{borderRadius:22,backgroundColor:themeSurface(C.lavender),gap:8}}>
+          <Text style={S.h3}>Follow the individualized care plan</Text>
+          <Txt>Use the instructions agreed with your healthcare team. Record changes and contact the team when concerned. This toolkit does not determine whether a situation is safe or set medication or oxygen targets.</Txt>
+          <Button title="Open daily care plan" icon="clipboard-outline" onPress={() => n.navigate("CarePlan")}/>
+        </Card>
+        <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, padding: 14, gap: 10 }}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: expandedQuestions }}
+          onPress={() => setExpandedQuestions((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}>
+          <Icon name="chatbubbles-outline" size={24} />
+          <View style={{ flex: 1 }}>
+            <Text style={S.h3}>Questions to ask your healthcare provider</Text>
+            <Text style={S.small}>Prepare for your next appointment</Text>
+          </View>
+          <Icon name={expandedQuestions ? "chevron-up" : "chevron-down"} size={20} />
+        </Pressable>
+        {expandedQuestions && <>
+          {questionSections.map((section, index) => (
+            <View key={index} style={{ gap: 5, borderTopWidth: 1, borderTopColor: themeBorder("#E3D7EA"), paddingTop: 10 }}>
+              <Text style={S.h3}>{section.title}</Text>
+              <Txt>{section.body}</Txt>
+            </View>
+          ))}
+          {visitQuestions.length > 0 && <Text style={S.small}>Conversation starters — personalize these with the clinician.</Text>}
+          {visitQuestions.map(question => <Pressable key={question} accessibilityRole="button" accessibilityLabel={"Prepare visit question: " + question}
+            onPress={() => n.navigate("DoctorVisitCompanion", { learningQuestion: question })}
+            style={{flexDirection:"row",alignItems:"center",gap:10,borderRadius:14,borderWidth:1,borderColor:themeBorder("#DED2E8"),padding:12,backgroundColor:themeBackground(C.white)}}>
+            <Text style={[S.body,{flex:1}]}>{question}</Text><Icon name="add-circle-outline" size={23}/>
+          </Pressable>)}
+          <Txt>Choose a question to prepare an editable draft for your next visit.</Txt>
+          <Button title="Open Doctor Visit Companion" secondary icon="clipboard-outline" onPress={() => n.navigate("DoctorVisitCompanion")} />
+        </>}
+      </Card>
+        <Row title="Medications" subtitle="Review the prescribed medication list" icon="medical-outline" onPress={() => n.navigate("Medications")}/>
+        <Row title="Healthcare contacts" subtitle="Find the right member of your care team" icon="call-outline" onPress={() => n.navigate("CareContacts")}/>
+        <Row title="Appointments" subtitle="Prepare for your next visit" icon="calendar-outline" onPress={() => n.navigate("Appointments")}/>
+        <Card style={{borderRadius:22,backgroundColor:themeSurface(C.redBg),gap:8}}>
+          <Text style={[S.h3,{color:C.rose}]}>Emergency information</Text>
+          <Txt>For severe or sudden symptoms, seek emergency medical help immediately. Do not wait for the app or assistant.</Txt>
+          <Button title="Open emergency information" secondary icon="alert-circle-outline" onPress={() => n.navigate("Emergency")}/>
+        </Card>
+        <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, gap: 8 }}>
+        <Text style={S.h3}>Ask EnVizion Assistant</Text>
+        <Txt>Find published condition education, external references and questions to ask your healthcare provider. The assistant does not diagnose or replace your healthcare provider.</Txt>
+        <Button title="Ask about this guide" icon="chatbubble-ellipses-outline" onPress={() => n.navigate("Assistant", { learningPrompt: learningPromptForGuide(g) })} />
+      </Card>
+      </>}
+
+      {!!guide && <><Button
         title={
           state.saved.includes(g.id) ? "Saved to your library" : "Save guide"
         }
@@ -1053,7 +1182,7 @@ export function GuideScreen({
           try {
             await printResource(
               g.title,
-              g.sections.map((section) => `${section.title}: ${section.body}`),
+              guide.sections.map((section) => `${section.title}: ${section.body}`),
             );
           } catch {
             setMessage("Printing could not open. Please try again.");
@@ -1061,24 +1190,8 @@ export function GuideScreen({
         }}
       />
 
-      {g.url && (
-        <Button
-          title="Visit the trusted source"
-          secondary
-          icon="open-outline"
-          onPress={() =>
-            Linking.openURL(g.url!).catch(() =>
-              setMessage("The source could not open. Please try again."),
-            )
-          }
-        />
-      )}
-
-      <Txt style={S.small}>
-        This EnVizion Life resource has been published through the clinical
-        content workflow. It supports education and does not replace an
-        individualized care plan.
-      </Txt>
+      <Txt style={S.small}>This EnVizion Life resource has been published through the clinical content workflow.</Txt></>}
+      <Txt style={S.small}>Education and care organization do not replace an individualized care plan or emergency services.</Txt>
 
       {Boolean(message) && <Txt>{message}</Txt>}
     </Page>

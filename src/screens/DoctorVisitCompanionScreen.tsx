@@ -1,5 +1,7 @@
 import { themeBackground, themeForeground, themeSurface } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useRoute, type RouteProp } from "@react-navigation/native";
+import type { RootStack } from "../navigation";
 import {
   ActivityIndicator,
   Platform,
@@ -154,6 +156,8 @@ function SummaryList({
 }
 
 export function DoctorVisitCompanionScreen() {
+  const route = useRoute<RouteProp<RootStack, "DoctorVisitCompanion">>();
+  const learningQuestion = route.params?.learningQuestion;
   const { state } = useCare();
   const careRecipientId = state.careRecipientId;
   const readOnly =
@@ -187,7 +191,10 @@ export function DoctorVisitCompanionScreen() {
   const [visitTime, setVisitTime] = useState(nowParts.time || "09:00");
   const [location, setLocation] = useState(state.appointment.location || "");
 
-  const [newQuestion, setNewQuestion] = useState("");
+  const [newQuestion, setNewQuestion] = useState(learningQuestion?.slice(0, 500) ?? "");
+  useEffect(() => {
+    if (learningQuestion) setNewQuestion(learningQuestion.slice(0, 500));
+  }, [learningQuestion]);
   const [questionCategory, setQuestionCategory] = useState("");
   const [rawNotes, setRawNotes] = useState("");
   const [transcriptText, setTranscriptText] = useState("");
@@ -732,6 +739,11 @@ export function DoctorVisitCompanionScreen() {
         title="Prepare. Capture. Review. Share."
         body="Keep questions, visit notes, clinician-stated next steps, and the family recap in one guided workflow."
       />
+      {!!learningQuestion && !readOnly && !!newQuestion && <Card style={{gap:6,backgroundColor:themeSurface(C.lavender)}}>
+        <Text style={S.h3}>Question from your learning guide</Text>
+        <Txt>{newQuestion}</Txt>
+        <Txt style={S.small}>Choose or create a visit, then review the question and use Add question below. It is not saved yet.</Txt>
+      </Card>}
 
       <Card
         style={{

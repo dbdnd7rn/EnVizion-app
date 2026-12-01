@@ -1,3 +1,4 @@
+import type { LearningLink } from "./conditionLearning";
 import type { CareTrends } from "./validateAssistantDraft";
 import type { ToolkitDestination } from "../../supabase/functions/care-ai/contracts.ts";
 
@@ -8,6 +9,7 @@ export type Message = {
   text: string;
   at: string;
   trends?: CareTrends;
+  learning?: LearningLink;
   suggestions?: string[];
   resource?: { label: string; destination: Destination };
   suggestTeam?: boolean;

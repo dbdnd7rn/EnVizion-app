@@ -19,6 +19,9 @@ import {
   type CareSpace,
 } from "../careTeam";
 import { loadPublishedGuides, type ClinicalContentRecord } from "../clinicalContent";
+import { ConditionArtwork } from "../components/ConditionArtwork";
+import { focusAreas, matchesFocus, type FocusId } from "../conditionJourney";
+import { conditionTopics } from "../conditionReferences";
 import { NotificationBell } from "../notifications";
 import { ProfileAvatar } from "../profileAvatar";
 import { findCareTools, type CareToolScope, type CareToolSort } from "../careToolSearch";
@@ -2595,6 +2598,7 @@ export function LibraryScreen() {
   const n = useNav();
   const { state } = useCare();
   const [query, setQuery] = useState("");
+  const [focus, setFocus] = useState<FocusId[]>([]);
   const [filter, setFilter] = useState("All");
   const [guides, setGuides] = useState<ClinicalContentRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -2606,496 +2610,146 @@ export function LibraryScreen() {
     try {
       setGuides(await loadPublishedGuides());
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not load the published resource library.",
-      );
+      setGuides([]);
+      setMessage(error instanceof Error ? error.message : "We could not load the published resource library.");
     } finally {
       setLoading(false);
     }
   }
+  useEffect(() => { void refresh(); }, []);
 
-  useEffect(() => {
-    void refresh();
-  }, []);
-
-  const filtered = guides.filter(
-    (g) =>
-      (g.title + " " + g.category)
-        .toLowerCase()
-        .includes(query.toLowerCase()) &&
-      (filter !== "Saved" || state.saved.includes(g.id)) &&
-      (filter !== "Conditions" || g.category === "Condition guide"),
-  );
-
-  const popular = filtered.slice(0, 2);
-
-  const topicItems = [
-    { title: "Medications", icon: "medical-outline", query: "medication", bg: "#F1E5FA", color: themeForeground("#8B46A8") },
-    { title: "Symptoms", icon: "pulse-outline", query: "symptom", bg: "#F2E7FA", color: themeForeground("#9850B1") },
-    { title: "Home care", icon: "home-outline", query: "home", bg: "#F8EAF3", color: themeForeground("#8A4AA2") },
-    { title: "Appointments", icon: "calendar-outline", query: "appointment", bg: "#E9EEFF", color: themeForeground("#6275C8") },
-  ];
+  const search = query.trim().toLowerCase();
+  const filtered = guides.filter((g) =>
+    (g.title + " " + g.category + " " + g.description + " " + g.id).toLowerCase().includes(search) &&
+    (filter !== "Saved" || state.saved.includes(g.id)) &&
+    (filter !== "Conditions" || g.category === "Condition guide"));
+  const conditions = filtered.filter((g) => g.category === "Condition guide" && matchesFocus(g, focus))
+    .sort((a, b) => Number(b.id === "copd") - Number(a.id === "copd") || a.title.localeCompare(b.title));
+  const popular = filtered.filter((g) => g.category !== "Condition guide" && !focus.length);
+  const externalTopics = filter === "Saved" ? [] : conditionTopics.filter(t => !guides.some(g => g.id === t.id) && matchesFocus(t, focus) && (t.title + " " + t.id + " " + t.keywords).toLowerCase().includes(search));
+  const showExplore = filter === "All" && !search && !focus.length;
+  function guideTile(guide: { id:string;title:string;icon:string;readTime?:string;url?:string;category?:string }) {
+    return (
+      <Pressable key={guide.id} accessibilityRole="button" accessibilityLabel={"Open " + guide.title}
+        onPress={() => n.navigate("Guide", { id: guide.id })}
+        style={({ pressed }) => ({
+          flexDirection: "row", alignItems: "center", gap: 12, padding: 12,
+          backgroundColor: themeBackground(C.white), borderWidth: 1,
+          borderColor: themeBorder("#EEE8F0"), borderRadius: 21, opacity: pressed ? 0.75 : 1,
+        })}>
+        <ConditionArtwork id={guide.id} title={guide.title} icon={guide.icon} size={66} />
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <Text style={[S.h3, { fontSize: 16 }]}>{guide.title}</Text>
+          <Text style={S.small}>{guide.readTime ?? "External learning & care tools"}{guide.url ? " · Reference available" : ""}</Text>
+          {(guide.category === "Condition guide" || !guide.category) && <Text style={[S.small, { color: themeForeground("#74328F") }]}>Learn · Track · Plan</Text>}
+        </View>
+        <Icon name={state.saved.includes(guide.id) ? "bookmark" : "chevron-forward"} size={19} />
+      </Pressable>
+    );
+  }
 
   return (
     <Page>
       <Fade>
-        <View
-          style={{
-            position: "relative",
-            minHeight: 236,
-            overflow: "hidden",
-          }}
-        >
-          <View style={{ gap: 10, maxWidth: 300, paddingTop: 4, paddingRight: 96 }}>
-            <Text
-              style={[
-                S.eyebrow,
-                { color: themeForeground("#74328F"), fontSize: 10.5, letterSpacing: 2.5 },
-              ]}
-            >
-              KNOWLEDGE BRINGS CLARITY
-            </Text>
-            <Text
-              accessibilityRole="header"
-              style={{
-                fontFamily: "DMSans_700Bold",
-                fontSize: 40,
-                lineHeight: 45,
-                letterSpacing: -1.05,
-                color: themeForeground("#141238"),
-              }}
-            >
-              Learn simply.
-            </Text>
-            <Text
-              style={{
-                fontFamily: "DMSans_400Regular",
-                fontSize: 16,
-                lineHeight: 24,
-                color: themeForeground("#7A748A"),
-                maxWidth: 245,
-              }}
-            >
-              Trusted, easy-to-understand resources for your caregiving journey.
-            </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 5 }}>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Text style={[S.eyebrow, { color: themeForeground("#74328F"), letterSpacing: 2 }]}>KNOWLEDGE & SUPPORT</Text>
+            <Text accessibilityRole="header" style={{ fontFamily: "DMSans_700Bold", fontSize: 32, lineHeight: 38, color: C.ink }}>Learn & support</Text>
+            <Txt>Trusted education. Practical support. Better prepared caregivers.</Txt>
           </View>
-
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              right: -14,
-              top: 2,
-              width: 210,
-              height: 224,
-            }}
-          >
-            <HomeFloat distance={4} duration={3000}>
-              <LearnHeroGraphic />
-            </HomeFloat>
+          <View pointerEvents="none" style={{ width: 102, height: 108, overflow: "hidden" }}>
+            <LearnHeroGraphic />
           </View>
         </View>
 
-        <View
-          style={[
-            S.input,
-            {
-              minHeight: 58,
-              borderRadius: 23,
-              paddingHorizontal: 16,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 11,
-            },
-          ]}
-        >
-          <Icon name="search-outline" size={23} />
-          <TextInput
-            accessibilityLabel="Search resources"
-            placeholder="Search guides, topics, or conditions"
-            placeholderTextColor={themeForeground("#A9A1B1")}
-            value={query}
-            onChangeText={setQuery}
-            style={{
-              flex: 1,
-              fontFamily: "DMSans_400Regular",
-              fontSize: 14,
-              color: C.ink,
-            }}
-          />
-          {Boolean(query) && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-              onPress={() => setQuery("")}
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="close" size={18} color={C.muted} />
-            </Pressable>
-          )}
+        <View style={[S.input, { minHeight: 50, borderRadius: 20, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 8 }]}>
+          <Icon name="search-outline" size={21} />
+          <TextInput accessibilityLabel="Search resources" placeholder="Search conditions or guides"
+            placeholderTextColor={C.muted} value={query} onChangeText={setQuery}
+            style={{ flex: 1, fontFamily: "DMSans_400Regular", fontSize: 14, color: C.ink }} />
+          {Boolean(query) && <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery("")} style={{ minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "center" }}>
+            <Icon name="close" size={18} color={C.muted} />
+          </Pressable>}
         </View>
-
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {["All", "Conditions", "Saved"].map((item) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: filter === item }}
-              key={item}
-              onPress={() => setFilter(item)}
-              style={({ pressed }) => ({
-                minWidth: item === "Conditions" ? 126 : 102,
-                minHeight: 54,
-                borderRadius: 27,
-                paddingHorizontal: 20,
-                alignItems: "center",
-                justifyContent: "center",
+            <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: filter === item }}
+              onPress={() => { setFilter(item); if (item !== "Conditions") setFocus([]); }} style={({ pressed }) => ({
+                flexGrow: 1, minHeight: 44, borderRadius: 22, paddingHorizontal: 14,
+                alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1,
                 backgroundColor: filter === item ? themeAction(C.purple) : themeBackground("#F1EDF2"),
-                opacity: pressed ? 0.76 : 1,
-              })}
-            >
-              <Text
-                style={{
-                  fontFamily: "DMSans_600SemiBold",
-                  fontSize: 14,
-                  color: filter === item ? C.white : themeForeground("#716B7E"),
-                }}
-              >
-                {item}
-              </Text>
+              })}>
+              <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 14, color: filter === item ? C.white : C.ink }}>{item}</Text>
             </Pressable>
           ))}
         </View>
 
-        {filter === "All" && !query && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Explore trusted care guides"
-            onPress={() => n.navigate("Resources")}
-            style={({ pressed }) => ({
-              minHeight: 252,
-              borderRadius: 30,
-              overflow: "hidden",
-              backgroundColor: themeBackground("#F4ECFA"),
-              padding: 22,
-              opacity: pressed ? 0.9 : 1,
-              transform: [{ scale: pressed ? 0.995 : 1 }],
-            })}
-          >
-            <View style={{ maxWidth: 225, gap: 8 }}>
-              <Text
-                style={[
-                  S.eyebrow,
-                  { color: themeForeground("#74328F"), fontSize: 10.5, letterSpacing: 2.3 },
-                ]}
-              >
-                FEATURED GUIDE
-              </Text>
-              <Text
-                style={{
-                  fontFamily: "DMSans_700Bold",
-                  fontSize: 28,
-                  lineHeight: 33,
-                  letterSpacing: -0.55,
-                  color: themeForeground("#17153A"),
-                }}
-              >
-                Trusted guides,{"\n"}real answers.
-              </Text>
-              <Text
-                style={{
-                  fontFamily: "DMSans_400Regular",
-                  fontSize: 14,
-                  lineHeight: 20,
-                  color: themeForeground("#77718A"),
-                  maxWidth: 210,
-                }}
-              >
-                Clinically reviewed resources for everyday caregiving.
-              </Text>
-              <View
-                style={{
-                  alignSelf: "flex-start",
-                  minHeight: 46,
-                  borderRadius: 23,
-                  paddingHorizontal: 18,
-                  backgroundColor: themeAction(C.purple),
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 9,
-                  marginTop: 5,
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: "DMSans_600SemiBold",
-                    fontSize: 13,
-                    color: themeForeground("#FFFFFF"),
-                  }}
-                >
-                  Explore guides
-                </Text>
-                <Icon name="arrow-forward" color={C.white} size={17} />
-              </View>
+        {filter !== "Saved" && <View style={{gap:10}}>
+          <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
+            <View style={{flex:1}}>
+              <Text accessibilityRole="header" style={S.h2}>What would you like to focus on?</Text>
+              <Text style={S.small}>Select all that apply. This filters the library only.</Text>
             </View>
-
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                right: -4,
-                bottom: 0,
-                width: 172,
-                height: 182,
-              }}
-            >
-              <HomeFloat distance={4} duration={2400}>
-                <LearnFeaturedGraphic />
-              </HomeFloat>
-            </View>
-          </Pressable>
-        )}
-
-        <View style={{ gap: 12 }}>
-          <View style={S.between}>
-            <Text
-              style={{
-                fontFamily: "DMSans_700Bold",
-                fontSize: 21,
-                lineHeight: 27,
-                color: C.ink,
-              }}
-            >
-              Explore by topic
-            </Text>
+            {focus.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Clear focus areas" onPress={() => setFocus([])} style={{padding:10}}>
+              <Text style={[S.h3,{color:C.purple,fontSize:12}]}>Clear</Text>
+            </Pressable>}
           </View>
-
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {topicItems.map((item) => (
-              <Pressable
-                key={item.title}
-                accessibilityRole="button"
-                accessibilityLabel={item.title}
-                onPress={() => {
-                  setFilter("All");
-                  setQuery(item.query);
-                }}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  minWidth: 0,
-                  minHeight: 116,
-                  borderRadius: 21,
-                  backgroundColor: themeBackground(C.white),
-                  borderWidth: 1,
-                  borderColor: themeBorder("#EEE8F0"),
-                  alignItems: "center",
-                  justifyContent: "center",
-                  paddingHorizontal: 7,
-                  gap: 10,
-                  opacity: pressed ? 0.72 : 1,
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                })}
-              >
-                <View
-                  style={{
-                    width: 52,
-                    height: 52,
-                    borderRadius: 26,
-                    backgroundColor: themeIconSurface(item.bg),
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Icon name={item.icon} size={27} color={item.color} />
-                </View>
-                <Text
-                  numberOfLines={2}
-                  style={{
-                    fontFamily: "DMSans_600SemiBold",
-                    fontSize: 10.8,
-                    lineHeight: 14,
-                    textAlign: "center",
-                    color: C.ink,
-                  }}
-                >
-                  {item.title}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
-        <Row
-          title="Healthcare navigation"
-          subtitle="Learn what different specialists do and how they help"
-          icon="compass-outline"
-          onPress={() => n.navigate("Specialists")}
-        />
-
-        {Boolean(message) && (
-          <Card style={{ backgroundColor: C.redBg }}>
-            <Text accessibilityRole="alert" style={[S.body, { color: C.rose }]}>
-              {message}
-            </Text>
-            <Button title="Try again" secondary onPress={() => void refresh()} />
-          </Card>
-        )}
-
-        {loading ? (
-          <Card
-            style={{
-              minHeight: 130,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Icon name="book-outline" size={28} />
-            <Txt>Loading trusted guides…</Txt>
-          </Card>
-        ) : query || filter !== "All" ? (
-          <View style={{ gap: 12 }}>
-            <Section title="Guides" />
-            {filtered.map((guide) => (
-              <Row
-                key={guide.id}
-                title={guide.title}
-                subtitle={guide.category + " · " + guide.readTime}
-                icon={guide.icon}
-                onPress={() => n.navigate("Guide", { id: guide.id })}
-              />
-            ))}
-
-            {!filtered.length && (
-              <Card
-                style={{
-                  borderRadius: 24,
-                  padding: 18,
-                  backgroundColor: themeBackground("#F7F2FA"),
-                }}
-              >
-                <Icon name="book-outline" size={26} />
-                <Text style={S.h3}>
-                  {filter === "Saved" ? "No saved guides yet" : "No guides found"}
-                </Text>
-                <Txt>
-                  {filter === "Saved"
-                    ? "Save a published guide and it will appear here."
-                    : "Try another topic or browse the trusted resource directory."}
-                </Txt>
-              </Card>
-            )}
-          </View>
-        ) : (
-          <View style={{ gap: 12 }}>
-            {popular.length > 0 && (
-              <View style={{ gap: 11 }}>
-                <Text style={{
-                  fontFamily: "DMSans_700Bold",
-                  fontSize: 21,
-                  lineHeight: 27,
-                  color: C.ink,
-                }}>
-                  Popular guides
-                </Text>
-                <View style={{ flexDirection: "row", gap: 10 }}>
-                  {popular.map((guide, index) => (
-                    <Pressable
-                      key={guide.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={guide.title}
-                      onPress={() => n.navigate("Guide", { id: guide.id })}
-                      style={({ pressed }) => ({
-                        flex: 1,
-                        minWidth: 0,
-                        borderRadius: 22,
-                        backgroundColor: themeBackground(C.white),
-                        borderWidth: 1,
-                        borderColor: themeBorder("#EEE8F0"),
-                        padding: 10,
-                        gap: 9,
-                        opacity: pressed ? 0.75 : 1,
-                        transform: [{ scale: pressed ? 0.99 : 1 }],
-                      })}
-                    >
-                      <View style={{
-                        height: 108,
-                        borderRadius: 16,
-                        overflow: "hidden",
-                        backgroundColor: themeBackground("#F4ECFB"),
-                      }}>
-                        <LearnGuideGraphic kind={index === 0 ? "medication" : "symptoms"} />
-                      </View>
-                      <Text numberOfLines={2} style={{
-                        fontFamily: "DMSans_700Bold",
-                        fontSize: 14,
-                        lineHeight: 18,
-                        color: C.ink,
-                      }}>
-                        {guide.title}
-                      </Text>
-                      <Text numberOfLines={2} style={{
-                        fontFamily: "DMSans_400Regular",
-                        fontSize: 11,
-                        lineHeight: 15,
-                        color: C.muted,
-                      }}>
-                        {guide.category + " · " + guide.readTime}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
+          {focusAreas.map(area => {
+            const selected = focus.includes(area.id);
+            return <Pressable key={area.id} accessibilityRole="checkbox" accessibilityState={{checked:selected}} onPress={() => {
+              setFocus(old => old.includes(area.id) ? old.filter(x => x !== area.id) : [...old, area.id]);
+              setFilter("Conditions");
+            }} style={{flexDirection:"row",alignItems:"center",gap:11,padding:10,minHeight:54,borderRadius:17,
+              backgroundColor:themeBackground(C.white),borderWidth:selected?2:1,
+              borderColor:selected?themeForeground("#70338F"):themeBorder("#E8E0EF")}}>
+              <View style={{width:40,height:40,borderRadius:13,backgroundColor:themeIconSurface(area.tint),alignItems:"center",justifyContent:"center"}}>
+                <Icon name={area.icon} size={21}/>
               </View>
-            )}
+              <Text style={[S.h3,{flex:1,fontSize:15}]}>{area.title}</Text>
+              <Icon name={selected?"checkmark-circle":"ellipse-outline"} size={22}/>
+            </Pressable>;
+          })}
+          {!!focus.length && <Txt style={S.small}>{conditions.length + externalTopics.length} matching topics</Txt>}
+        </View>}
 
-            {!guides.length && (
-              <Card
-                style={{
-                  borderRadius: 24,
-                  padding: 16,
-                  minHeight: 88,
-                  backgroundColor: themeBackground("#FAF6FC"),
-                  borderColor: themeBorder("#EDE4F2"),
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 14,
-                }}
-              >
-                <View
-                  style={{
-                    width: 54,
-                    height: 54,
-                    borderRadius: 18,
-                    backgroundColor: themeBackground("#EFE4F8"),
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Icon name="library-outline" size={27} />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[S.h3, { fontSize: 14 }]}>
-                    Our library is growing
-                  </Text>
-                  <Text style={[S.small, { fontSize: 12 }]}>
-                    More trusted guides are on the way.
-                  </Text>
-                </View>
-                <Icon name="sparkles-outline" size={20} color={themeForeground("#B57AC8")} />
-              </Card>
-            )}
-          </View>
-        )}
+        <Row title="Ask EnVizion Assistant" subtitle="Get help with the toolkit and prepare care questions" icon="sparkles-outline" onPress={() => n.navigate("Assistant")} />
+
+        {Boolean(message) && <Card style={{ backgroundColor: themeSurface(C.redBg) }}>
+          <Text accessibilityRole="alert" style={S.body}>{message}</Text>
+          <Button title="Try again" secondary onPress={() => void refresh()} />
+        </Card>}
+        {loading ? <Card><Icon name="book-outline" size={26} /><Txt>Loading trusted guides…</Txt></Card> :
+          <View style={{ gap: 10 }}>
+            {conditions.length > 0 && <>
+              <Section title="Explore health conditions" />
+              {conditions.map(guideTile)}
+            </>}
+            {externalTopics.length > 0 && <>
+              <Section title={conditions.length ? "More condition topics" : "Explore health conditions"} />
+              {externalTopics.map(topic => guideTile(topic))}
+            </>}
+            {showExplore && !conditions.length && !externalTopics.length && !message && <Card>
+              <Text style={S.h3}>Condition guides</Text>
+              <Txt>Guides will appear here after clinical review and publication.</Txt>
+            </Card>}
+            {popular.length > 0 && <>
+              <Section title={filter === "Saved" ? "Other saved guides" : "More caregiver guides"} />
+              {popular.map((guide) => guideTile(guide))}
+            </>}
+            {!(conditions.length || popular.length || externalTopics.length) && !showExplore && !message && <Card>
+              <Text style={S.h3}>{filter === "Saved" ? "No saved guides found" : "No guides found"}</Text>
+              <Txt>Try another focus area or clear the search.</Txt>
+            </Card>}
+          </View>}
+        <Section title="References & visit support" />
+        <Row title="Trusted medical resources" subtitle="Explore reliable external references" icon="book-outline" onPress={() => n.navigate("Resources")} />
+        <Row title="Healthcare navigation" subtitle="Learn what different specialists do" icon="compass-outline" onPress={() => n.navigate("Specialists")} />
+        <Row title="Doctor Visit Companion" subtitle="Prepare questions for your healthcare provider" icon="clipboard-outline" onPress={() => n.navigate("DoctorVisitCompanion")} />
       </Fade>
     </Page>
   );
 }
+
 export function SupportScreen() {
   const n = useNav();
   return (

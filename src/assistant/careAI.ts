@@ -1,4 +1,6 @@
 import { supabase } from "../supabase";
+import { loadPublishedGuides } from "../clinicalContent";
+import { parseLearningRequest, answerLearningRequest, type LearningLink } from "./conditionLearning";
 import { detectedTimezone } from "../reminders";
 import { toolkitReply } from "../../supabase/functions/care-ai/toolkit";
 import { validateAssistantDraft, validateToolkitResource, validateCareTrends, type AssistantHistory, type CareAIAnswer } from "./validateAssistantDraft";
@@ -10,9 +12,18 @@ export async function askCareAI(input: {
   history: AssistantHistory[];
   careRecipientId: string | null;
   includeCareData: boolean;
-}): Promise<CareAIAnswer> {
+}): Promise<CareAIAnswer & { learning?: LearningLink }> {
   const message = input.message.trim().slice(0, 1800);
   if (!message) throw new Error("Enter a message before sending.");
+  const learningRequest = parseLearningRequest(message);
+  if (learningRequest) {
+    try {
+      return answerLearningRequest(learningRequest, await loadPublishedGuides());
+    } catch {
+      const fallback = answerLearningRequest(learningRequest, []);
+      return { ...fallback, reply: "The published library could not be reached.\n\n" + fallback.reply };
+    }
+  }
   if (input.includeCareData && !input.careRecipientId)
     throw new Error("Select a care profile before sharing its information.");
 

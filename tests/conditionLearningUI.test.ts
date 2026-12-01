@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const read = (file: string) => readFileSync(new URL("../" + file, import.meta.url), "utf8");
+const main = read("src/screens/MainScreens.tsx");
+const support = read("src/screens/SupportScreens.tsx");
+const library = main.slice(main.indexOf("export function LibraryScreen()"), main.indexOf("export function SupportScreen()"));
+const guide = support.slice(support.indexOf("export function GuideScreen("), support.indexOf("/** These guides"));
+test("learning screens use published records rather than static draft content", () => {
+  assert.match(library, /await loadPublishedGuides\(\)/);
+  assert.match(guide, /loadPublishedGuide\(route.params.id\)/);
+  assert.match(guide, /This guide is not published yet/);
+  assert.match(library, /conditions\.map\(guideTile\)/);
+  assert.match(library, /<ConditionArtwork/);
+  assert.match(guide, /<ConditionArtwork/);
+});
+test("both learning screens expose the existing assistant and references", () => {
+  for (const screen of [library, guide]) {
+    assert.match(screen, /n\.navigate\("Assistant"(?:,|\))/);
+    assert.match(screen, /n\.navigate\("Resources"\)/);
+    assert.match(screen, /n\.navigate\("DoctorVisitCompanion"\)/);
+  }
+  assert.match(guide, /Questions to ask your healthcare provider/);
+  assert.match(guide, /questionSections\.map/);
+  assert.match(guide, /Linking\.openURL\(sourceUrl\)/);
+  assert.match(guide, /setSavedResource\(g.id, nextSaved\)/);
+  assert.match(guide, /printResource\(/);
+});
