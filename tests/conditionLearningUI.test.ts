@@ -16,7 +16,7 @@ test("learning screens use published records rather than static draft content", 
 });
 test("both learning screens expose the existing assistant and references", () => {
   for (const screen of [library, guide]) {
-    assert.match(screen, /n\.navigate\("Assistant"\)/);
+    assert.match(screen, /n\.navigate\("Assistant"(?:,|\))/);
     assert.match(screen, /n\.navigate\("Resources"\)/);
     assert.match(screen, /n\.navigate\("DoctorVisitCompanion"\)/);
   }
