@@ -1106,7 +1106,33 @@ export function GuideScreen({
           <Txt>Use the instructions agreed with your healthcare team. Record changes and contact the team when concerned. This toolkit does not determine whether a situation is safe or set medication or oxygen targets.</Txt>
           <Button title="Open daily care plan" icon="clipboard-outline" onPress={() => n.navigate("CarePlan")}/>
         </Card>
-        {questions}
+        <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, padding: 14, gap: 10 }}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: expandedQuestions }}
+          onPress={() => setExpandedQuestions((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}>
+          <Icon name="chatbubbles-outline" size={24} />
+          <View style={{ flex: 1 }}>
+            <Text style={S.h3}>Questions to ask your healthcare provider</Text>
+            <Text style={S.small}>Prepare for your next appointment</Text>
+          </View>
+          <Icon name={expandedQuestions ? "chevron-up" : "chevron-down"} size={20} />
+        </Pressable>
+        {expandedQuestions && <>
+          {questionSections.map((section, index) => (
+            <View key={index} style={{ gap: 5, borderTopWidth: 1, borderTopColor: themeBorder("#E3D7EA"), paddingTop: 10 }}>
+              <Text style={S.h3}>{section.title}</Text>
+              <Txt>{section.body}</Txt>
+            </View>
+          ))}
+          {visitQuestions.length > 0 && <Text style={S.small}>Conversation starters — personalize these with the clinician.</Text>}
+          {visitQuestions.map(question => <Pressable key={question} accessibilityRole="button" accessibilityLabel={"Prepare visit question: " + question}
+            onPress={() => n.navigate("DoctorVisitCompanion", { learningQuestion: question })}
+            style={{flexDirection:"row",alignItems:"center",gap:10,borderRadius:14,borderWidth:1,borderColor:themeBorder("#DED2E8"),padding:12,backgroundColor:themeBackground(C.white)}}>
+            <Text style={[S.body,{flex:1}]}>{question}</Text><Icon name="add-circle-outline" size={23}/>
+          </Pressable>)}
+          <Txt>Choose a question to prepare an editable draft for your next visit.</Txt>
+          <Button title="Open Doctor Visit Companion" secondary icon="clipboard-outline" onPress={() => n.navigate("DoctorVisitCompanion")} />
+        </>}
+      </Card>
         <Row title="Medications" subtitle="Review the prescribed medication list" icon="medical-outline" onPress={() => n.navigate("Medications")}/>
         <Row title="Healthcare contacts" subtitle="Find the right member of your care team" icon="call-outline" onPress={() => n.navigate("CareContacts")}/>
         <Row title="Appointments" subtitle="Prepare for your next visit" icon="calendar-outline" onPress={() => n.navigate("Appointments")}/>
@@ -1115,7 +1141,11 @@ export function GuideScreen({
           <Txt>For severe or sudden symptoms, seek emergency medical help immediately. Do not wait for the app or assistant.</Txt>
           <Button title="Open emergency information" secondary icon="alert-circle-outline" onPress={() => n.navigate("Emergency")}/>
         </Card>
-        {assistant}
+        <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, gap: 8 }}>
+        <Text style={S.h3}>Ask EnVizion Assistant</Text>
+        <Txt>Find published condition education, external references and questions to ask your healthcare provider. The assistant does not diagnose or replace your healthcare provider.</Txt>
+        <Button title="Ask about this guide" icon="chatbubble-ellipses-outline" onPress={() => n.navigate("Assistant", { learningPrompt: learningPromptForGuide(g) })} />
+      </Card>
       </>}
 
       {!!guide && <><Button
