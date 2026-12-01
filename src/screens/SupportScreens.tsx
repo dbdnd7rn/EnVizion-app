@@ -12,6 +12,7 @@ import { loadPublishedGuide, type ClinicalContentRecord } from "../clinicalConte
 import { ConditionArtwork } from "../components/ConditionArtwork";
 import { ConditionObservation } from "../components/ConditionObservation";
 import { conditionTrackers, isQuestionSection } from "../conditionJourney";
+import { topicById, referencesForCondition, questionsForCondition, safeReference } from "../conditionReferences";
 import { learningPromptForGuide } from "../assistant/conditionLearning";
 import {
   Brand,
@@ -979,7 +980,8 @@ export function GuideScreen({
     );
   }
 
-  if (!guide) {
+  const topic = topicById(route.params.id);
+  if (!guide && !topic) {
     return (
       <Page>
         <Heading
@@ -1001,22 +1003,25 @@ export function GuideScreen({
     );
   }
 
-  const g = guide;
-  const questionSections = g.sections.filter(isQuestionSection);
-  const learningSections = g.sections.filter((section) => !questionSections.includes(section));
-  const isCondition = g.category === "Condition guide";
-  const sourceUrl = g.url && /^https?:\/\//i.test(g.url) ? g.url : undefined;
+  const g = guide ?? topic!;
+  const questionSections = (guide?.sections ?? []).filter(isQuestionSection);
+  const learningSections = (guide?.sections ?? []).filter((section) => !questionSections.includes(section));
+  const isCondition = !guide || guide.category === "Condition guide";
+  const sourceUrl = safeReference(guide?.url);
+  const references = isCondition ? referencesForCondition(g.id).filter(item => item.url !== sourceUrl) : [];
+  const visitQuestions = isCondition ? questionsForCondition(g.id) : [];
+  const openReference = (url: string) => Linking.openURL(url).catch(() => setMessage("The source could not open. Please try again."));
 
   return (
     <Page>
       <Card style={{ backgroundColor: themeSurface("#EAF1FB"), borderRadius: 26, padding: 16, gap: 8 }}>
         <View style={{ alignItems: "center", gap: 5 }}>
           <ConditionArtwork id={g.id} title={g.title} icon={g.icon} size={108} />
-          <Text style={S.eyebrow}>{g.category.toUpperCase()}</Text>
+          <Text style={S.eyebrow}>{isCondition ? "CONDITION GUIDE" : guide?.category.toUpperCase()}</Text>
           <Text accessibilityRole="header" style={[S.h2,{textAlign:"center"}]}>{g.title}</Text>
-          <Text style={S.small}>{g.readTime} · Published version {g.version}</Text>
+          <Text style={S.small}>{guide ? guide.readTime + " · Published version " + guide.version : "External learning & care support"}</Text>
         </View>
-        <Txt style={{textAlign:"center"}}>{g.description}</Txt>
+        <Txt style={{textAlign:"center"}}>{guide?.description ?? "Explore trusted references, record observations and prepare for care conversations."}</Txt>
       </Card>
       {isCondition && <View accessibilityRole="tablist" style={{flexDirection:"row",gap:6,borderRadius:20,padding:5,backgroundColor:themeBackground("#F1EDF6")}}>
         {(["Learn","Track","Plan"] as const).map(item => <Pressable key={item} accessibilityRole="tab"
@@ -1034,7 +1039,8 @@ export function GuideScreen({
           <Txt>{section.body}</Txt>
         </Card>
       ))}
-      {!learningSections.length && <Txt>Read the published guidance and questions below, and use the reference for more information.</Txt>}
+      {!guide && <Card style={{borderRadius:18,padding:12,gap:6}}><Text style={S.h3}>EnVizion guide awaiting publication</Text><Txt>The in-app clinical guide is not currently available. You can still open independent trusted references below and use the care tools. No draft medical content is shown.</Txt></Card>}
+      {!!guide && !learningSections.length && <Txt>Read the published questions below and open the references for more information.</Txt>}
 
       <Card style={{ borderRadius: 22, gap: 8 }}>
         <Text style={S.h3}>Trusted reference & further learning</Text>
@@ -1042,7 +1048,9 @@ export function GuideScreen({
           <Text style={S.small}>{sourceUrl.replace(/^https?:\/\//i, "").split("/")[0]}</Text>
           <Button title="Open disease-specific reference" icon="open-outline" secondary onPress={() =>
             Linking.openURL(sourceUrl).catch(() => setMessage("The source could not open. Please try again."))} />
-        </> : <Txt>No external reference is attached to this published guide yet.</Txt>}
+        </> : null}
+        {references.map(item => <Row key={item.url} title={item.label} subtitle="External medical education" icon="open-outline" onPress={() => void openReference(item.url)}/>)}
+        {!sourceUrl && !references.length && <Txt>No external reference is attached to this guide.</Txt>}
         <Button title="Browse reference directory" secondary icon="book-outline" onPress={() => n.navigate("Resources")} />
       </Card>
 
@@ -1063,17 +1071,24 @@ export function GuideScreen({
               <Txt>{section.body}</Txt>
             </View>
           ))}
-          <Txt>For your next visit: what changes should we discuss, who should we contact with concerns, and what questions remain?</Txt>
+          {visitQuestions.length > 0 && <Text style={S.small}>Conversation starters — personalize these with the clinician.</Text>}
+          {visitQuestions.map(question => <Pressable key={question} accessibilityRole="button" accessibilityLabel={"Prepare visit question: " + question}
+            onPress={() => n.navigate("DoctorVisitCompanion", { learningQuestion: question })}
+            style={{flexDirection:"row",alignItems:"center",gap:10,borderRadius:14,borderWidth:1,borderColor:themeBorder("#DED2E8"),padding:12,backgroundColor:themeBackground(C.white)}}>
+            <Text style={[S.body,{flex:1}]}>{question}</Text><Icon name="add-circle-outline" size={23}/>
+          </Pressable>)}
+          <Txt>Choose a question to prepare an editable draft for your next visit.</Txt>
           <Button title="Open Doctor Visit Companion" secondary icon="clipboard-outline" onPress={() => n.navigate("DoctorVisitCompanion")} />
         </>}
       </Card>
 
       <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, gap: 8 }}>
         <Text style={S.h3}>Ask EnVizion Assistant</Text>
-        <Txt>Explore published condition education, references and questions to ask your healthcare provider. The assistant does not diagnose or replace your healthcare provider.</Txt>
+        <Txt>Find published condition education, external references and questions to ask your healthcare provider. The assistant does not diagnose or replace your healthcare provider.</Txt>
         <Button title="Ask about this guide" icon="chatbubble-ellipses-outline" onPress={() => n.navigate("Assistant", { learningPrompt: learningPromptForGuide(g) })} />
       </Card>
 
+      {isCondition && <Button title="Continue to Track" icon="arrow-forward-outline" onPress={() => setStage("Track")}/>}
       </>}
 
       {isCondition && stage === "Track" && <>
@@ -1103,7 +1118,7 @@ export function GuideScreen({
         {assistant}
       </>}
 
-      <Button
+      {!!guide && <><Button
         title={
           state.saved.includes(g.id) ? "Saved to your library" : "Save guide"
         }
@@ -1137,7 +1152,7 @@ export function GuideScreen({
           try {
             await printResource(
               g.title,
-              g.sections.map((section) => `${section.title}: ${section.body}`),
+              guide.sections.map((section) => `${section.title}: ${section.body}`),
             );
           } catch {
             setMessage("Printing could not open. Please try again.");
@@ -1145,11 +1160,8 @@ export function GuideScreen({
         }}
       />
 
-      <Txt style={S.small}>
-        This EnVizion Life resource has been published through the clinical
-        content workflow. It supports education and does not replace an
-        individualized care plan.
-      </Txt>
+      <Txt style={S.small}>This EnVizion Life resource has been published through the clinical content workflow.</Txt></>}
+      <Txt style={S.small}>Education and care organization do not replace an individualized care plan or emergency services.</Txt>
 
       {Boolean(message) && <Txt>{message}</Txt>}
     </Page>
