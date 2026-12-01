@@ -15,7 +15,7 @@ const request = (s: string) => { const r = parseLearningRequest(s); assert.ok(r)
 
 test("recognizes explicit educational intents, including stroke, without treating urgent or personal requests as educational", () => {
   for (const s of ["What is COPD?", "Tell me about CHF", "Questions for my doctor about diabetes", "What questions should I ask my doctor about COPD?", "References for stroke", "Learn about Parkinson’s disease", "Browse condition guides", "What is TIA?"]) assert.ok(parseLearningRequest(s), s);
-  for (const s of ["I think I'm having a stroke", "I can't breathe", "COPD and I can't breathe", "Should I stop my medicine?", "Do I have COPD?", "Tell me about COPD and how much oxygen to use", "Set a reminder for my appointment", "Show my care tasks"]) assert.equal(parseLearningRequest(s), null, s);
+  for (const s of ["stroke", "TIA", "I think I'm having a stroke", "I can't breathe", "COPD and I can't breathe", "Should I stop my medicine?", "Do I have COPD?", "Tell me about COPD and how much oxygen to use", "Set a reminder for my appointment", "Show my care tasks"]) assert.equal(parseLearningRequest(s), null, s);
   assert.equal(profileRequestGate("Questions for my doctor about COPD", {careRecipientId:null,includeCareData:false}), "ready");
 });
 test("answers quote actual published sections and attach the original guide, not a generated diagnosis", () => {
