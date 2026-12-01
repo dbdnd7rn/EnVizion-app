@@ -10,6 +10,8 @@ import { specialists, trustedResources } from "../content";
 import { SpecialistArtwork, SPECIALIST_PALETTES, SPECIALIST_QUESTIONS, SPECIALIST_NOTES } from "../components/SpecialistArtwork";
 import { loadPublishedGuide, type ClinicalContentRecord } from "../clinicalContent";
 import { ConditionArtwork } from "../components/ConditionArtwork";
+import { ConditionObservation } from "../components/ConditionObservation";
+import { conditionTrackers, isQuestionSection } from "../conditionJourney";
 import { learningPromptForGuide } from "../assistant/conditionLearning";
 import {
   Brand,
@@ -934,6 +936,7 @@ export function GuideScreen({
   const n = useNav();
   const { state, dispatch } = useCare();
   const [expandedQuestions, setExpandedQuestions] = useState(true);
+  const [stage, setStage] = useState<"Learn" | "Track" | "Plan">("Learn");
   const [guide, setGuide] = useState<ClinicalContentRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -943,6 +946,7 @@ export function GuideScreen({
     setLoading(true);
     setGuide(null);
     setExpandedQuestions(true);
+    setStage("Learn");
     setMessage("");
 
     loadPublishedGuide(route.params.id)
@@ -998,25 +1002,32 @@ export function GuideScreen({
   }
 
   const g = guide;
-  const questionSections = g.sections.filter((section) => /question|prepare|next visit|bring your notes|contact plan/i.test(section.title) || section.body.includes("?"));
+  const questionSections = g.sections.filter(isQuestionSection);
   const learningSections = g.sections.filter((section) => !questionSections.includes(section));
+  const isCondition = g.category === "Condition guide";
   const sourceUrl = g.url && /^https?:\/\//i.test(g.url) ? g.url : undefined;
 
   return (
     <Page>
-      <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 26, padding: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <ConditionArtwork id={g.id} title={g.title} icon={g.icon} size={84} />
-          <View style={{ flex: 1, gap: 5 }}>
-            <Text style={S.eyebrow}>{g.category.toUpperCase()}</Text>
-            <Text accessibilityRole="header" style={S.h2}>{g.title}</Text>
-            <Text style={S.small}>{g.readTime} · Published version {g.version}</Text>
-          </View>
+      <Card style={{ backgroundColor: themeSurface("#EAF1FB"), borderRadius: 26, padding: 16, gap: 8 }}>
+        <View style={{ alignItems: "center", gap: 5 }}>
+          <ConditionArtwork id={g.id} title={g.title} icon={g.icon} size={108} />
+          <Text style={S.eyebrow}>{g.category.toUpperCase()}</Text>
+          <Text accessibilityRole="header" style={[S.h2,{textAlign:"center"}]}>{g.title}</Text>
+          <Text style={S.small}>{g.readTime} · Published version {g.version}</Text>
         </View>
-        <Txt>{g.description}</Txt>
+        <Txt style={{textAlign:"center"}}>{g.description}</Txt>
       </Card>
-
-      <Section title="Learn about this condition" />
+      {isCondition && <View accessibilityRole="tablist" style={{flexDirection:"row",gap:6,borderRadius:20,padding:5,backgroundColor:themeBackground("#F1EDF6")}}>
+        {(["Learn","Track","Plan"] as const).map(item => <Pressable key={item} accessibilityRole="tab"
+          accessibilityState={{selected:stage===item}} onPress={() => setStage(item)}
+          style={{flex:1,minHeight:46,alignItems:"center",justifyContent:"center",borderRadius:15,
+            backgroundColor:stage===item?themeAction(C.purple):"transparent"}}>
+          <Text style={[S.h3,{fontSize:15,color:stage===item?C.white:C.ink}]}>{item}</Text>
+        </Pressable>)}
+      </View>}
+      {(!isCondition || stage === "Learn") && <>
+      <Section title={isCondition ? "About this condition" : "About this guide"} />
       {learningSections.map((section, index) => (
         <Card key={index} style={{ borderRadius: 20, gap: 6, padding: 14 }}>
           <Text style={S.h3}>{section.title}</Text>
@@ -1024,6 +1035,16 @@ export function GuideScreen({
         </Card>
       ))}
       {!learningSections.length && <Txt>Read the published guidance and questions below, and use the reference for more information.</Txt>}
+
+      <Card style={{ borderRadius: 22, gap: 8 }}>
+        <Text style={S.h3}>Trusted reference & further learning</Text>
+        {sourceUrl ? <>
+          <Text style={S.small}>{sourceUrl.replace(/^https?:\/\//i, "").split("/")[0]}</Text>
+          <Button title="Open disease-specific reference" icon="open-outline" secondary onPress={() =>
+            Linking.openURL(sourceUrl).catch(() => setMessage("The source could not open. Please try again."))} />
+        </> : <Txt>No external reference is attached to this published guide yet.</Txt>}
+        <Button title="Browse reference directory" secondary icon="book-outline" onPress={() => n.navigate("Resources")} />
+      </Card>
 
       <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, padding: 14, gap: 10 }}>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: expandedQuestions }}
@@ -1047,21 +1068,40 @@ export function GuideScreen({
         </>}
       </Card>
 
-      <Card style={{ borderRadius: 22, gap: 8 }}>
-        <Text style={S.h3}>Trusted reference & further learning</Text>
-        {sourceUrl ? <>
-          <Text style={S.small}>{sourceUrl.replace(/^https?:\/\//i, "").split("/")[0]}</Text>
-          <Button title="Open disease-specific reference" icon="open-outline" secondary onPress={() =>
-            Linking.openURL(sourceUrl).catch(() => setMessage("The source could not open. Please try again."))} />
-        </> : <Txt>No external reference is attached to this published guide yet.</Txt>}
-        <Button title="Browse reference directory" secondary icon="book-outline" onPress={() => n.navigate("Resources")} />
-      </Card>
-
       <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, gap: 8 }}>
         <Text style={S.h3}>Ask EnVizion Assistant</Text>
         <Txt>Explore published condition education, references and questions to ask your healthcare provider. The assistant does not diagnose or replace your healthcare provider.</Txt>
         <Button title="Ask about this guide" icon="chatbubble-ellipses-outline" onPress={() => n.navigate("Assistant", { learningPrompt: learningPromptForGuide(g) })} />
       </Card>
+
+      </>}
+
+      {isCondition && stage === "Track" && <>
+        <ConditionObservation key={g.id + ":" + (state.careRecipientId ?? "none")} guide={g} />
+        <Section title="Related tracking tools" />
+        {conditionTrackers(g).map(kind => <Row key={kind} title={kind} subtitle="Open the existing care journal" icon="pulse-outline" onPress={() => n.navigate("Tracker", { kind })}/>)}
+        <Row title="Care timeline & insights" subtitle="Review the care history" icon="stats-chart-outline" onPress={() => n.navigate("Insights")}/>
+        <Button title="Continue to Plan" onPress={() => setStage("Plan")} icon="arrow-forward-outline"/>
+      </>}
+
+      {isCondition && stage === "Plan" && <>
+        <Section title="Prepare and act" />
+        <Card style={{borderRadius:22,backgroundColor:themeSurface(C.lavender),gap:8}}>
+          <Text style={S.h3}>Follow the individualized care plan</Text>
+          <Txt>Use the instructions agreed with your healthcare team. Record changes and contact the team when concerned. This toolkit does not determine whether a situation is safe or set medication or oxygen targets.</Txt>
+          <Button title="Open daily care plan" icon="clipboard-outline" onPress={() => n.navigate("CarePlan")}/>
+        </Card>
+        {questions}
+        <Row title="Medications" subtitle="Review the prescribed medication list" icon="medical-outline" onPress={() => n.navigate("Medications")}/>
+        <Row title="Healthcare contacts" subtitle="Find the right member of your care team" icon="call-outline" onPress={() => n.navigate("CareContacts")}/>
+        <Row title="Appointments" subtitle="Prepare for your next visit" icon="calendar-outline" onPress={() => n.navigate("Appointments")}/>
+        <Card style={{borderRadius:22,backgroundColor:themeSurface(C.redBg),gap:8}}>
+          <Text style={[S.h3,{color:C.rose}]}>Emergency information</Text>
+          <Txt>For severe or sudden symptoms, seek emergency medical help immediately. Do not wait for the app or assistant.</Txt>
+          <Button title="Open emergency information" secondary icon="alert-circle-outline" onPress={() => n.navigate("Emergency")}/>
+        </Card>
+        {assistant}
+      </>}
 
       <Button
         title={
