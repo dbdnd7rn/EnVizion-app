@@ -20,7 +20,8 @@ export async function askCareAI(input: {
     try {
       return answerLearningRequest(learningRequest, await loadPublishedGuides());
     } catch {
-      return { reply: "The published learning library is temporarily unavailable. Check your connection and try again. I will not substitute unreviewed medical information.", action: null, learning: {} };
+      const fallback = answerLearningRequest(learningRequest, []);
+      return { ...fallback, reply: "The published library could not be reached.\n\n" + fallback.reply };
     }
   }
   if (input.includeCareData && !input.careRecipientId)
