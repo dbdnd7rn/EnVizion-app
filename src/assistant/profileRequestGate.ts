@@ -1,4 +1,4 @@
-import { parseLearningRequest } from "./conditionLearning";
+import { parseLearningRequest } from "./conditionLearning.ts";
 import { requestedToolkitRecords, wantsTrends } from "../../supabase/functions/care-ai/toolkit.ts";
 
 export type ProfileRequestGate = "ready" | "select-profile" | "enable-profile";
