@@ -9,6 +9,7 @@ import { useCare } from "../store";
 import { specialists, trustedResources } from "../content";
 import { SpecialistArtwork, SPECIALIST_PALETTES, SPECIALIST_QUESTIONS, SPECIALIST_NOTES } from "../components/SpecialistArtwork";
 import { loadPublishedGuide, type ClinicalContentRecord } from "../clinicalContent";
+import { ConditionArtwork } from "../components/ConditionArtwork";
 import {
   Brand,
   Button,
@@ -929,7 +930,9 @@ export function OnboardingScreen() {
 export function GuideScreen({
   route,
 }: NativeStackScreenProps<RootStack, "Guide">) {
+  const n = useNav();
   const { state, dispatch } = useCare();
+  const [expandedQuestions, setExpandedQuestions] = useState(true);
   const [guide, setGuide] = useState<ClinicalContentRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -937,6 +940,8 @@ export function GuideScreen({
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setGuide(null);
+    setExpandedQuestions(true);
     setMessage("");
 
     loadPublishedGuide(route.params.id)
@@ -992,31 +997,69 @@ export function GuideScreen({
   }
 
   const g = guide;
+  const questionSections = g.sections.filter((section) => /question|prepare|next visit|bring your notes|contact plan/i.test(section.title) || section.body.includes("?"));
+  const learningSections = g.sections.filter((section) => !questionSections.includes(section));
+  const sourceUrl = g.url && /^https?:\/\//i.test(g.url) ? g.url : undefined;
 
   return (
     <Page>
-      <Heading eyebrow={g.category} title={g.title} body={g.description} />
-
-      <View style={S.between}>
-        <Text style={S.small}>
-          {g.readTime} • Published version {g.version}
-        </Text>
-        <Icon name={g.icon} size={30} />
-      </View>
-
-      {g.sections.map((section) => (
-        <View key={section.title} style={{ gap: 8 }}>
-          <Text style={S.h2}>{section.title}</Text>
-          <Txt>{section.body}</Txt>
+      <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 26, padding: 16 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <ConditionArtwork id={g.id} title={g.title} icon={g.icon} size={84} />
+          <View style={{ flex: 1, gap: 5 }}>
+            <Text style={S.eyebrow}>{g.category.toUpperCase()}</Text>
+            <Text accessibilityRole="header" style={S.h2}>{g.title}</Text>
+            <Text style={S.small}>{g.readTime} · Published version {g.version}</Text>
+          </View>
         </View>
-      ))}
+        <Txt>{g.description}</Txt>
+      </Card>
 
-      <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-        <Text style={S.h3}>Bring it into the conversation</Text>
-        <Txt>
-          What is one question you want to ask your loved one or healthcare team
-          after reading this?
-        </Txt>
+      <Section title="Learn about this condition" />
+      {learningSections.map((section, index) => (
+        <Card key={index} style={{ borderRadius: 20, gap: 6, padding: 14 }}>
+          <Text style={S.h3}>{section.title}</Text>
+          <Txt>{section.body}</Txt>
+        </Card>
+      ))}
+      {!learningSections.length && <Txt>Read the published guidance and questions below, and use the reference for more information.</Txt>}
+
+      <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, padding: 14, gap: 10 }}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: expandedQuestions }}
+          onPress={() => setExpandedQuestions((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}>
+          <Icon name="chatbubbles-outline" size={24} />
+          <View style={{ flex: 1 }}>
+            <Text style={S.h3}>Questions to ask your healthcare provider</Text>
+            <Text style={S.small}>Prepare for your next appointment</Text>
+          </View>
+          <Icon name={expandedQuestions ? "chevron-up" : "chevron-down"} size={20} />
+        </Pressable>
+        {expandedQuestions && <>
+          {questionSections.map((section, index) => (
+            <View key={index} style={{ gap: 5, borderTopWidth: 1, borderTopColor: themeBorder("#E3D7EA"), paddingTop: 10 }}>
+              <Text style={S.h3}>{section.title}</Text>
+              <Txt>{section.body}</Txt>
+            </View>
+          ))}
+          <Txt>For your next visit: what changes should we discuss, who should we contact with concerns, and what questions remain?</Txt>
+          <Button title="Open Doctor Visit Companion" secondary icon="clipboard-outline" onPress={() => n.navigate("DoctorVisitCompanion")} />
+        </>}
+      </Card>
+
+      <Card style={{ borderRadius: 22, gap: 8 }}>
+        <Text style={S.h3}>Trusted reference & further learning</Text>
+        {sourceUrl ? <>
+          <Text style={S.small}>{sourceUrl.replace(/^https?:\/\//i, "").split("/")[0]}</Text>
+          <Button title="Open disease-specific reference" icon="open-outline" secondary onPress={() =>
+            Linking.openURL(sourceUrl).catch(() => setMessage("The source could not open. Please try again."))} />
+        </> : <Txt>No external reference is attached to this published guide yet.</Txt>}
+        <Button title="Browse reference directory" secondary icon="book-outline" onPress={() => n.navigate("Resources")} />
+      </Card>
+
+      <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, gap: 8 }}>
+        <Text style={S.h3}>Ask EnVizion Assistant</Text>
+        <Txt>Explore toolkit features and get support preparing care conversations. The assistant does not diagnose or replace your healthcare provider.</Txt>
+        <Button title="Open assistant" icon="chatbubble-ellipses-outline" onPress={() => n.navigate("Assistant")} />
       </Card>
 
       <Button
@@ -1060,19 +1103,6 @@ export function GuideScreen({
           }
         }}
       />
-
-      {g.url && (
-        <Button
-          title="Visit the trusted source"
-          secondary
-          icon="open-outline"
-          onPress={() =>
-            Linking.openURL(g.url!).catch(() =>
-              setMessage("The source could not open. Please try again."),
-            )
-          }
-        />
-      )}
 
       <Txt style={S.small}>
         This EnVizion Life resource has been published through the clinical
