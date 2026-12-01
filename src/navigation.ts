@@ -56,7 +56,7 @@ export type RootStack = {
       }
     | undefined;
   CarePacket: undefined;
-  Assistant: undefined;
+  Assistant: { learningPrompt?: string } | undefined;
   Handoff: undefined;
   TeamConversation: undefined;
   Appointments: undefined;
