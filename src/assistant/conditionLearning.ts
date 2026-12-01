@@ -1,6 +1,7 @@
+import { topicById, referencesForCondition, questionsForCondition, safeReference } from "../conditionReferences.ts";
 // Bounded education lookup. Only explicit educational requests enter this flow.
 export type LearningGuide = { id: string; title: string; category: string; description: string; status: string; version: number; sections: { title: string; body: string }[]; url?: string };
-export type LearningLink = { guideId?: string };
+export type LearningLink = { guideId?: string; topicId?: string };
 export type LearningAnswer = { reply: string; action: null; learning: LearningLink; suggestions: string[] };
 type Mode = "overview" | "questions" | "references";
 type Request = { mode: Mode; topic: string } | { mode: "menu" };
@@ -23,8 +24,18 @@ const topics = [
   { label: "Parkinson’s disease", aliases: ["parkinsons", "parkinsons disease", "parkinson disease"], match: /parkinson/i },
 ];
 function topicFor(value: string) { return topics.find(t => t.aliases.includes(normalize(value))); }
+function catalogId(label: string): string | undefined {
+  const key = normalize(label);
+  const ids: Record<string,string> = {"copd":"copd","chf":"heart","diabetes":"diabetes","kidney disease":"kidney","renal failure":"renal-failure","dialysis":"dialysis","stroke":"stroke","tia":"tia","dementia":"dementia","alzheimers disease":"alzheimers","parkinsons disease":"parkinsons","memory care":"dementia"};
+  return ids[key];
+}
 
 export function learningPromptForGuide(guide: Pick<LearningGuide, "id" | "title">) {
+  const catalog = topicById(guide.id);
+  if (catalog) {
+    const exact = topics.find(t => catalogId(t.label) === catalog.id);
+    if (exact) return "Learn about " + exact.label;
+  }
   const explicit = topicFor(guide.title) ?? topicFor(guide.id);
   const inferred = topics.find(t => t.match.test(guide.title + " " + guide.id));
   return explicit || inferred ? "Learn about " + (explicit ?? inferred)!.label : "Browse condition guides";
@@ -34,9 +45,9 @@ export function parseLearningRequest(message: string): Request | null {
   const text = normalize(message).replace(/[?!.]+$/, "").trim();
   if (/^(learn about health conditions|browse condition guides|show disease guides|learn about diseases|condition education)$/.test(text)) return { mode: "menu" };
   const patterns: [Mode, RegExp][] = [
-    ["questions", /^(?:questions (?:to ask|for) (?:my |our |the )?(?:doctor|clinician|healthcare provider|care team) (?:about|for)|questions (?:about|for)|what questions should (?:i|we) ask (?:my |our |the )?(?:doctor|clinician|healthcare provider|care team) about) (.+)$/],
+    ["questions", /^(?:questions (?:to ask|for) (?:my |our |the )?(?:doctor|clinician|healthcare provider|care team) (?:about|for)|questions (?:about|for)|what (?:questions )?should (?:i|we) ask (?:my |our |the )?(?:doctor|clinician|healthcare provider|care team) about) (.+)$/],
     ["references", /^(?:references (?:for|about)|resources (?:for|about)|trusted (?:references|resources) (?:for|about)|where can i learn (?:more )?about) (.+)$/],
-    ["overview", /^(?:learn about|tell me about|explain|what is|what are|what does) (.+?)(?: mean)?$/],
+    ["overview", /^(?:learn (?:more )?about|tell me about|explain|what is|what are|what does) (.+?)(?: mean)?$/],
   ];
   for (const [mode, pattern] of patterns) {
     const match = text.match(pattern);
@@ -67,18 +78,25 @@ export function answerLearningRequest(request: Request, records: LearningGuide[]
   const requested = normalize(request.topic);
   const exact = matches.find(g => normalize(g.title) === requested || normalize(g.id) === requested);
   const guide = exact ?? (matches.length === 1 ? matches[0] : undefined);
+  const catalog = catalogId(topic.label);
+  const external = catalog ? referencesForCondition(catalog) : [];
+  const starters = catalog ? questionsForCondition(catalog) : [];
+  const listReferences = external.map(r => "• " + r.label + "\n" + r.url).join("\n");
   if (!guide) {
-    return response(matches.length
-      ? "There is more than one related published guide. Open Learn & Support to choose the right one:\n" + matches.map(g => "• " + g.title).join("\n")
-      : "I couldn't find a published guide for " + topic.label + " yet. I won't substitute an unreviewed answer. Browse Learn & Support or ask your healthcare provider.", {}, ["Browse condition guides"]);
+    if (matches.length) return response("There is more than one related published guide. Open Learn & Support to choose the right one:\n" + matches.map(g => "• " + g.title).join("\n"), {}, ["Browse condition guides"]);
+    const intro = "I couldn't find a published guide for " + topic.label + " yet. I won't substitute an unreviewed clinical answer.";
+    const content = request.mode === "questions" && starters.length
+      ? "\n\nConversation starters for your clinician:\n" + starters.map(q => "• " + q).join("\n")
+      : listReferences ? "\n\nIndependent educational references:\n" + listReferences : "";
+    return response(intro + content + "\n\n" + disclaimer, catalog ? {topicId: catalog} : {}, ["Browse condition guides"]);
   }
   const source = "Published guide: " + guide.title + " · version " + guide.version;
   const label = topic.label;
   const suggestions = ["Learn about " + label, "Questions for my doctor about " + label, "References for " + label].filter(s => s !== (request.mode === "overview" ? "Learn about " + label : request.mode === "questions" ? "Questions for my doctor about " + label : "References for " + label));
   let body: string;
   if (request.mode === "references") {
-    const url = guide.url && /^https?:\/\//i.test(guide.url) ? guide.url : undefined;
-    body = url ? "The published guide includes this reference:\n" + url + "\nOpen the guide to follow the source link." : "This published guide does not have an external reference attached yet.";
+    const url = safeReference(guide.url);
+    body = (url ? "Published guide reference:\n" + url : "No source link is attached to the published guide.") + (listReferences ? "\n\nAdditional external resources:\n" + listReferences : "") + "\nOpen the guide to follow the links.";
   } else {
     const selected = request.mode === "questions" ? guide.sections.filter(questionSection) : guide.sections.filter(s => !questionSection(s));
     // Whole approved sections only. Do not truncate a medical instruction mid-sentence.
@@ -92,6 +110,7 @@ export function answerLearningRequest(request: Request, records: LearningGuide[]
     }
     body = excerpts.length ? excerpts.join("\n\n") + (excerpts.length < selected.length ? "\n\nOpen the full guide for more." : "")
       : "Open the full published guide for the available education and questions. I don't have a short reviewed excerpt for this request.";
+    if (request.mode === "questions" && starters.length) body += "\n\nAdditional conversation starters:\n" + starters.map(q => "• " + q).join("\n");
   }
   return response(source + "\n\n" + body + "\n\n" + disclaimer, { guideId: guide.id }, suggestions);
 }
