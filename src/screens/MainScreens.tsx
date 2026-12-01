@@ -2680,6 +2680,8 @@ export function LibraryScreen() {
           ))}
         </View>
 
+        <Row title="Ask EnVizion Assistant" subtitle="Get help with the toolkit and prepare care questions" icon="sparkles-outline" onPress={() => n.navigate("Assistant")} />
+
         {Boolean(message) && <Card style={{ backgroundColor: themeSurface(C.redBg) }}>
           <Text accessibilityRole="alert" style={S.body}>{message}</Text>
           <Button title="Try again" secondary onPress={() => void refresh()} />
@@ -2703,18 +2705,6 @@ export function LibraryScreen() {
               <Txt>Try another search or browse all published guides.</Txt>
             </Card>}
           </View>}
-        <Card style={{ borderRadius: 24, backgroundColor: themeSurface(C.lavender), gap: 10 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={{ width: 50, height: 50, borderRadius: 16, backgroundColor: themeIconSurface("#EADAF4"), alignItems: "center", justifyContent: "center" }}>
-              <Icon name="sparkles-outline" size={25} />
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={S.h3}>Ask EnVizion Assistant</Text>
-              <Txt>Get toolkit support and prepare for your next care conversation.</Txt>
-            </View>
-          </View>
-          <Button title="Open assistant" icon="chatbubble-ellipses-outline" onPress={() => n.navigate("Assistant")} />
-        </Card>
         <Section title="References & visit support" />
         <Row title="Trusted medical resources" subtitle="Explore reliable external references" icon="book-outline" onPress={() => n.navigate("Resources")} />
         <Row title="Healthcare navigation" subtitle="Learn what different specialists do" icon="compass-outline" onPress={() => n.navigate("Specialists")} />
