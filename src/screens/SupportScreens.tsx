@@ -10,6 +10,7 @@ import { specialists, trustedResources } from "../content";
 import { SpecialistArtwork, SPECIALIST_PALETTES, SPECIALIST_QUESTIONS, SPECIALIST_NOTES } from "../components/SpecialistArtwork";
 import { loadPublishedGuide, type ClinicalContentRecord } from "../clinicalContent";
 import { ConditionArtwork } from "../components/ConditionArtwork";
+import { learningPromptForGuide } from "../assistant/conditionLearning";
 import {
   Brand,
   Button,
@@ -1058,8 +1059,8 @@ export function GuideScreen({
 
       <Card style={{ backgroundColor: themeSurface(C.lavender), borderRadius: 22, gap: 8 }}>
         <Text style={S.h3}>Ask EnVizion Assistant</Text>
-        <Txt>Explore toolkit features and get support preparing care conversations. The assistant does not diagnose or replace your healthcare provider.</Txt>
-        <Button title="Open assistant" icon="chatbubble-ellipses-outline" onPress={() => n.navigate("Assistant")} />
+        <Txt>Explore published condition education, references and questions to ask your healthcare provider. The assistant does not diagnose or replace your healthcare provider.</Txt>
+        <Button title="Ask about this guide" icon="chatbubble-ellipses-outline" onPress={() => n.navigate("Assistant", { learningPrompt: learningPromptForGuide(g) })} />
       </Card>
 
       <Button
