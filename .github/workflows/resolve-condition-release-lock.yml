@@ -1,0 +1,40 @@
+name: Resolve security dependency lock (read only)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/condition-learning-redesign'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Resolve patched dependencies without changing repository
+        run: |
+          node --input-type=module <<'EOF'
+          import fs from 'node:fs';
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          pkg.overrides={...pkg.overrides,"node-forge":"1.4.4","glob":"14.0.7","minimatch":"11.0.10"};
+          fs.writeFileSync('package.json',JSON.stringify(pkg,null,2)+'\n');
+          EOF
+          cp package-lock.json /tmp/envizion-original-lock.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node --input-type=module <<'EOF'
+          import fs from 'node:fs';
+          const old=JSON.parse(fs.readFileSync('/tmp/envizion-original-lock.json','utf8'));
+          const next=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          const changes={add:{},remove:[]};
+          for(const [key,value] of Object.entries(next.packages)) if(JSON.stringify(old.packages[key])!==JSON.stringify(value))changes.add[key]=value;
+          for(const key of Object.keys(old.packages)) if(!(key in next.packages))changes.remove.push(key);
+          console.log('ENVIZION_LOCK_DIFF_BEGIN');
+          console.log(JSON.stringify(changes));
+          console.log('ENVIZION_LOCK_DIFF_END');
+          EOF
+      - name: Audit resolved lock
+        run: npm audit --audit-level=moderate
