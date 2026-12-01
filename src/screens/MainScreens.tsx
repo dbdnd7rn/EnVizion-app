@@ -20,6 +20,7 @@ import {
 } from "../careTeam";
 import { loadPublishedGuides, type ClinicalContentRecord } from "../clinicalContent";
 import { ConditionArtwork } from "../components/ConditionArtwork";
+import { focusAreas, matchesFocus, type FocusId } from "../conditionJourney";
 import { NotificationBell } from "../notifications";
 import { ProfileAvatar } from "../profileAvatar";
 import { findCareTools, type CareToolScope, type CareToolSort } from "../careToolSearch";
@@ -2596,6 +2597,7 @@ export function LibraryScreen() {
   const n = useNav();
   const { state } = useCare();
   const [query, setQuery] = useState("");
+  const [focus, setFocus] = useState<FocusId[]>([]);
   const [filter, setFilter] = useState("All");
   const [guides, setGuides] = useState<ClinicalContentRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -2620,10 +2622,10 @@ export function LibraryScreen() {
     (g.title + " " + g.category + " " + g.description + " " + g.id).toLowerCase().includes(search) &&
     (filter !== "Saved" || state.saved.includes(g.id)) &&
     (filter !== "Conditions" || g.category === "Condition guide"));
-  const conditions = filtered.filter((g) => g.category === "Condition guide")
+  const conditions = filtered.filter((g) => g.category === "Condition guide" && matchesFocus(g, focus))
     .sort((a, b) => Number(b.id === "copd") - Number(a.id === "copd") || a.title.localeCompare(b.title));
-  const popular = filtered.filter((g) => g.category !== "Condition guide");
-  const showExplore = filter === "All" && !search;
+  const popular = filtered.filter((g) => g.category !== "Condition guide" && !focus.length);
+  const showExplore = filter === "All" && !search && !focus.length;
   function guideTile(guide: ClinicalContentRecord) {
     return (
       <Pressable key={guide.id} accessibilityRole="button" accessibilityLabel={"Open " + guide.title}
@@ -2637,7 +2639,7 @@ export function LibraryScreen() {
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <Text style={[S.h3, { fontSize: 16 }]}>{guide.title}</Text>
           <Text style={S.small}>{guide.readTime}{guide.url ? " · Reference available" : ""}</Text>
-          {guide.category === "Condition guide" && <Text style={[S.small, { color: themeForeground("#74328F") }]}>Learn · Questions to ask</Text>}
+          {guide.category === "Condition guide" && <Text style={[S.small, { color: themeForeground("#74328F") }]}>Learn · Track · Plan</Text>}
         </View>
         <Icon name={state.saved.includes(guide.id) ? "bookmark" : "chevron-forward"} size={19} />
       </Pressable>
@@ -2651,7 +2653,7 @@ export function LibraryScreen() {
           <View style={{ flex: 1, gap: 6 }}>
             <Text style={[S.eyebrow, { color: themeForeground("#74328F"), letterSpacing: 2 }]}>KNOWLEDGE & SUPPORT</Text>
             <Text accessibilityRole="header" style={{ fontFamily: "DMSans_700Bold", fontSize: 32, lineHeight: 38, color: C.ink }}>Learn & support</Text>
-            <Txt>Understand conditions. Prepare for care conversations.</Txt>
+            <Txt>Trusted education. Practical support. Better prepared caregivers.</Txt>
           </View>
           <View pointerEvents="none" style={{ width: 102, height: 108, overflow: "hidden" }}>
             <LearnHeroGraphic />
@@ -2670,7 +2672,7 @@ export function LibraryScreen() {
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {["All", "Conditions", "Saved"].map((item) => (
             <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: filter === item }}
-              onPress={() => setFilter(item)} style={({ pressed }) => ({
+              onPress={() => { setFilter(item); if (item !== "Conditions") setFocus([]); }} style={({ pressed }) => ({
                 flexGrow: 1, minHeight: 44, borderRadius: 22, paddingHorizontal: 14,
                 alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1,
                 backgroundColor: filter === item ? themeAction(C.purple) : themeBackground("#F1EDF2"),
@@ -2679,6 +2681,34 @@ export function LibraryScreen() {
             </Pressable>
           ))}
         </View>
+
+        {filter !== "Saved" && <View style={{gap:10}}>
+          <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
+            <View style={{flex:1}}>
+              <Text accessibilityRole="header" style={S.h2}>What would you like to focus on?</Text>
+              <Text style={S.small}>Select all that apply. This filters the library only.</Text>
+            </View>
+            {focus.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Clear focus areas" onPress={() => setFocus([])} style={{padding:10}}>
+              <Text style={[S.h3,{color:C.purple,fontSize:12}]}>Clear</Text>
+            </Pressable>}
+          </View>
+          {focusAreas.map(area => {
+            const selected = focus.includes(area.id);
+            return <Pressable key={area.id} accessibilityRole="checkbox" accessibilityState={{checked:selected}} onPress={() => {
+              setFocus(old => old.includes(area.id) ? old.filter(x => x !== area.id) : [...old, area.id]);
+              setFilter("Conditions");
+            }} style={{flexDirection:"row",alignItems:"center",gap:11,padding:10,minHeight:54,borderRadius:17,
+              backgroundColor:themeBackground(C.white),borderWidth:selected?2:1,
+              borderColor:selected?themeForeground("#70338F"):themeBorder("#E8E0EF")}}>
+              <View style={{width:40,height:40,borderRadius:13,backgroundColor:themeIconSurface(area.tint),alignItems:"center",justifyContent:"center"}}>
+                <Icon name={area.icon} size={21}/>
+              </View>
+              <Text style={[S.h3,{flex:1,fontSize:15}]}>{area.title}</Text>
+              <Icon name={selected?"checkmark-circle":"ellipse-outline"} size={22}/>
+            </Pressable>;
+          })}
+          {!!focus.length && <Txt style={S.small}>{conditions.length} matching published {conditions.length === 1 ? "guide" : "guides"}</Txt>}
+        </View>}
 
         <Row title="Ask EnVizion Assistant" subtitle="Get help with the toolkit and prepare care questions" icon="sparkles-outline" onPress={() => n.navigate("Assistant")} />
 
@@ -2700,9 +2730,9 @@ export function LibraryScreen() {
               <Section title={filter === "Saved" ? "Other saved guides" : "More caregiver guides"} />
               {popular.map((guide) => guideTile(guide))}
             </>}
-            {!filtered.length && !showExplore && !message && <Card>
+            {!(conditions.length || popular.length) && !showExplore && !message && <Card>
               <Text style={S.h3}>{filter === "Saved" ? "No saved guides found" : "No guides found"}</Text>
-              <Txt>Try another search or browse all published guides.</Txt>
+              <Txt>Try another focus area, clear the search or browse all published guides. New education appears after clinical publication.</Txt>
             </Card>}
           </View>}
         <Section title="References & visit support" />
