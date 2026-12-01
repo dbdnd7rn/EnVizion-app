@@ -98,7 +98,11 @@ test("reported pale card regressions are routed through dark-mode tokens", () =>
   const schedule = readFileSync(new URL("../src/screens/CareScheduleDesign.tsx", import.meta.url), "utf8");
   assert.match(home, /backgroundColor: themeBackground\(background\)/);
   assert.match(home, /backgroundColor: themeIconSurface\(iconBackground\)/);
-  assert.match(home, /backgroundColor: themeIconSurface\(item\.bg\)/);
+  const condition = readFileSync(new URL("../src/components/ConditionArtwork.tsx", import.meta.url), "utf8");
+  assert.match(home, /<ConditionArtwork/);
+  assert.match(condition, /backgroundColor: themeBackground\("#F3ECF9"\)/);
+  assert.match(condition, /artworkColor\(/);
+  assert.doesNotMatch(condition, /themeTint\(/);
   assert.match(team, /backgroundColor:themeIconSurface\(tint\)/);
   assert.match(team, /backgroundColor:themeIconSurface\(active\?/);
   assert.match(schedule, /backgroundColor: themeBackground\(tint\)/);
