@@ -1,5 +1,6 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import type { TrackerKind } from "./domain";
+import type { FocusId } from "./conditionJourney";
 export type Tabs = {
   Home: undefined;
   Toolkit: undefined;
@@ -68,6 +69,9 @@ export type RootStack = {
   };
   Guide: {
     id: string;
+  };
+  LearnCategory: {
+    focus: FocusId;
   };
   Coaching: undefined;
   Wellness: undefined;

@@ -117,6 +117,7 @@ import {
   ResourcesScreen,
 } from "./src/screens/SupportScreens";
 import { WellnessScreen } from "./src/screens/WellnessScreen";
+import { LearnCategoryScreen } from "./src/screens/LearnCategoryScreen";
 
 const Stack = createNativeStackNavigator<RootStack>();
 const StaffStack = createNativeStackNavigator<RootStack>();
@@ -536,6 +537,11 @@ function SignedInNavigation({ reducedMotion }: { reducedMotion: boolean }) {
             name="Guide"
             component={themedScreen(GuideScreen)}
             options={{ title: "Your resource library" }}
+          />
+          <Stack.Screen
+            name="LearnCategory"
+            component={themedScreen(LearnCategoryScreen)}
+            options={{ title: "Health category" }}
           />
           <Stack.Screen
             name="Specialists"
