@@ -67,6 +67,12 @@
     "glob": "14.0.7",
     "minimatch": "11.0.10",
     "cross-spawn": "7.1.2",
-    "@expo/cli": "57.0.35"
+    "@expo/cli": "57.0.35",
+    "react-native-svg": {
+      "css-select": {
+        ".": "7.0.0",
+        "css-what": "8.1.0"
+      }
+    }
   }
 }
