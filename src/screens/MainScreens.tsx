@@ -2729,9 +2729,9 @@ export function LibraryScreen() {
 
           <View style={{ borderRadius: 30, padding: 12, paddingTop: 4, backgroundColor: themeSurface(category.tint) }}>
             <View style={{ alignItems: "center" }}>
-              <ConditionArtwork id={category.artworkKey} title={category.title} size={210} bare />
+              <ConditionArtwork id={category.artworkKey} title={category.title} size={196} bare />
             </View>
-            <View style={{ marginTop: -54, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: themeBackground(C.white),
+            <View style={{ marginTop: -34, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: themeBackground(C.white),
               borderWidth: 1, borderColor: themeBorder("#EEE8F0") }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 4 }}>
                 <View style={{ flex: 1 }}>
@@ -2743,8 +2743,14 @@ export function LibraryScreen() {
                   <Text style={[S.h3, { fontSize: 12, color: C.purple }]}>Open</Text>
                 </Pressable>
               </View>
-              {conditions.map(guideTile)}
-              {externalTopics.map((topic, index) => guideTile(topic, conditions.length + index))}
+              {[...conditions, ...externalTopics].slice(0, 3).map((item, index) => guideTile(item, index))}
+              {topicCount > 3 && <Pressable accessibilityRole="button" accessibilityLabel={"See all " + topicCount + " topics in " + category.title}
+                onPress={() => n.navigate("LearnCategory", { focus: category.id })}
+                style={({ pressed }) => ({ minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4,
+                  borderTopWidth: 1, borderTopColor: themeBorder("#EEE8F0"), opacity: pressed ? 0.7 : 1 })}>
+                <Text style={[S.h3, { fontSize: 13, color: C.purple }]}>See all {topicCount} topics</Text>
+                <Icon name="arrow-forward" size={15} />
+              </Pressable>}
             </View>
             <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
               {[
@@ -2793,12 +2799,11 @@ export function LibraryScreen() {
             {[
               { label: "Visit prep", icon: "clipboard-outline", go: () => n.navigate("DoctorVisitCompanion") },
               { label: "References", icon: "book-outline", go: () => n.navigate("Resources") },
-              { label: "Ask Assistant", icon: "chatbubble-ellipses-outline", go: () => n.navigate("Assistant") },
             ].map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={item.go}
-              style={({ pressed }) => ({ flex: 1, minHeight: 64, borderRadius: 18, alignItems: "center", justifyContent: "center", gap: 4,
+              style={({ pressed }) => ({ flex: 1, minHeight: 52, borderRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
                 backgroundColor: themeSurface(C.lavender), opacity: pressed ? 0.75 : 1 })}>
               <Icon name={item.icon} size={19} />
-              <Text style={[S.h3, { fontSize: 12 }]}>{item.label}</Text>
+              <Text style={[S.h3, { fontSize: 13 }]}>{item.label}</Text>
             </Pressable>)}
           </View>
         </>}
