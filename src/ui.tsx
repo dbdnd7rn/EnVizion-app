@@ -373,11 +373,11 @@ export function Field({
     </View>
   );
 }
-export function Brand() {
+export function Brand({ height = 74 }: { height?: number } = {}) {
   return (
     <Image
       source={require("../assets/envizion-original.png")}
-      style={{ width: 119, height: 74 }}
+      style={{ width: Math.round(height * 119 / 74), height }}
       resizeMode="contain"
       accessibilityLabel="EnVizion Life"
     />

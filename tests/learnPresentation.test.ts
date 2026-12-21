@@ -66,7 +66,8 @@ test("Learn screens render published records through the new layout", () => {
   const library = main.slice(main.indexOf("export function LibraryScreen()"), main.indexOf("export function SupportScreen()"));
   const guide = support.slice(support.indexOf("export function GuideScreen("), support.indexOf("/** These guides"));
   assert.match(library, /n\.navigate\("LearnCategory", \{ focus: category\.id \}\)/);
-  assert.match(library, /<Brand \/>/);
+  assert.match(library, /<Brand height=\{40\} \/>/);
+  assert.match(library, /accessibilityRole="tablist" accessibilityLabel="What would you like to focus on\?"/);
   assert.match(guide, /learningLayout\(learningSections\)/);
   assert.match(guide, /<ActionZoneCards/);
   assert.match(guide, /<BeFastLearning/);

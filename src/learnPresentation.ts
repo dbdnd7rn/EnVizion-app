@@ -8,6 +8,7 @@ type GuideLike = { id: string; title: string; category?: string; sections?: Lear
 export type LearnCategoryMeta = {
   id: FocusId;
   title: string;
+  short: string;
   conditions: string;
   tint: string;
   accent: string;
@@ -19,19 +20,19 @@ export type LearnCategoryMeta = {
 
 // specialistIndex points into `specialists` in content.ts.
 export const learnCategories: LearnCategoryMeta[] = [
-  { id: "neuro", title: "Brain & neurological health", conditions: "Stroke · TIA · Dementia · Alzheimer’s · Parkinson’s",
+  { id: "neuro", short: "Brain", title: "Brain & neurological health", conditions: "Stroke · TIA · Dementia · Alzheimer’s · Parkinson’s",
     tint: "#F3ECF9", accent: "#74328F", artworkKey: "neuro", specialistIndex: 4, specialistRole: "Neurologist",
     topicIds: ["stroke", "tia", "dementia", "alzheimers", "parkinsons"] },
-  { id: "heart", title: "Heart health", conditions: "Congestive heart failure",
+  { id: "heart", short: "Heart", title: "Heart health", conditions: "Congestive heart failure",
     tint: "#FFF0F1", accent: "#A93A56", artworkKey: "heart", specialistIndex: 1, specialistRole: "Cardiologist",
     topicIds: ["heart"] },
-  { id: "lung", title: "Lung & respiratory health", conditions: "COPD",
+  { id: "lung", short: "Lungs", title: "Lung & respiratory health", conditions: "COPD",
     tint: "#EEF3FB", accent: "#31587D", artworkKey: "copd", specialistIndex: 6, specialistRole: "Pulmonologist",
     topicIds: ["copd"] },
-  { id: "kidney", title: "Kidney health", conditions: "Kidney disease · renal failure · dialysis",
+  { id: "kidney", short: "Kidney", title: "Kidney health", conditions: "Kidney disease · renal failure · dialysis",
     tint: "#FFF3DE", accent: "#93631D", artworkKey: "kidney", specialistIndex: 3, specialistRole: "Nephrologist",
     topicIds: ["kidney", "renal-failure", "dialysis"] },
-  { id: "diabetes", title: "Diabetes & metabolic health", conditions: "Diabetes",
+  { id: "diabetes", short: "Diabetes", title: "Diabetes & metabolic health", conditions: "Diabetes",
     tint: "#EAF4EF", accent: "#1C6E50", artworkKey: "diabetes", specialistIndex: 5, specialistRole: "Endocrinologist",
     topicIds: ["diabetes"] },
 ];
