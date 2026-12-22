@@ -1,3 +1,4 @@
+import { PageGrow, TabIndicator, TabPanel } from "../navigationMotion";
 import { themeBorder, artworkColor, themeSurface } from "../themeColors";
 import { themeBackground, themeForeground, themeShadow, themeAction } from "../themeColors";
 import React, { useEffect, useState } from "react";
@@ -634,6 +635,7 @@ export function OnboardingScreen() {
 
   return (
     <Page>
+      <PageGrow value={step} style={{ gap: 20 }}>
       {step > 0 && (
         <View style={S.between}>
           <Brand />
@@ -927,19 +929,22 @@ export function OnboardingScreen() {
         </>
       )}
 
+      </PageGrow>
       <Text style={[S.small, { textAlign: "center" }]}>
         ENVIZION LIFE • CAREGIVER & PATIENT ADVOCATE SUPPORT
       </Text>
     </Page>
   );
 }
+const guideStages = ["Learn","Track","Plan"] as const;
+
 export function GuideScreen({
   route,
 }: NativeStackScreenProps<RootStack, "Guide">) {
   const n = useNav();
   const { state, dispatch } = useCare();
   const [expandedQuestions, setExpandedQuestions] = useState(true);
-  const [stage, setStage] = useState<"Learn" | "Track" | "Plan">("Learn");
+  const [stage, setStage] = useState<typeof guideStages[number]>("Learn");
   const [guide, setGuide] = useState<ClinicalContentRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -1093,15 +1098,17 @@ export function GuideScreen({
         <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 32, lineHeight: 38, color: C.ink }}>{g.title}</Text>
         <Txt>{guide?.description ?? "Explore trusted references, record observations and prepare for care conversations."}</Txt>
         {isCondition && <View accessibilityRole="tablist" style={{flexDirection:"row",gap:4,borderRadius:999,padding:4,marginTop:4,backgroundColor:themeBackground(C.white)}}>
-          {(["Learn","Track","Plan"] as const).map(item => <Pressable key={item} accessibilityRole="tab"
+          <TabIndicator index={guideStages.indexOf(stage)} count={guideStages.length} gap={4} inset={4}
+            style={{ top: 4, bottom: 4, borderRadius: 999, backgroundColor: themeAction(C.purple) }} />
+          {guideStages.map(item => <Pressable key={item} accessibilityRole="tab"
             accessibilityState={{selected:stage===item}} onPress={() => setStage(item)}
-            style={{flex:1,minHeight:44,alignItems:"center",justifyContent:"center",borderRadius:999,
-              backgroundColor:stage===item?themeAction(C.purple):"transparent"}}>
+            style={{flex:1,minHeight:44,alignItems:"center",justifyContent:"center",borderRadius:999}}>
             <Text style={[S.h3,{fontSize:15,color:stage===item?themeForeground("#FFFFFF"):C.ink}]}>{item}</Text>
           </Pressable>)}
         </View>}
       </View>
 
+      <TabPanel value={stage}>
       {(!isCondition || stage === "Learn") && <>
       {layout.beFast.length === 6 && <BeFastLearning signs={layout.beFast} onEmergency={openEmergency} />}
       {layout.zones.length > 0 && <ActionZoneCards zones={layout.zones} onEmergency={openEmergency} />}
@@ -1191,6 +1198,7 @@ export function GuideScreen({
         {assistantCard}
       </>}
 
+      </TabPanel>
       {!!guide && <><Button
         title={
           state.saved.includes(g.id) ? "Saved to your library" : "Save guide"

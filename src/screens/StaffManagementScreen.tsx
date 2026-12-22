@@ -1,3 +1,4 @@
+import { TabPanel } from "../navigationMotion";
 import { themeAction, themeSurface } from "../themeColors";
 import { useAppearance } from "../appearance";
 import { AdminGlassHero, AdminGlassCard, AdminGlassSection, AdminGlassMetric, AdminGlassTabs } from "../components/AdminGlassUi";
@@ -198,6 +199,7 @@ export function StaffManagementScreen() {
           { key: "activity", label: "Activity", icon: "time-outline" },
         ]}
       />
+      <TabPanel value={tab}>
       {tab === "invite" && (<>
       <AdminGlassSection title="Invite or activate staff" />
       <AdminGlassCard>
@@ -381,6 +383,7 @@ export function StaffManagementScreen() {
       )}
 
       </>)}
+      </TabPanel>
 
       <Txt style={S.small}>
         Access changes are logged for accountability. Staff roles control access

@@ -1,3 +1,4 @@
+import { PageGrow, ReducedMotion } from "../navigationMotion";
 import React, { useEffect, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -26,6 +27,7 @@ export function EmergencyGuidanceModal({
   onEditNumber,
   onViewContacts,
 }: EmergencyGuidanceModalProps) {
+  const reducedMotion = React.useContext(ReducedMotion);
   const [callError, setCallError] = useState("");
   const dialNumber = safeEmergencyDialNumber(emergencyNumber);
 
@@ -49,11 +51,12 @@ export function EmergencyGuidanceModal({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType={reducedMotion ? "none" : "fade"}
       presentationStyle="fullScreen"
       onRequestClose={onClose}
     >
       <SafeAreaView style={{ flex: 1, backgroundColor: themeBackground(C.paper) }}>
+        <PageGrow enter>
         <ScrollView
           contentContainerStyle={{
             paddingHorizontal: 20,
@@ -223,6 +226,7 @@ export function EmergencyGuidanceModal({
             automated call, or emergency dispatch is provided.
           </Txt>
         </ScrollView>
+        </PageGrow>
       </SafeAreaView>
     </Modal>
   );

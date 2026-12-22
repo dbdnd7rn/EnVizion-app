@@ -1,3 +1,4 @@
+import { TabIndicator, TabPanel } from "../navigationMotion";
 import React, { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { C, Icon, S } from "../ui";
@@ -78,14 +79,18 @@ export function BeFastLearning({ signs, onEmergency }: { signs: BeFastSign[]; on
               </Pressable>
             );
           })}
+          <TabIndicator index={index} count={signs.length} gap={6}
+            style={{ top: 0, bottom: 0, borderRadius: 15, borderWidth: 2, borderColor: "#FFFFFF" }} />
         </View>
       </View>
       <View accessibilityLiveRegion="polite" style={{ gap: 12, padding: 16, borderRadius: 22, borderWidth: 1.5, backgroundColor: themeSurface("#FFFFFF"), borderColor: themeBorder("#F2C3CF") }}>
+        <TabPanel value={index} style={{ gap: 12 }}>
         <Text style={S.small}>Sign {index + 1} of {signs.length}</Text>
         <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 26, lineHeight: 32, color: C.ink }}>
           <Text style={{ color: themeForeground("#A93A56") }}>{current.letter}</Text> · {current.word}
         </Text>
         <Text style={[S.body, { fontSize: 15, lineHeight: 23, color: C.ink }]}>{current.body}</Text>
+        </TabPanel>
         <View style={{ flexDirection: "row", gap: 10 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Previous sign" onPress={() => setIndex((index + signs.length - 1) % signs.length)}
             style={{ flex: 1, minHeight: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: C.lavender }}>

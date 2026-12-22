@@ -1,3 +1,4 @@
+import { PageGrow, ReducedMotion } from "../navigationMotion";
 import { themeForeground, themeBorder, themeShadow, themeTint } from "../themeColors";
 import { themeBackground, themeAction, themeSurface, themeIconSurface } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -345,6 +346,7 @@ const emergencyDetailIcons: Record<EmergencyDetailSection, string> = {
 };
 
 export function EmergencyCenterScreen() {
+  const reducedMotion = React.useContext(ReducedMotion);
   const n = useNav();
   const { state } = useCare();
   const { user } = useAuth();
@@ -809,9 +811,10 @@ export function EmergencyCenterScreen() {
           n.navigate("CareContacts");
         }}
       />
-      <Modal visible={activeDetail !== null} animationType="slide"
+      <Modal visible={activeDetail !== null} animationType={reducedMotion ? "none" : "fade"}
         presentationStyle="fullScreen" onRequestClose={closeProfileDetail}>
         <SafeAreaView style={{ flex: 1, backgroundColor: themeBackground(C.paper) }}>
+          <PageGrow enter>
           <Page>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 11 }}>
               <Pressable accessibilityRole="button" accessibilityLabel="Back to Emergency profile"
@@ -922,6 +925,7 @@ export function EmergencyCenterScreen() {
               </>
             )}
           </Page>
+          </PageGrow>
         </SafeAreaView>
       </Modal>
       <View

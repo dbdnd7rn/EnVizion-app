@@ -1,3 +1,4 @@
+import { PageGrow } from "./navigationMotion";
 import { themeAction, themeBackground, themeBorder, themeForeground, artworkColor } from "./themeColors";
 import React, {
   createContext,
@@ -769,6 +770,7 @@ export function AuthScreen() {
   return (
     <Page>
       <AuthBrandStatic />
+      <PageGrow value={mode} style={{ gap: 20 }}>
 
       <View style={{ alignItems: "center", paddingBottom: 5 }}>
         <Text accessibilityRole="header" style={{
@@ -1033,6 +1035,7 @@ export function AuthScreen() {
       )}
 
       {(busy || googleBusy) && <ActivityIndicator color={C.purple} />}
+      </PageGrow>
 
     </Page>
   );
