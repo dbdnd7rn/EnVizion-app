@@ -18,10 +18,11 @@ import { StatusBar } from "expo-status-bar";
 import {
   useFonts,
   DMSans_400Regular,
+  DMSans_500Medium,
   DMSans_600SemiBold,
   DMSans_700Bold,
 } from "@expo-google-fonts/dm-sans";
-import { Lora_500Medium } from "@expo-google-fonts/lora";
+import { Lora_500Medium, Lora_600SemiBold } from "@expo-google-fonts/lora";
 import { AuthProvider, AuthScreen, PasswordRecoveryScreen, useAuth } from "./src/auth";
 import { withStartupTimeout } from "./src/startupTimeout";
 import { CareProvider, useCare } from "./src/store";
@@ -119,6 +120,7 @@ import {
 } from "./src/screens/SupportScreens";
 import { WellnessScreen } from "./src/screens/WellnessScreen";
 import { LearnCategoryScreen } from "./src/screens/LearnCategoryScreen";
+import { LearnMoreScreen } from "./src/screens/LearnMoreScreen";
 
 const Stack = createNativeStackNavigator<RootStack>();
 const StaffStack = createNativeStackNavigator<RootStack>();
@@ -544,12 +546,17 @@ function SignedInNavigation() {
           <Stack.Screen
             name="Guide"
             component={themedScreen(GuideScreen)}
-            options={{ title: "Your resource library" }}
+            options={{ title: "Your guide" }}
           />
           <Stack.Screen
             name="LearnCategory"
             component={themedScreen(LearnCategoryScreen)}
-            options={{ title: "Health category" }}
+            options={{ title: "Learn" }}
+          />
+          <Stack.Screen
+            name="LearnMore"
+            component={themedScreen(LearnMoreScreen)}
+            options={{ title: "Learn" }}
           />
           <Stack.Screen
             name="Specialists"
@@ -1025,9 +1032,11 @@ function AppShell() {
   const [fontsTimedOut, setFontsTimedOut] = useState(false);
   const [loaded, error] = useFonts({
     DMSans_400Regular,
+    DMSans_500Medium,
     DMSans_600SemiBold,
     DMSans_700Bold,
     Lora_500Medium,
+    Lora_600SemiBold,
   });
 
   useEffect(() => {

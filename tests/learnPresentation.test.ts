@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import {
-  actionZones, beFastSigns, learningLayout, splitPoints, featuredGuides,
-  guideCountByCategory, learnCategories, assistantPromptsFor, categoryForGuide,
+  actionZones, areaConditions, beFastSigns, everydayTopics, learningLayout, learningParts, splitPoints, featuredGuides,
+  learnCategories, learnCategory, assistantPromptsFor, categoryForGuide,
 } from "../src/learnPresentation.ts";
 import { focusAreas } from "../src/conditionJourney.ts";
+import { conditionTopics } from "../src/conditionReferences.ts";
 import { specialists } from "../src/content.ts";
 import { parseLearningRequest } from "../src/assistant/conditionLearning.ts";
 
@@ -41,7 +42,7 @@ test("layout keeps every published section exactly once", () => {
   assert.deepEqual(splitPoints("• One\n- Two\n\nThree"), ["One", "Two", "Three"]);
 });
 
-test("featured guides and counts only use published records supplied", () => {
+test("featured guides only use published records supplied", () => {
   const guides = [
     { id: "copd", title: "Living with COPD", category: "Condition guide", sections: [s("Green zone"), s("Red zone")] },
     { id: "stroke", title: "Stroke", category: "Condition guide", sections: [s("Overview")] },
@@ -49,7 +50,35 @@ test("featured guides and counts only use published records supplied", () => {
   ];
   assert.equal(featuredGuides(guides).zones?.id, "copd");
   assert.equal(featuredGuides(guides).beFast, undefined);
-  assert.deepEqual(guideCountByCategory(guides), { lung: 1, neuro: 1 });
+});
+
+test("a guide is read one part at a time, in published order, with nothing lost", () => {
+  const sections = [
+    s("Overview"), s("Green zone"), s("Yellow zone"), s("Living well"), s("Red zone"),
+    ...["Balance", "Eyes", "Face", "Arms", "Speech", "Time"].map((t) => s(t)), s("Resources"),
+  ];
+  const parts = learningParts(sections);
+  assert.deepEqual(parts.map((part) => part.kind), ["section", "zones", "section", "beFast", "section"]);
+  const seen = parts.flatMap((part) => part.kind === "section" ? [part.section]
+    : part.kind === "zones" ? part.zones.map((zone) => zone.section) : part.signs.map((sign) => sign.section));
+  assert.equal(seen.length, sections.length);
+  assert.equal(new Set(seen).size, sections.length);
+  assert.deepEqual(learningParts([]), []);
+});
+
+test("every condition in the brief is reachable from exactly one area", () => {
+  const reachable = learnCategories.flatMap((category) => areaConditions([], conditionTopics, category).map((item) => item.id));
+  assert.deepEqual([...reachable].sort(), ["alzheimers", "copd", "dementia", "diabetes", "dialysis", "heart", "kidney", "parkinsons", "renal-failure", "stroke", "tia"]);
+  assert.deepEqual(areaConditions([], conditionTopics, learnCategory("neuro")!).map((item) => item.id), ["stroke", "tia", "dementia", "alzheimers", "parkinsons"]);
+});
+
+test("a published guide replaces its catalog topic and keeps its place in the list", () => {
+  const guide = { id: "dementia", title: "Caring for someone with dementia", icon: "book-outline", readTime: "6 min", category: "Condition guide" };
+  const items = areaConditions([guide], conditionTopics, learnCategory("neuro")!);
+  assert.deepEqual(items.map((item) => item.id), ["stroke", "tia", "dementia", "alzheimers", "parkinsons"]);
+  assert.equal(items[2].title, guide.title);
+  const other = areaConditions([{ ...guide, id: "rights", category: "Patient rights" }], conditionTopics, learnCategory("neuro")!);
+  assert.ok(!other.some((item) => item.id === "rights"));
 });
 
 test("assistant prompt chips use phrasings the learning parser accepts", () => {
@@ -58,21 +87,49 @@ test("assistant prompt chips use phrasings the learning parser accepts", () => {
   }
 });
 
-test("Learn screens render published records through the new layout", () => {
-  const main = readFileSync(new URL("../src/screens/MainScreens.tsx", import.meta.url), "utf8");
-  const support = readFileSync(new URL("../src/screens/SupportScreens.tsx", import.meta.url), "utf8");
-  const category = readFileSync(new URL("../src/screens/LearnCategoryScreen.tsx", import.meta.url), "utf8");
-  const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  const library = main.slice(main.indexOf("export function LibraryScreen()"), main.indexOf("export function SupportScreen()"));
-  const guide = support.slice(support.indexOf("export function GuideScreen("), support.indexOf("/** These guides"));
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const main = read("src/screens/MainScreens.tsx");
+const support = read("src/screens/SupportScreens.tsx");
+const category = read("src/screens/LearnCategoryScreen.tsx");
+const more = read("src/screens/LearnMoreScreen.tsx");
+const app = read("App.tsx");
+const library = main.slice(main.indexOf("export function LibraryScreen()"), main.indexOf("export function SupportScreen()"));
+const guideScreen = support.slice(support.indexOf("export function GuideScreen("), support.indexOf("/** These guides"));
+
+test("Learn asks one question per screen: area, then condition, then step", () => {
+  assert.match(library, /learnCategories\.map\(category => tile\(/);
   assert.match(library, /n\.navigate\("LearnCategory", \{ focus: category\.id \}\)/);
+  assert.match(library, /options\.length === 1\) n\.navigate\("Guide", \{ id: options\[0\]\.id \}\)/);
+  assert.match(library, /n\.navigate\("LearnMore"\)/);
   assert.match(library, /<Brand height=\{40\} \/>/);
-  assert.match(library, /accessibilityRole="tablist" accessibilityLabel="What would you like to focus on\?"/);
-  assert.match(guide, /learningLayout\(learningSections\)/);
-  assert.match(guide, /<ActionZoneCards/);
-  assert.match(guide, /<BeFastLearning/);
   assert.match(category, /await loadPublishedGuides\(\)/);
-  assert.match(category, /matchesFocus\(guide, \[focus\]\)/);
-  assert.match(app, /name="LearnCategory"/);
+  assert.match(category, /areaConditions\(guides, conditionTopics, category\)/);
   assert.match(app, /themedScreen\(LearnCategoryScreen\)/);
+  assert.match(app, /themedScreen\(LearnMoreScreen\)/);
+});
+
+test("the guide moves Learn, Track, Plan, Finish as separate screens with emergency help on each", () => {
+  assert.match(guideScreen, /learningParts\(learningSections\)/);
+  assert.match(guideScreen, /<ActionZoneCards/);
+  assert.match(guideScreen, /<BeFastLearning/);
+  // navigate() to the same route only swaps params, which would break the back button between steps.
+  assert.match(guideScreen, /n\.push\("Guide", \{ id: g\.id, step \}\)/);
+  assert.match(guideScreen, /Next step: Track[\s\S]*Next step: Plan[\s\S]*title="Finish"/);
+  assert.equal((guideScreen.match(/<EmergencyLink /g) ?? []).length, 2);
+});
+
+test("everyday topics and support stay reachable under More topics", () => {
+  assert.deepEqual(everydayTopics.map((topic) => topic.title), ["Medications", "Symptoms", "Home care", "Appointments"]);
+  for (const route of ["Specialists", "DoctorVisitCompanion", "Resources", "Assistant"]) {
+    assert.ok(more.includes('n.navigate("' + route + '")'), route);
+  }
+  for (const topic of everydayTopics) assert.ok(app.includes('name="' + topic.route + '"'), topic.route);
+});
+
+test("every font the app asks for is loaded", () => {
+  const files = (readdirSync(new URL("../src", import.meta.url), { recursive: true }) as string[]).filter((file) => /\.tsx?$/.test(file));
+  const used = new Set([app, ...files.map((file) => read("src/" + file))].flatMap((text) => text.match(/\b(?:DMSans|Lora)_\d{3}[A-Za-z]+(?:_Italic)?/g) ?? []));
+  const loaded = app.slice(app.indexOf("useFonts({"), app.indexOf("})", app.indexOf("useFonts({")));
+  assert.ok(used.size > 3);
+  for (const font of used) assert.ok(loaded.includes(font), font + " is used but never loaded");
 });

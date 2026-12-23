@@ -1,5 +1,5 @@
 import { themeShadow, themeSurface } from "./themeColors";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { FadeIn } from "./navigationMotion";
 import { createPalette, themedStyles, themeBackground, themeForeground, themeBorder, themeAction, artworkColor, artworkBackdrop } from "./themeColors";
 import { useAppearance } from "./appearance";
@@ -218,10 +218,16 @@ export function Card({
     <View style={[S.card, style]}>{children}</View>
   );
 }
-export function Page({ children }: { children: React.ReactNode }) {
+/** Changing `resetKey` returns the page to the top, for screens that swap their content in place. */
+export function Page({ children, resetKey }: { children: React.ReactNode; resetKey?: string | number }) {
   useAppearance();
+  const scroll = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (resetKey !== undefined) scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [resetKey]);
   return (
     <ScrollView
+      ref={scroll}
       style={{ flex: 1, backgroundColor: C.paper }}
       contentContainerStyle={{
         paddingHorizontal: 20,

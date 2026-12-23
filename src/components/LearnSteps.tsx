@@ -1,0 +1,91 @@
+import React, { useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { C, Icon, S } from "../ui";
+import { themeBackground, themeBorder, themeForeground, themeSurface } from "../themeColors";
+import { ConditionArtwork } from "./ConditionArtwork";
+
+/** One large organ with a card of choices on top. Shared by every Learn choice screen. */
+export function OrganPanel({ id, title, icon, tint, size = 190, children }: {
+  id: string; title: string; icon?: string; tint: string; size?: number; children: React.ReactNode;
+}) {
+  return (
+    <View style={{ borderRadius: 30, padding: 12, paddingTop: 6, backgroundColor: themeSurface(tint) }}>
+      <View style={{ alignItems: "center" }}>
+        <ConditionArtwork id={id} title={title} icon={icon} size={size} bare />
+      </View>
+      <View style={{ marginTop: -30, borderRadius: 24, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6,
+        backgroundColor: themeBackground(C.white), borderWidth: 1, borderColor: themeBorder("#EEE8F0") }}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+/** A single large choice. Give it a number when the choices are steps to follow in order. */
+export function ChoiceRow({ title, hint, number, accent = "#74328F", divider, label, onPress }: {
+  title: string; hint?: string; number?: number; accent?: string; divider?: boolean; label?: string; onPress: () => void;
+}) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label ?? title} onPress={onPress}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 13, minHeight: number ? 68 : 58, paddingVertical: 10,
+        borderTopWidth: divider ? 1 : 0, borderTopColor: themeBorder("#EEE8F0"), opacity: pressed ? 0.65 : 1 })}>
+      {!!number && <View style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: themeForeground(accent), alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 16, color: themeForeground(accent) }}>{number}</Text>
+      </View>}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[S.h3, { fontSize: 17 }]}>{title}</Text>
+        {!!hint && <Text style={[S.small, { fontSize: 13 }]}>{hint}</Text>}
+      </View>
+      <Icon name="chevron-forward" size={18} />
+    </Pressable>
+  );
+}
+
+/** Where the caregiver is in the three steps. */
+export function StepHeader({ step, total, condition, title, hint, accent = "#74328F" }: {
+  step: number; total: number; condition: string; title: string; hint: string; accent?: string;
+}) {
+  return (
+    <View style={{ gap: 12 }}>
+      <View accessible accessibilityRole="progressbar" accessibilityLabel={"Step " + step + " of " + total}
+        accessibilityValue={{ min: 0, max: total, now: step }} style={{ flexDirection: "row", gap: 6 }}>
+        {Array.from({ length: total }, (_, index) => (
+          <View key={index} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: index < step ? themeForeground(accent) : themeSurface(C.lavender) }} />
+        ))}
+      </View>
+      <View style={{ gap: 2 }}>
+        <Text style={[S.small, { fontFamily: "DMSans_600SemiBold", fontSize: 13, color: themeForeground(accent) }]}>Step {step} of {total} · {condition}</Text>
+        <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 32, lineHeight: 39, color: C.ink }}>{title}</Text>
+        <Text style={[S.body, { fontSize: 15 }]}>{hint}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Keeps extra tools one tap away without crowding the step. */
+export function MoreOptions({ title, icon, children }: { title: string; icon: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: 10 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)}
+        style={({ pressed }) => ({ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, borderRadius: 18,
+          backgroundColor: themeSurface(C.lavender), opacity: pressed ? 0.75 : 1 })}>
+        <Icon name={icon} size={19} />
+        <Text style={[S.h3, { flex: 1, fontSize: 14 }]}>{title}</Text>
+        <Icon name={open ? "chevron-up" : "chevron-down"} size={18} />
+      </Pressable>
+      {open && children}
+    </View>
+  );
+}
+
+/** Stays on every step, so urgent help is never behind another choice. */
+export function EmergencyLink({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Sudden or severe symptoms? Get emergency help" onPress={onPress}
+      style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, opacity: pressed ? 0.7 : 1 })}>
+      <Icon name="alert-circle-outline" size={18} color={C.rose} />
+      <Text style={[S.small, { fontSize: 13, color: C.ink }]}>Sudden or severe symptoms? <Text style={{ fontFamily: "DMSans_700Bold", color: C.rose }}>Get emergency help</Text></Text>
+    </Pressable>
+  );
+}

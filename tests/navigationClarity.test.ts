@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const main = readFileSync(new URL("../src/screens/MainScreens.tsx", import.meta.url), "utf8");
 const profile = readFileSync(new URL("../src/screens/ProfileDashboardScreen.tsx", import.meta.url), "utf8");
 const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
+const learnMore = readFileSync(new URL("../src/screens/LearnMoreScreen.tsx", import.meta.url), "utf8");
 const careTeam = readFileSync(new URL("../src/screens/CareTeamScreen.tsx", import.meta.url), "utf8");
 
 function section(start: string, end: string) {
@@ -49,7 +50,9 @@ test("Care tab does not repeat category links in suggested or quick lists", () =
 
 test("educational navigation has a single home under Learn", () => {
   assert.doesNotMatch(care, /n\.navigate\("Specialists"\)/);
-  assert.match(learn, /n\.navigate\("Specialists"\)/);
+  assert.doesNotMatch(learn, /n\.navigate\("Specialists"\)/);
+  assert.match(learn, /n\.navigate\("LearnMore"\)/);
+  assert.match(learnMore, /n\.navigate\("Specialists"\)/);
   assert.doesNotMatch(learn, /Medication basics/);
   assert.match(learn, /popular\.map\(\(guide/);
 });

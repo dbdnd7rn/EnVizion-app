@@ -41,7 +41,7 @@ test("both stacks and all three tab bars use their respective transitions", () =
 });
 
 test("inline tab controls and panels use the same movement and fade helpers", () => {
-  for (const name of ["MainScreens", "SupportScreens", "CareShiftBoardScreen", "FamilyExperience", "StaffScreens"]) {
+  for (const name of ["CareShiftBoardScreen", "FamilyExperience", "StaffScreens"]) {
     const screen = source("src/screens/" + name + ".tsx");
     assert.match(screen, /<TabIndicator /, name);
     assert.match(screen, /<TabPanel value=/, name);
@@ -50,6 +50,8 @@ test("inline tab controls and panels use the same movement and fade helpers", ()
   for (const name of ["PilotAdminScreen", "NotificationSettingsScreen", "StaffManagementScreen"]) {
     assert.match(source("src/screens/" + name + ".tsx"), /<TabPanel value=\{tab\}>/, name);
   }
+  // Learn steps are separate screens, so only the parts inside one step fade in place.
+  assert.match(source("src/screens/SupportScreens.tsx"), /<TabPanel value=\{current\}>/);
   const signs = source("src/components/LearnBlocks.tsx");
   assert.match(signs, /<TabIndicator /);
   assert.match(signs, /<TabPanel value=\{index\}/);
