@@ -1,3 +1,4 @@
+import { lengthOfTime } from "./friendlyDates.ts";
 import type { CareTask, CareTaskCompletion } from "./careTasks";
 import type { CaregiverShiftSession } from "./onShiftCaregiver";
 import { shiftTaskBucket } from "./shiftBoardHelpers.ts";
@@ -59,11 +60,5 @@ export function onShiftElapsedMinutes(
 }
 
 export function onShiftDurationLabel(minutes: number) {
-  const safe = Math.max(0, Math.floor(minutes));
-  const hours = Math.floor(safe / 60);
-  const remaining = safe % 60;
-
-  if (!hours) return `${remaining} min`;
-  if (!remaining) return `${hours}h`;
-  return `${hours}h ${remaining}m`;
+  return lengthOfTime(minutes);
 }

@@ -10,7 +10,8 @@ test("days near today are named in plain words", () => {
   assert.equal(friendlyDay("2026-12-31", now), "Today");
   assert.equal(friendlyDay("2027-01-01", now), "Tomorrow");
   assert.equal(friendlyDay("2026-12-30", now), "Yesterday");
-  assert.match(friendlyDay("2027-01-05", now), /2027/);
+  assert.doesNotMatch(friendlyDay("2027-01-05", now), /2027/);
+  assert.match(friendlyDay("2027-12-05", now), /2027/);
   assert.equal(friendlyDay("", now), "Choose a day");
   assert.equal(inSentence("Today, 6:00 AM"), "today, 6:00 AM");
 });

@@ -23,11 +23,12 @@ export function friendlyDay(day: string, now = new Date()) {
   if (day === today) return "Today";
   if (day === addDays(today, 1)) return "Tomorrow";
   if (day === addDays(today, -1)) return "Yesterday";
+  const nearby = Math.abs(date.getTime() - now.getTime()) < 180 * 24 * 60 * 60_000;
   return date.toLocaleDateString(undefined, {
     weekday: "short",
     day: "numeric",
     month: "short",
-    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+    ...(nearby ? {} : { year: "numeric" }),
   });
 }
 
@@ -81,4 +82,13 @@ export function timeParts(time: string) {
 export function timeFromParts(hour: number, minute: number, afternoon: boolean) {
   const hour24 = (hour % 12) + (afternoon ? 12 : 0);
   return `${String(hour24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+/** "45 min", "2 hours" or "2 hours 35 min". */
+export function lengthOfTime(minutes: number) {
+  const safe = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(safe / 60);
+  const rest = safe % 60;
+  const hourText = hours ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "";
+  return [hourText, rest || !hours ? `${rest} min` : ""].filter(Boolean).join(" ");
 }

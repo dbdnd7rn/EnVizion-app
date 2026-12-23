@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, Text, View } from "react-native";
 import {
   doctorVisitCalendarDays,
   doctorVisitTimeLabel,
@@ -7,12 +7,14 @@ import {
   moveDoctorVisitMonth,
   parseDoctorVisitDate,
 } from "../doctorVisitDateTimeHelpers";
+import { TabIndicator } from "../navigationMotion";
 import { addDays, endDayFor, friendlyDay, inSentence, localDay, timeFromParts, timeParts } from "../friendlyDates";
 import { themeAction, themeBackground, themeBorder, themeForeground, themeSurface } from "../themeColors";
 import { Button, C, Icon, S } from "../ui";
 
 /** Shared pieces for the Care team tools, so each one looks and behaves the same way. */
 
+const scrim = "#18163C80";
 const onPurple = () => themeForeground("#FFFFFF");
 const tint = () => themeSurface("#F4ECFA");
 
@@ -170,6 +172,12 @@ export function Segments<T extends string>({ options, value, onChange }: {
 }) {
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: "row", borderRadius: 18, padding: 4, backgroundColor: tint() }}>
+      <TabIndicator
+        index={options.findIndex((option) => option.value === value)}
+        count={options.length}
+        inset={4}
+        style={{ top: 4, bottom: 4, borderRadius: 14, backgroundColor: themeBackground("#FFFFFF") }}
+      />
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -184,7 +192,6 @@ export function Segments<T extends string>({ options, value, onChange }: {
               borderRadius: 14,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: selected ? themeBackground("#FFFFFF") : "transparent",
             }}
           >
             <Text style={[S.h3, { fontSize: 14, color: selected ? C.purple : C.muted }]}>{option.label}</Text>
@@ -423,7 +430,7 @@ function PickerSheet({ title, onClose, children }: { title: string; onClose: () 
           accessibilityRole="button"
           accessibilityLabel="Close without changing"
           onPress={onClose}
-          style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "#18163C80" }}
+          style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: scrim }}
         />
         <View accessibilityViewIsModal style={[S.card, { width: "100%", maxWidth: 380, gap: 14 }]}>
           <View style={S.between}>
@@ -735,5 +742,129 @@ export function WeekStrip({ days, value, onChange }: {
         );
       })}
     </View>
+  );
+}
+
+
+
+/** "Every day", "Mon–Fri", "Weekends" or a short list. Monday is 1. */
+export function daysLabel(days: number[]) {
+  const sorted = [...new Set(days)].sort((a, b) => a - b);
+  const key = sorted.join("");
+  if (key === "1234567") return "Every day";
+  if (key === "12345") return "Mon–Fri";
+  if (key === "67") return "Weekends";
+  return sorted.map((day) => weekdays[day - 1]).join(", ");
+}
+
+export function clockRange(start: string, end: string) {
+  return `${doctorVisitTimeLabel(start.slice(0, 5))} to ${doctorVisitTimeLabel(end.slice(0, 5))}${end < start ? " next day" : ""}`;
+}
+
+export type WeeklyTime = {
+  daysOfWeek: number[];
+  startTime: string;
+  endTime: string;
+  effectiveFrom: string;
+  effectiveUntil: string;
+};
+
+export function WeeklyFields({ value, onChange }: { value: WeeklyTime; onChange: (value: WeeklyTime) => void }) {
+  const set = (change: Partial<WeeklyTime>) => onChange({ ...value, ...change });
+  return (
+    <>
+      <FormPart title="Which days?">
+        <WeekdayChoices value={value.daysOfWeek} onChange={(daysOfWeek) => set({ daysOfWeek })} />
+      </FormPart>
+      <FormPart title="What time?">
+        <Side>
+          <TimeField label="From" value={value.startTime} onChange={(startTime) => set({ startTime })} />
+          <TimeField label="Until" value={value.endTime} onChange={(endTime) => set({ endTime })} />
+        </Side>
+        {value.endTime < value.startTime && <Text style={S.body}>This ends the next day.</Text>}
+      </FormPart>
+    </>
+  );
+}
+
+/** When a weekly time begins and, if it does, ends. Belongs under MoreOptions. */
+export function FirstAndLastDay({ value, onChange }: { value: WeeklyTime; onChange: (value: WeeklyTime) => void }) {
+  return (
+    <FormPart title="From which day, and until when?">
+      <Side>
+        <DayField label="First day" value={value.effectiveFrom} onChange={(effectiveFrom) => onChange({ ...value, effectiveFrom })} />
+        <DayField label="Last day" emptyLabel="No end" value={value.effectiveUntil} onChange={(effectiveUntil) => onChange({ ...value, effectiveUntil })} />
+      </Side>
+      {Boolean(value.effectiveUntil) && (
+        <LinkButton title="Remove the last day" onPress={() => onChange({ ...value, effectiveUntil: "" })} />
+      )}
+    </FormPart>
+  );
+}
+
+/** What to show when a list is empty: what it means, then what to do. */
+export function Empty({ title, detail }: { title: string; detail?: string }) {
+  return (
+    <View style={[S.card, { gap: 6 }]}>
+      <Text style={S.h3}>{title}</Text>
+      {Boolean(detail) && <Text style={S.body}>{detail}</Text>}
+    </View>
+  );
+}
+
+export function Loading({ children }: { children: React.ReactNode }) {
+  return (
+    <View style={[S.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
+      <ActivityIndicator color={C.purple} />
+      <Text style={S.body}>{children}</Text>
+    </View>
+  );
+}
+
+export function Actions({ children }: { children: React.ReactNode }) {
+  return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{children}</View>;
+}
+
+/** Two equal buttons side by side, such as Yes and No. */
+export function YesNo({ yes, no, onYes, onNo, disabled, yesDisabled }: {
+  yes: string;
+  no: string;
+  onYes: () => void;
+  onNo: () => void;
+  disabled?: boolean;
+  yesDisabled?: boolean;
+}) {
+  return (
+    <View style={{ flexDirection: "row", gap: 9 }}>
+      <View style={{ flex: 1 }}><Button title={yes} disabled={disabled || yesDisabled} onPress={onYes} /></View>
+      <View style={{ flex: 1 }}><Button title={no} secondary disabled={disabled} onPress={onNo} /></View>
+    </View>
+  );
+}
+
+/** The round tick in front of something that can be marked done. */
+export function Tick({ label, selected, disabled, onPress }: {
+  label: string;
+  selected: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={{ width: 44, height: 48, alignItems: "center", justifyContent: "center" }}
+    >
+      <View
+        style={{
+          width: 32, height: 32, borderRadius: 16, borderWidth: 2, alignItems: "center", justifyContent: "center",
+          borderColor: selected ? C.purple : themeBorder("#C9B3DB"),
+        }}
+      >
+        <Icon name="checkmark" size={18} color={selected ? C.purple : themeForeground("#C9B3DB")} />
+      </View>
+    </Pressable>
   );
 }

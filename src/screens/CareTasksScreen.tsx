@@ -1,9 +1,8 @@
-import { themeBackground, themeBorder, themeForeground } from "../themeColors";
+import { themeBackground, themeForeground } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
-  Pressable,
   Text,
   TextInput,
   View,
@@ -84,6 +83,7 @@ import {
   Segments,
   Summary,
   Tag,
+  Tick,
   TimeField,
 } from "../components/CareKit";
 import { Button, C, Card, Field, Icon, Page, S, Txt } from "../ui";
@@ -1008,34 +1008,15 @@ export function CareTasksScreen() {
         }
         left={
           canFinish ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Mark ${task.title} as done`}
+            <Tick
+              label={`Mark ${task.title} as done`}
+              selected={finishing}
               disabled={busy}
               onPress={() => {
                 setCompletingId(finishing ? null : task.id);
                 setCompletionNote("");
               }}
-              style={{ width: 44, height: 48, alignItems: "center", justifyContent: "center" }}
-            >
-              <View
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
-                  borderWidth: 2,
-                  borderColor: finishing ? C.purple : themeBorder("#C9B3DB"),
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Icon
-                  name="checkmark"
-                  size={18}
-                  color={finishing ? C.purple : themeForeground("#C9B3DB")}
-                />
-              </View>
-            </Pressable>
+            />
           ) : (
             <Initial name={assignee} />
           )

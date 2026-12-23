@@ -15,8 +15,7 @@ test("the schedule keeps shifts, free times and swaps one tap away", () => {
 
 test("shift and free time forms use tap pickers, never typed dates or time zones", () => {
   assert.match(screen, /<PeriodFields/);
-  assert.match(screen, /<WeekdayChoices/);
-  assert.match(screen, /<TimeField/);
+  assert.match(screen, /<WeeklyFields/);
   assert.doesNotMatch(screen, /YYYY-MM-DD|HH:MM|IANA/);
 });
 

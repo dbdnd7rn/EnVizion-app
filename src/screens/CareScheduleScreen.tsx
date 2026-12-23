@@ -53,7 +53,6 @@ import {
 import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
-import { doctorVisitTimeLabel } from "../doctorVisitDateTimeHelpers";
 import {
   addDays,
   endDayFor,
@@ -62,13 +61,14 @@ import {
   friendlyRange,
   friendlyTime,
   inSentence,
+  lengthOfTime,
   localDay,
   nextHour,
 } from "../friendlyDates";
 import {
   Choices,
-  DayField,
   EndDayField,
+  FirstAndLastDay,
   FormPart,
   FormTitle,
   GroupTitle,
@@ -81,12 +81,12 @@ import {
   PeriodFields,
   RowIcon,
   Segments,
-  Side,
   Summary,
   Tag,
-  TimeField,
   WeekStrip,
-  WeekdayChoices,
+  WeeklyFields,
+  clockRange,
+  daysLabel,
 } from "../components/CareKit";
 import { Button, C, Card, Field, Page, S, Txt } from "../ui";
 import { useNav } from "./MainScreens";
@@ -161,38 +161,6 @@ function blankRecurringRule(caregiverId: string | null): RecurringRuleDraft {
   };
 }
 
-const recurringWeekdays = [
-  { day: 1, label: "Mon" },
-  { day: 2, label: "Tue" },
-  { day: 3, label: "Wed" },
-  { day: 4, label: "Thu" },
-  { day: 5, label: "Fri" },
-  { day: 6, label: "Sat" },
-  { day: 7, label: "Sun" },
-] as const;
-
-function recurringDaysLabel(days: number[]) {
-  const normalized = [...new Set(days)].sort((a, b) => a - b);
-  if (
-    normalized.length === 5 &&
-    normalized.every((day, index) => day === index + 1)
-  ) {
-    return "Mon–Fri";
-  }
-  if (
-    normalized.length === 2 &&
-    normalized[0] === 6 &&
-    normalized[1] === 7
-  ) {
-    return "Weekends";
-  }
-  if (normalized.length === 7) return "Every day";
-  return recurringWeekdays
-    .filter((item) => normalized.includes(item.day))
-    .map((item) => item.label)
-    .join(", ");
-}
-
 function blankShift(caregiverId: string | null): ShiftDraft {
   const value = defaultWindow();
   return {
@@ -222,17 +190,6 @@ function attendanceCopy(state: ReturnType<typeof shiftAttendanceState>) {
   }
   if (state === "completed") return { text: "Finished", tone: "plain" } as const;
   return null;
-}
-
-function lengthOf(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const rest = Math.round(minutes % 60);
-  return [
-    hours ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "",
-    rest || !hours ? `${rest} min` : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
 }
 
 /** A shift that began before today is listed under today. */
@@ -744,7 +701,7 @@ export function CareScheduleScreen() {
       await refresh();
       setMessage(
         row.lateMinutes > 0
-          ? `You are checked in, ${lengthOf(row.lateMinutes)} after the start time.`
+          ? `You are checked in, ${lengthOfTime(row.lateMinutes)} after the start time.`
           : "You are checked in. Your shift has started.",
       );
     } catch (error) {
@@ -955,35 +912,12 @@ export function CareScheduleScreen() {
         </FormPart>
         {weekly ? (
           <>
-            <FormPart title="Which days?">
-              <WeekdayChoices
-                value={recurringDraft.daysOfWeek}
-                onChange={(daysOfWeek) =>
-                  setRecurringDraft((draft) => ({ ...draft, daysOfWeek }))
-                }
-              />
-            </FormPart>
-            <FormPart title="What time?">
-              <Side>
-                <TimeField
-                  label="From"
-                  value={recurringDraft.startTime}
-                  onChange={(startTime) =>
-                    setRecurringDraft((draft) => ({ ...draft, startTime }))
-                  }
-                />
-                <TimeField
-                  label="Until"
-                  value={recurringDraft.endTime}
-                  onChange={(endTime) =>
-                    setRecurringDraft((draft) => ({ ...draft, endTime }))
-                  }
-                />
-              </Side>
-              {recurringDraft.endTime < recurringDraft.startTime && (
-                <Txt>This ends the next day.</Txt>
-              )}
-            </FormPart>
+            <WeeklyFields
+              value={recurringDraft}
+              onChange={(times) =>
+                setRecurringDraft((draft) => ({ ...draft, ...times }))
+              }
+            />
             <MoreOptions title="Add notes or more details">
               <Field
                 label="Notes"
@@ -996,36 +930,12 @@ export function CareScheduleScreen() {
                 }
                 multiline
               />
-              <FormPart title="From which day, and until when?">
-                <Side>
-                  <DayField
-                    label="First day"
-                    value={recurringDraft.effectiveFrom}
-                    onChange={(effectiveFrom) =>
-                      setRecurringDraft((draft) => ({ ...draft, effectiveFrom }))
-                    }
-                  />
-                  <DayField
-                    label="Last day"
-                    emptyLabel="No end"
-                    value={recurringDraft.effectiveUntil}
-                    onChange={(effectiveUntil) =>
-                      setRecurringDraft((draft) => ({ ...draft, effectiveUntil }))
-                    }
-                  />
-                </Side>
-                {Boolean(recurringDraft.effectiveUntil) && (
-                  <LinkButton
-                    title="Remove the last day"
-                    onPress={() =>
-                      setRecurringDraft((draft) => ({
-                        ...draft,
-                        effectiveUntil: "",
-                      }))
-                    }
-                  />
-                )}
-              </FormPart>
+              <FirstAndLastDay
+                value={recurringDraft}
+                onChange={(times) =>
+                  setRecurringDraft((draft) => ({ ...draft, ...times }))
+                }
+              />
             </MoreOptions>
           </>
         ) : (
@@ -1235,7 +1145,7 @@ export function CareScheduleScreen() {
             <Txt>
               {item
                 ? `Arrived ${friendlyDateTime(item.checkedInAt)}${
-                    item.lateMinutes ? `, ${lengthOf(item.lateMinutes)} late` : ""
+                    item.lateMinutes ? `, ${lengthOfTime(item.lateMinutes)} late` : ""
                   }${item.checkedOutAt ? `. Left ${friendlyDateTime(item.checkedOutAt)}` : ""}`
                 : fit === "conflict"
                   ? "Choose another person or another time for this shift."
@@ -1456,12 +1366,12 @@ export function CareScheduleScreen() {
                     }`}
                     right={
                       item.lateMinutes ? (
-                        <Tag tone="warn">{lengthOf(item.lateMinutes)} late</Tag>
+                        <Tag tone="warn">{lengthOfTime(item.lateMinutes)} late</Tag>
                       ) : undefined
                     }
                   >
                     <Txt>
-                      {lengthOf(attendanceDurationMinutes(item))} in total.
+                      {lengthOfTime(attendanceDurationMinutes(item))} in total.
                       {item.checkOutNote ? ` “${item.checkOutNote}”` : ""}
                     </Txt>
                   </ListRow>
@@ -1494,7 +1404,7 @@ export function CareScheduleScreen() {
                     key={rule.id}
                     left={<Initial name={memberName(rule.caregiverId)} />}
                     title={memberName(rule.caregiverId)}
-                    detail={`${recurringDaysLabel(rule.daysOfWeek)}, ${doctorVisitTimeLabel(rule.startLocalTime.slice(0, 5))} to ${doctorVisitTimeLabel(rule.endLocalTime.slice(0, 5))}${rule.endLocalTime < rule.startLocalTime ? " next day" : ""}`}
+                    detail={`${daysLabel(rule.daysOfWeek)}, ${clockRange(rule.startLocalTime, rule.endLocalTime)}`}
                     right={<Tag tone={availabilityTone[rule.status]}>{availabilityStatusLabels[rule.status]}</Tag>}
                     expanded={openTimeId === rule.id}
                     onPress={() => setOpenTimeId(openTimeId === rule.id ? null : rule.id)}

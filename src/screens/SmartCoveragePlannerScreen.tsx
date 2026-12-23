@@ -1,6 +1,5 @@
-import { themeBackground, themeForeground, themeSurface } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import {
   assignCareCoverageRequest,
   loadCareCoverageRequests,
@@ -23,7 +22,6 @@ import { loadCareTasks, type CareTask } from "../careTasks";
 import { loadCareTeam, type CareTeamRoster } from "../careTeam";
 import {
   buildSmartCoveragePlan,
-  smartCoveragePlanCounts,
   type SmartCoverageCandidate,
   type SmartCoverageNeed,
 } from "../smartCoveragePlannerHelpers";
@@ -32,61 +30,29 @@ import { supabase } from "../supabase";
 import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
+import { friendlyDateTime, friendlyDay, friendlyRange, localDay } from "../friendlyDates";
 import {
-  Button,
-  C,
-  Card,
-  Heading,
-  Icon,
-  Page,
-  S,
-  Section,
-  Txt,
-} from "../ui";
+  Actions,
+  Empty,
+  Initial,
+  LinkButton,
+  List,
+  ListRow,
+  Loading,
+  RowIcon,
+  Summary,
+  Tag,
+} from "../components/CareKit";
+import { Button, C, Icon, Page, S, Txt } from "../ui";
 import { useNav } from "./MainScreens";
 
-function fitBackground(fit: SmartCoverageCandidate["fit"]) {
-  if (fit === "preferred") return "#EAF4EF";
-  if (fit === "available") return C.lavender;
-  if (fit === "scheduled_conflict" || fit === "unavailable_conflict") {
-    return C.redBg;
-  }
-  return "#F1EDEF";
-}
-
-function fitAccent(fit: SmartCoverageCandidate["fit"]) {
-  if (fit === "scheduled_conflict" || fit === "unavailable_conflict") {
-    return C.rose;
-  }
-  if (fit === "preferred") return "#2D7656";
-  return C.deep;
-}
-
-function needAccent(need: SmartCoverageNeed) {
-  if (need.recommendedUserId) return "#2D7656";
-  if (
-    need.candidates.some(
-      (candidate) =>
-        !candidate.declined && candidate.fit === "unspecified",
-    )
-  ) {
-    return "#A65F20";
-  }
-  return C.rose;
-}
-
-function needStatus(need: SmartCoverageNeed) {
-  if (need.recommendedUserId) return "Suggested match ready";
-  if (
-    need.candidates.some(
-      (candidate) =>
-        !candidate.declined && candidate.fit === "unspecified",
-    )
-  ) {
-    return "Needs availability review";
-  }
-  return "No eligible match recorded";
-}
+const fitTone = {
+  preferred: "good",
+  available: "good",
+  scheduled_conflict: "late",
+  unavailable_conflict: "late",
+  unspecified: "plain",
+} as const;
 
 export function SmartCoveragePlannerScreen() {
   const n = useNav();
@@ -113,6 +79,8 @@ export function SmartCoveragePlannerScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [othersId, setOthersId] = useState<string | null>(null);
 
   const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
     careRecipientId,
@@ -239,7 +207,6 @@ export function SmartCoveragePlannerScreen() {
     ],
   );
 
-  const counts = useMemo(() => smartCoveragePlanCounts(plan), [plan]);
   const nothingToCover =
     !requirementOccurrences.length &&
     !requests.some((request) => new Date(request.endsAt).getTime() > clock) &&
@@ -282,7 +249,7 @@ export function SmartCoveragePlannerScreen() {
 
     if (!caregiverId || !candidate?.assignable) {
       setMessage(
-        "Choose a caregiver with recorded Preferred or Available time before confirming this plan.",
+        "Choose someone who said they are free at this time.",
       );
       return;
     }
@@ -315,18 +282,12 @@ export function SmartCoveragePlannerScreen() {
       }
 
       await refresh();
-      setMessage(
-        "Coverage confirmed for " +
-          candidate.displayName +
-          (need.source === "coverage_request"
-            ? ". The open request is filled and the caregiver shift is scheduled."
-            : ". The uncovered recurring-care segment is now scheduled."),
-      );
+      setMessage(`${candidate.displayName} is now on the schedule for this time.`);
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not confirm that coverage suggestion.",
+          : "We could not add this shift.",
       );
     } finally {
       setBusy(null);
@@ -336,10 +297,9 @@ export function SmartCoveragePlannerScreen() {
   if (!careRecipientId) {
     return (
       <Page>
-        <Heading
-          eyebrow="SMART COVERAGE PLANNER"
-          title="Choose a care profile first."
-          body="Coverage planning belongs to one shared care profile."
+        <Summary
+          title="Choose who you care for first"
+          detail="This plan belongs to the person you are caring for."
         />
       </Page>
     );
@@ -348,418 +308,198 @@ export function SmartCoveragePlannerScreen() {
   if (blocked) {
     return (
       <LoadFailed
-        what="the coverage plan"
+        what="the plan"
         busy={loading}
         onRetry={() => void refresh()}
       />
     );
   }
 
+  function needRow(need: SmartCoverageNeed, index: number) {
+    const selectedUserId = selected[need.id] ?? need.recommendedUserId ?? null;
+    const chosen = need.candidates.find((item) => item.userId === selectedUserId);
+    const canChoose = owner && need.exactWindow;
+    const isTask =
+      need.source !== "coverage_request" && need.source !== "coverage_requirement";
+    const day = friendlyDay(localDay(new Date(need.startsAt)));
+    // People who are free come first; the rest stay behind one tap.
+    const free = need.candidates.filter((item) => item.assignable);
+    const others = need.candidates.filter((item) => !item.assignable);
+    const expanded = openId === null ? index === 0 : openId === need.id;
+    const showOthers = othersId === need.id;
+
+    const person = (item: (typeof need.candidates)[number]) => {
+      const canSelect = canChoose && item.assignable;
+      const isSelected = canSelect && item.userId === selectedUserId;
+      return (
+        <Pressable
+          key={item.userId}
+          accessibilityRole={canSelect ? "radio" : undefined}
+          accessibilityState={canSelect ? { selected: isSelected, checked: isSelected } : undefined}
+          disabled={!canSelect}
+          onPress={() =>
+            setSelected((value) => ({ ...value, [need.id]: item.userId }))
+          }
+          style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 11 }}
+        >
+          <Initial name={item.displayName} size={38} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={S.h3}>{item.isCurrentUser ? "Me" : item.displayName}</Text>
+            <Tag tone={item.declined ? "late" : fitTone[item.fit]}>
+              {item.declined ? "Said no" : coverageBackupFitLabel(item.fit)}
+            </Tag>
+            {Boolean(item.overlappingShiftLabel) && (
+              <Txt>Has another shift: {item.overlappingShiftLabel}</Txt>
+            )}
+            {Boolean(item.availabilityNote) && <Txt>“{item.availabilityNote}”</Txt>}
+          </View>
+          {canSelect && (
+            <Icon
+              name={isSelected ? "checkmark-circle" : "ellipse-outline"}
+              color={isSelected ? C.purple : C.muted}
+              size={26}
+            />
+          )}
+        </Pressable>
+      );
+    };
+
+    return (
+      <ListRow
+        key={need.id}
+        left={<RowIcon name={isTask ? "checkbox-outline" : "calendar-outline"} />}
+        title={
+          need.exactWindow
+            ? `${day}, ${friendlyRange(need.startsAt, need.endsAt)}`
+            : friendlyDateTime(need.taskDueAt || need.startsAt)
+        }
+        detail={isTask ? `Task: ${need.label}` : need.label}
+        expanded={expanded}
+        onPress={() => setOpenId(expanded ? "" : need.id)}
+      >
+          {Boolean(need.note) && (
+            <Text style={[S.body, { color: C.ink }]}>{need.note}</Text>
+          )}
+          {free.length ? (
+            free.slice(0, 5).map(person)
+          ) : (
+            <Txt>No one has said they are free at this time.</Txt>
+          )}
+          {canChoose && chosen?.assignable && (
+            <Button
+              title={
+                busy === need.id
+                  ? "Adding…"
+                  : `Give this shift to ${chosen.isCurrentUser ? "me" : chosen.displayName}`
+              }
+              disabled={Boolean(busy)}
+              onPress={() => void confirmCoverage(need)}
+            />
+          )}
+          {!viewer && (
+            <Actions>
+              {need.source === "coverage_request" ? (
+                <LinkButton
+                  title="See the request"
+                  icon="megaphone-outline"
+                  onPress={() => n.navigate("CareCoverageRequests")}
+                />
+              ) : (
+                <LinkButton
+                  title="Ask the care team"
+                  icon="megaphone-outline"
+                  onPress={() =>
+                    n.navigate(
+                      "CareCoverageRequests",
+                      isTask
+                        ? { startsAt: need.taskDueAt || need.startsAt }
+                        : { startsAt: need.startsAt, endsAt: need.endsAt },
+                    )
+                  }
+                />
+              )}
+              {isTask && need.taskAssignedTo && !need.recommendedUserId && (
+                <LinkButton
+                  title="See the task"
+                  icon="checkbox-outline"
+                  onPress={() => n.navigate("CareTasks")}
+                />
+              )}
+            </Actions>
+          )}
+        {others.length > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showOthers }}
+            onPress={() => setOthersId(showOthers ? null : need.id)}
+            style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 7 }}
+          >
+            <Text style={[S.h3, { fontSize: 14, color: C.purple }]}>
+              Other people ({others.length})
+            </Text>
+            <Icon name={showOthers ? "chevron-up" : "chevron-down"} size={17} />
+          </Pressable>
+        )}
+        {showOthers && others.slice(0, 5).map(person)}
+      </ListRow>
+    );
+  }
+
   return (
     <Page notice={message} onDismissNotice={() => setMessage("")}>
-      <Heading
-        eyebrow="SMART COVERAGE PLANNER"
-        title="See the next seven days before a care gap becomes urgent."
-        body="EnVizion combines recurring required-care windows, open coverage requests, uncovered tasks, caregiver availability, weekly patterns, and scheduled shifts. Nothing is scheduled automatically—the family reviews the suggestion first."
+      <Summary
+        title={
+          loading && !roster
+            ? "Find someone"
+            : plan.length
+              ? `${plan.length} ${plan.length === 1 ? "time has" : "times have"} no one yet`
+              : nothingToCover
+                ? "Nothing to check yet"
+                : "Every time has someone"
+        }
+        detail={
+          owner
+            ? "In the next 7 days. Pick a person, and nothing changes until you confirm."
+            : "In the next 7 days. The main caregiver chooses who takes each time."
+        }
       />
-
-      <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-        <Card style={{ flex: 1, minWidth: 110 }}>
-          <Text style={S.eyebrow}>KNOWN NEEDS</Text>
-          <Text style={S.h2}>{counts.total}</Text>
-          <Txt style={S.small}>Next 7 days</Txt>
-        </Card>
-        <Card style={{ flex: 1, minWidth: 110 }}>
-          <Text style={S.eyebrow}>READY</Text>
-          <Text style={S.h2}>{counts.ready}</Text>
-          <Txt style={S.small}>Availability match</Txt>
-        </Card>
-        <Card style={{ flex: 1, minWidth: 110 }}>
-          <Text style={S.eyebrow}>REVIEW</Text>
-          <Text style={S.h2}>{counts.review + counts.blocked}</Text>
-          <Txt style={S.small}>Needs coordination</Txt>
-        </Card>
-      </View>
-
-      <Card style={{ backgroundColor: C.deep, borderWidth: 0 }}>
-        <Icon name="sparkles-outline" color={themeForeground("#E5C8ED")} size={28} />
-        <Text style={[S.h2, { color: C.white }]}>
-          Suggestions, not automatic assignments.
-        </Text>
-        <Txt style={{ color: themeForeground("#E9DDED") }}>
-          Preferred and Available caregivers can be suggested. Missing
-          availability is shown for review, while Unavailable time, declines,
-          and overlapping shifts are treated as conflicts.
-        </Txt>
-      </Card>
 
       {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
-      {!owner && (
-        <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-          <Icon name={viewer ? "eye-outline" : "people-outline"} />
-          <Text style={S.h3}>
-            {viewer
-              ? "Viewer access is read-only."
-              : "Caregivers can review the plan."}
-          </Text>
-          <Txt>
-            {viewer
-              ? "You can see the same planning picture, but cannot publish or confirm coverage."
-              : "Only the care owner confirms a suggestion for another caregiver. You can still claim open coverage from the coverage request board."}
-          </Txt>
-        </Card>
-      )}
-
-      <View style={{ gap: 9 }}>
-        <Button
-          title="Proactive coverage forecast"
-          secondary
-          icon="telescope-outline"
-          onPress={() => n.navigate("CoverageForecast")}
-        />
-        <Button
-          title="Review & publish weekly coverage"
-          secondary
-          icon="checkmark-done-outline"
-          onPress={() => n.navigate("WeeklyCoveragePlan")}
-        />
-        <Button
-          title="Recurring care coverage requirements"
-          secondary
-          icon="time-outline"
-          onPress={() => n.navigate("CareCoverageRequirements")}
-        />
-        <Button
-          title="Caregiver availability & schedule"
-          secondary
-          icon="calendar-outline"
-          onPress={() => n.navigate("CareSchedule")}
-        />
-        <Button
-          title="Open caregiver coverage"
-          secondary
-          icon="megaphone-outline"
-          onPress={() => n.navigate("CareCoverageRequests")}
-        />
-      </View>
-
-      <Section title="Suggested coverage plan · next 7 days" />
-
-      {loading ? (
-        <Card>
-          <ActivityIndicator color={C.purple} />
-          <Txt>Building coverage suggestions…</Txt>
-        </Card>
+      {loading && !roster ? (
+        <Loading>Looking at the next 7 days…</Loading>
       ) : nothingToCover ? (
-        <Card>
-          <Icon name="calendar-outline" />
-          <Text style={S.h3}>Nothing is set up to check yet.</Text>
-          <Txt>
-            Add the times when someone needs to be there. EnVizion will then show
-            which times nobody is covering.
-          </Txt>
+        <>
+          <Empty
+            title="Tell the app when someone must be there."
+            detail="Then this page shows which times have no one, and who could help."
+          />
           {!viewer && (
             <Button
-              title="Add care times"
+              title="Add a time"
+              icon="add"
               onPress={() => n.navigate("CareCoverageRequirements")}
             />
           )}
-        </Card>
+        </>
       ) : !plan.length ? (
-        <Card style={{ backgroundColor: themeBackground("#EAF4EF") }}>
-          <Icon name="shield-checkmark-outline" color={themeForeground("#2D7656")} />
-          <Text style={S.h3}>No known coverage gaps need planning.</Text>
-          <Txt>
-            Current recurring care requirements, open coverage windows, and
-            upcoming care tasks are covered by the schedule for the next seven
-            days.
-          </Txt>
-        </Card>
+        <Empty
+          title="Someone is planned for everything."
+          detail="All the times and tasks you added for the next 7 days have a person."
+        />
       ) : (
-        plan.map((need) => {
-          const selectedUserId =
-            selected[need.id] ?? need.recommendedUserId ?? null;
-          const selectedCandidate = need.candidates.find(
-            (candidate) => candidate.userId === selectedUserId,
-          );
-
-          return (
-            <Card key={need.id}>
-              <View style={S.between}>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={S.eyebrow}>
-                    {need.source === "coverage_request"
-                      ? "OPEN COVERAGE WINDOW"
-                      : need.source === "coverage_requirement"
-                        ? "RECURRING CARE GAP"
-                        : "UNCOVERED CARE TASK"}
-                  </Text>
-                  <Text style={S.h2}>{need.label}</Text>
-                </View>
-                <View
-                  style={[
-                    S.pill,
-                    { backgroundColor: needAccent(need) + "18" },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      S.small,
-                      {
-                        color: needAccent(need),
-                        fontFamily: "DMSans_600SemiBold",
-                      },
-                    ]}
-                  >
-                    {needStatus(need)}
-                  </Text>
-                </View>
-              </View>
-
-              {need.exactWindow ? (
-                <Txt style={S.small}>
-                  {new Date(need.startsAt).toLocaleString()} →{" "}
-                  {new Date(need.endsAt).toLocaleString()}
-                </Txt>
-              ) : (
-                <>
-                  <Txt style={S.small}>
-                    Due {new Date(need.taskDueAt || need.startsAt).toLocaleString()}
-                    {need.taskPriority ? " · " + need.taskPriority + " priority" : ""}
-                  </Txt>
-                  <Txt style={S.small}>
-                    Availability is checked at the task due time only. EnVizion
-                    does not infer how long care is required.
-                  </Txt>
-                </>
-              )}
-
-              {Boolean(need.note) && <Txt>{need.note}</Txt>}
-
-              <Text style={S.h3}>
-                {need.taskAssignedTo
-                  ? "Assigned caregiver availability"
-                  : "Caregiver matches"}
-              </Text>
-
-              {need.candidates.length ? (
-                need.candidates.slice(0, 5).map((candidate) => {
-                  const isSelected = selectedUserId === candidate.userId;
-                  const canSelect =
-                    owner && need.exactWindow && candidate.assignable;
-
-                  return (
-                    <Pressable
-                      key={candidate.userId}
-                      accessibilityRole={canSelect ? "radio" : undefined}
-                      accessibilityState={
-                        canSelect ? { selected: isSelected } : undefined
-                      }
-                      disabled={!canSelect}
-                      onPress={() =>
-                        setSelected((value) => ({
-                          ...value,
-                          [need.id]: candidate.userId,
-                        }))
-                      }
-                      style={[
-                        S.card,
-                        {
-                          padding: 13,
-                          borderColor:
-                            canSelect && isSelected ? C.purple : C.line,
-                          backgroundColor: themeSurface(isSelected ? "#F7F1F8" : C.white),
-                        },
-                      ]}
-                    >
-                      <View style={S.between}>
-                        <View style={{ flex: 1, gap: 3 }}>
-                          <View style={S.row}>
-                            {canSelect && (
-                              <Icon
-                                name={
-                                  isSelected
-                                    ? "checkmark-circle"
-                                    : "ellipse-outline"
-                                }
-                                color={isSelected ? C.purple : C.muted}
-                                size={19}
-                              />
-                            )}
-                            <Text style={S.h3}>
-                              {candidate.displayName}
-                              {candidate.isCurrentUser ? " (me)" : ""}
-                            </Text>
-                          </View>
-                          {Boolean(candidate.availabilityNote) && (
-                            <Txt style={S.small}>
-                              {candidate.availabilityNote}
-                            </Txt>
-                          )}
-                          {Boolean(candidate.overlappingShiftLabel) && (
-                            <Txt style={S.small}>
-                              Conflicts with {candidate.overlappingShiftLabel}
-                            </Txt>
-                          )}
-                        </View>
-                        <View
-                          style={[
-                            S.pill,
-                            {
-                              backgroundColor: themeSurface(candidate.declined ? C.redBg : fitBackground(candidate.fit)),
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              S.small,
-                              {
-                                color: candidate.declined
-                                  ? C.rose
-                                  : fitAccent(candidate.fit),
-                              },
-                            ]}
-                          >
-                            {candidate.declined
-                              ? "Declined request"
-                              : coverageBackupFitLabel(candidate.fit)}
-                          </Text>
-                        </View>
-                      </View>
-                    </Pressable>
-                  );
-                })
-              ) : (
-                <Card style={{ backgroundColor: C.redBg }}>
-                  <Txt>
-                    No active Owner/Caregiver is available for this planning
-                    item.
-                  </Txt>
-                </Card>
-              )}
-
-              {need.source === "coverage_request" ? (
-                owner ? (
-                  <>
-                    {selectedCandidate?.assignable ? (
-                      <Button
-                        title={
-                          busy === need.id
-                            ? "Confirming coverage…"
-                            : "Confirm " +
-                              selectedCandidate.displayName +
-                              " for this shift"
-                        }
-                        disabled={Boolean(busy)}
-                        icon="checkmark-circle-outline"
-                        onPress={() => void confirmCoverage(need)}
-                      />
-                    ) : (
-                      <Card style={{ backgroundColor: themeBackground("#FFF1E5") }}>
-                        <Txt>
-                          Record or review caregiver availability before using
-                          one-tap confirmation. You can still manage the window
-                          manually from Open Coverage.
-                        </Txt>
-                      </Card>
-                    )}
-                    <Button
-                      title="Review open coverage request"
-                      secondary
-                      onPress={() => n.navigate("CareCoverageRequests")}
-                    />
-                  </>
-                ) : (
-                  !viewer && (
-                    <Button
-                      title="Open coverage request"
-                      secondary
-                      onPress={() => n.navigate("CareCoverageRequests")}
-                    />
-                  )
-                )
-              ) : need.source === "coverage_requirement" ? (
-                !viewer && (
-                  <>
-                    {owner && selectedCandidate?.assignable ? (
-                      <Button
-                        title={
-                          busy === need.id
-                            ? "Scheduling coverage…"
-                            : "Schedule " +
-                              selectedCandidate.displayName +
-                              " for this gap"
-                        }
-                        disabled={Boolean(busy)}
-                        icon="checkmark-circle-outline"
-                        onPress={() => void confirmCoverage(need)}
-                      />
-                    ) : owner ? (
-                      <Card style={{ backgroundColor: themeBackground("#FFF1E5") }}>
-                        <Txt>
-                          No caregiver with recorded Preferred or Available time
-                          currently covers this entire gap.
-                        </Txt>
-                      </Card>
-                    ) : null}
-                    <Button
-                      title="Publish this gap as open coverage"
-                      secondary
-                      icon="megaphone-outline"
-                      onPress={() =>
-                        n.navigate("CareCoverageRequests", {
-                          startsAt: need.startsAt,
-                          endsAt: need.endsAt,
-                        })
-                      }
-                    />
-                    <Button
-                      title="Manage recurring requirements"
-                      secondary
-                      icon="time-outline"
-                      onPress={() => n.navigate("CareCoverageRequirements")}
-                    />
-                  </>
-                )
-              ) : (
-                !viewer && (
-                  <>
-                    <Button
-                      title="Define a coverage window"
-                      secondary
-                      icon="megaphone-outline"
-                      onPress={() =>
-                        n.navigate("CareCoverageRequests", {
-                          startsAt: need.taskDueAt || need.startsAt,
-                        })
-                      }
-                    />
-                    {need.taskAssignedTo && !need.recommendedUserId && (
-                      <Button
-                        title="Review task assignment"
-                        secondary
-                        icon="checkbox-outline"
-                        onPress={() => n.navigate("CareTasks")}
-                      />
-                    )}
-                  </>
-                )
-              )}
-            </Card>
-          );
-        })
+        <List>{plan.map(needRow)}</List>
       )}
 
-      <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-        <Icon name="information-circle-outline" />
-        <Text style={S.h3}>Planning support, not emergency monitoring.</Text>
-        <Txt>
-          Smart Coverage Planner uses the care team’s recorded schedule and
-          availability. It does not prove that a caregiver is physically
-          present and does not replace urgent or emergency support.
-        </Txt>
-      </Card>
+      <List>
+        <ListRow left={<RowIcon name="checkmark-done-outline" />} title="Plan next week" onPress={() => n.navigate("WeeklyCoveragePlan")} />
+        <ListRow left={<RowIcon name="repeat-outline" />} title="Times that need someone" onPress={() => n.navigate("CareCoverageRequirements")} />
+        <ListRow left={<RowIcon name="telescope-outline" />} title="Look further ahead" onPress={() => n.navigate("CoverageForecast")} />
+        <ListRow left={<RowIcon name="calendar-outline" />} title="See the schedule" onPress={() => n.navigate("CareSchedule")} />
+      </List>
+      <Txt style={S.small}>
+        This is a plan. It cannot tell you for certain that someone is there.
+      </Txt>
     </Page>
   );
 }
