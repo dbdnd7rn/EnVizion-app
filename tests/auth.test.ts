@@ -83,9 +83,9 @@ test("auth screens use one low-glare dark form palette with accessible copy", ()
 test("sign in, sign up, forgot, and password recovery reuse dark surfaces without altering auth flow", () => {
   const source = readFileSync(new URL("../src/auth.tsx", import.meta.url), "utf8");
   const form = source.split("export function AuthScreen()")[1] ?? "";
-  const recovery = source.split("export function PasswordRecoveryScreen()")[1]?.split("function AuthBrandStatic()")[0] ?? "";
+  const recovery = source.split("export function PasswordRecoveryScreen()")[1]?.split("export const AUTH_WIDE_MIN_WIDTH")[0] ?? "";
   assert.match(form, /const \{ dark \} = useAppearance\(\)/);
-  assert.match(form, /backgroundColor: dark \? AUTH_DARK\.panel/);
+  assert.match(form, /color: dark \? AUTH_DARK\.heading/);
   assert.match(form, /style=\{\[S\.input, authInputStyle/);
   assert.match(form, /backgroundColor: dark \? \(pressed \? AUTH_DARK\.googlePressed/);
   assert.match(form, /placeholderTextColor=\{authPlaceholderColor\}/);

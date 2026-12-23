@@ -5,6 +5,7 @@ import {
   Pressable,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
 import { AppearanceProvider, themedScreen, useAppearance } from "./src/appearance";
@@ -22,7 +23,7 @@ import {
   DMSans_700Bold,
 } from "@expo-google-fonts/dm-sans";
 import { Lora_500Medium, Lora_600SemiBold } from "@expo-google-fonts/lora";
-import { AuthProvider, AuthScreen, PasswordRecoveryScreen, useAuth } from "./src/auth";
+import { AUTH_WIDE_MIN_WIDTH, AuthProvider, AuthScreen, PasswordRecoveryScreen, useAuth } from "./src/auth";
 import { withStartupTimeout } from "./src/startupTimeout";
 import { StartupMark } from "./src/WorkspaceCover";
 import { CareProvider, useCare } from "./src/store";
@@ -994,6 +995,9 @@ function AuthGate() {
 
 function AppShell() {
   const { dark, ready } = useAppearance();
+  const { width } = useWindowDimensions();
+  const { session, loading, startupError } = useAuth();
+  const fullWidth = !session && !loading && !startupError && width >= AUTH_WIDE_MIN_WIDTH;
   const reducedMotion = useReducedMotion();
   const [fontsTimedOut, setFontsTimedOut] = useState(false);
   const [loaded, error] = useFonts({
@@ -1024,7 +1028,7 @@ function AppShell() {
         <View
           style={{
             width: "100%",
-            maxWidth: 480,
+            maxWidth: fullWidth ? undefined : 480,
             flex: 1,
             backgroundColor: C.paper,
             ...(Platform.OS === "web"
