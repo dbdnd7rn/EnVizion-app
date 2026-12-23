@@ -37,7 +37,7 @@ Screens remain registered in the root navigation stack, so existing workflows an
 
 - Home: confirm that the priority action is not repeated in the quick actions row; check both a new-care-profile state and an account with saved observations.
 - Care: search for medications, coordination, contacts and coverage; open each of the four category cards (Daily care, Plan & prepare, Care team, Documents), check there is one ordinary entry per action and that the card's count matches, then return with the back button or the Care tab. Verify pinning/search/filtering.
-- Learn → Brain or Kidney: tap each condition circle and check the drawing, title and Learn/Track rows follow it; Plan opens the daily care plan. The tab bar must match the main one and each tab must work.
+- Learn → Brain or Kidney: tap each condition circle and check the drawing, title and Learn/Track rows follow it. The tab bar must match the main one and each tab must work.
 - Learn: verify zero published guides shows a proper empty state, not pretend guide cards; when guides exist, each featured card opens the matching published guide.
 - Support: verify there is no clinical-transition or healthcare-navigation duplicate; support-specific options still work.
 - Profile: verify photo editing, privacy, accessibility, notifications, pilot settings and sign-out remain accessible.

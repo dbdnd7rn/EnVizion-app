@@ -77,8 +77,6 @@ export function LearnCategoryScreen({ route }: NativeStackScreenProps<RootStack,
               onPress={() => n.navigate("Guide", { id: selected.id, step: "Learn" })} />
             <ChoiceRow icon="pulse-outline" accent={accent} title="Track" hint="Keep a record of changes" divider label={"Track " + selected.title}
               onPress={() => n.navigate("Guide", { id: selected.id, step: "Track" })} />
-            <ChoiceRow icon="calendar-outline" accent={accent} title="Plan" hint="Organize the care ahead" divider label="Plan: open the daily care plan"
-              onPress={() => n.navigate("CarePlan")} />
           </TabPanel>
         </OrganPanel>
       </Page>
