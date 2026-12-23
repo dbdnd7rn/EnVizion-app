@@ -131,7 +131,7 @@ export function CareTeamChatScreen() {
           setRecipientId(list[0].careRecipientId);
         }
       } catch {
-        if (mounted) setError("We could not open the chat. Please sign in again.");
+        if (mounted) setError("We could not open the chat. Check your internet connection. If it keeps happening, sign out and sign in again.");
       } finally { if (mounted) setLoading(false); }
     })();
     return () => { mounted=false; };

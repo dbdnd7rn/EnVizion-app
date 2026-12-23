@@ -395,7 +395,7 @@ export function CareCoverageRequestsScreen({ route }: Props) {
   if (blocked) {
     return (
       <LoadFailed
-        what="the coverage requests"
+        what="the calls for help"
         busy={loading}
         onRetry={() => void refresh()}
       />

@@ -106,7 +106,7 @@ export function CareAnalyticsScreen() {
       setLoadError(
         error instanceof Error
           ? error.message
-          : "We could not load this week.",
+          : "Check your internet connection, then try again.",
       );
     } finally {
       setLoading(false);
