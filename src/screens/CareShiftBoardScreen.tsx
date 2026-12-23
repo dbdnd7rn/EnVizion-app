@@ -940,7 +940,7 @@ export function CareShiftBoardScreen() {
         }
         detail={[
           state.careRecipientName ? `Caring for ${state.careRecipientName}` : "",
-          `${todaysCompletions.length} done today`,
+          loading && !roster ? "" : `${todaysCompletions.length} done today`,
         ]
           .filter(Boolean)
           .join(" · ")}

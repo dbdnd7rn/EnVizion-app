@@ -294,17 +294,28 @@ export function CareContinuityScreen() {
     bridge.state === "uncovered_now" ||
     bridge.state === "no_next_shift";
 
+  // Say nothing about who is here until the first answer has arrived.
+  if (loading && !roster) {
+    return (
+      <Page>
+        <Summary
+          title="Who is here now"
+          detail={state.careRecipientName ? `Caring for ${state.careRecipientName}` : undefined}
+        />
+        <Loading>Checking who is here…</Loading>
+      </Page>
+    );
+  }
+
   return (
     <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Summary
         title={
-          loading && !roster
-            ? "Who is here now"
-            : current && confirmed
-              ? `${isAre} here now`
-              : current
-                ? `${current === "Me" ? "You" : current} should be here now`
-                : "No one has checked in"
+          current && confirmed
+            ? `${isAre} here now`
+            : current
+              ? `${current === "Me" ? "You" : current} should be here now`
+              : "No one has checked in"
         }
         alert={
           warning ?? (current && !confirmed
@@ -316,35 +327,31 @@ export function CareContinuityScreen() {
 
       {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
-      {loading && !roster ? (
-        <Loading>Checking who is here…</Loading>
-      ) : (
-        <List>
-          <ListRow
-            left={current ? <Initial name={current} /> : <RowIcon name="person-outline" />}
-            title={`Now: ${current ?? "no one"}`}
-            detail={
-              bridge.currentCoverageEndsAt
-                ? `Until ${inSentence(friendlyDateTime(bridge.currentCoverageEndsAt))}`
-                : undefined
-            }
-            right={current && confirmed ? <Tag tone="good">Here</Tag> : undefined}
-          />
-          <ListRow
-            left={next ? <Initial name={memberName(next.caregiverId)} /> : <RowIcon name="person-outline" />}
-            title={`Next: ${next ? memberName(next.caregiverId) : "no one yet"}`}
-            detail={
-              next
-                ? `${friendlyDateTime(next.startsAt)}${
-                    bridge.minutesUntilNext !== null
-                      ? ` (in ${lengthOfTime(bridge.minutesUntilNext)})`
-                      : ""
-                  }`
-                : undefined
-            }
-          />
-        </List>
-      )}
+      <List>
+        <ListRow
+          left={current ? <Initial name={current} /> : <RowIcon name="person-outline" />}
+          title={`Now: ${current ?? "no one"}`}
+          detail={
+            bridge.currentCoverageEndsAt
+              ? `Until ${inSentence(friendlyDateTime(bridge.currentCoverageEndsAt))}`
+              : undefined
+          }
+          right={current && confirmed ? <Tag tone="good">Here</Tag> : undefined}
+        />
+        <ListRow
+          left={next ? <Initial name={memberName(next.caregiverId)} /> : <RowIcon name="person-outline" />}
+          title={`Next: ${next ? memberName(next.caregiverId) : "no one yet"}`}
+          detail={
+            next
+              ? `${friendlyDateTime(next.startsAt)}${
+                  bridge.minutesUntilNext !== null
+                    ? ` (in ${lengthOfTime(bridge.minutesUntilNext)})`
+                    : ""
+                }`
+              : undefined
+          }
+        />
+      </List>
 
       {bridge.state === "overlap_ahead" && (
         <Txt>Two people are planned together for {lengthOfTime(bridge.overlapMinutes)}.</Txt>

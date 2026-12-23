@@ -350,6 +350,7 @@ export function MoreOptions({ children, title = "More options", open: startOpen 
     <View style={{ gap: 20 }}>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={title}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((value) => !value)}
         style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 7 }}
@@ -373,6 +374,7 @@ export function LinkButton({ title, onPress, tone, disabled, icon }: {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={title}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -383,6 +385,9 @@ export function LinkButton({ title, onPress, tone, disabled, icon }: {
         alignItems: "center",
         justifyContent: "center",
         gap: 7,
+        borderWidth: 1,
+        // Same as the fill in light mode; in dark mode it keeps the button visible on a card.
+        borderColor: themeBorder(tone === "late" ? "#FFF0F1" : "#F4ECFA"),
         backgroundColor: themeSurface(tone === "late" ? "#FFF0F1" : "#F4ECFA"),
         opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
       })}
