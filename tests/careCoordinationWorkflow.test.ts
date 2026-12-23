@@ -71,7 +71,7 @@ test("assignment label exposes who is handling the issue", () => {
   const row = { ...resolution("open"), assignedTo: "u2" };
   assert.equal(
     coordinationHandlingLabel(row, (id) => (id === "u2" ? "Alex" : "Caregiver")),
-    "Alex is on it",
+    "Handling: Alex",
   );
-  assert.equal(coordinationHandlingLabel(null, () => "Caregiver"), "No one is on it yet");
+  assert.equal(coordinationHandlingLabel(null, () => "Caregiver"), "Unassigned");
 });

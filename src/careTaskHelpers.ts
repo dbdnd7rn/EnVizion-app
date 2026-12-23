@@ -16,9 +16,9 @@ export const careTaskCategoryLabels: Record<CareTaskCategory, string> = {
   daily_care: "Daily care",
   medication: "Medication",
   appointment: "Appointment",
-  provider: "Doctor or provider",
-  communication_follow_up: "Call or message",
-  transition: "Coming home",
+  provider: "Provider",
+  communication_follow_up: "Communication follow-up",
+  transition: "Transition home",
   insurance: "Insurance",
 };
 
@@ -26,19 +26,19 @@ export const careTaskRecurrences = ["none", "daily", "weekly", "monthly"] as con
 export type CareTaskRecurrence = (typeof careTaskRecurrences)[number];
 
 export const careTaskRecurrenceLabels: Record<CareTaskRecurrence, string> = {
-  none: "Just once",
-  daily: "Every day",
-  weekly: "Every week",
-  monthly: "Every month",
+  none: "One time",
+  daily: "Daily",
+  weekly: "Weekly",
+  monthly: "Monthly",
 };
 
 export const careTaskPriorities = ["routine", "important", "high"] as const;
 export type CareTaskPriority = (typeof careTaskPriorities)[number];
 
 export const careTaskPriorityLabels: Record<CareTaskPriority, string> = {
-  routine: "Normal",
+  routine: "Routine",
   important: "Important",
-  high: "Urgent",
+  high: "High",
 };
 
 export type CareTaskStatus = "open" | "completed" | "cancelled";

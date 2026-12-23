@@ -30,13 +30,13 @@ export type AgendaEvent = {
 };
 
 export const agendaCategoryLabels: Record<AgendaCategory, string> = {
-  appointment: "Doctor visits",
+  appointment: "Appointments",
   task: "Tasks",
-  shift: "Shifts",
+  shift: "Caregiver shifts",
   reminder: "Reminders",
-  medication: "Medicine",
-  follow_up: "Calls to make",
-  handoff: "Shift notes",
+  medication: "Medication list times",
+  follow_up: "Follow-ups",
+  handoff: "Handoffs",
 };
 
 function pad(value: number) {
@@ -208,13 +208,15 @@ function medicationEvents(
         sourceId: medication.id,
         category: "medication",
         title: medication.name,
-        subtitle: "Medicine, from your list",
+        subtitle: medication.time
+          ? `Medication list time: ${medication.time}`
+          : "Medication list time",
         startsAt: eventDate.toISOString(),
         endsAt: null,
         allDay: false,
         completed: false,
         cancelled: false,
-        sourceLabel: "Medicine",
+        sourceLabel: "Medication list",
       });
     }
   }
@@ -249,7 +251,7 @@ export function buildAgendaEvents(input: {
       allDay: stamp.allDay,
       completed: false,
       cancelled: false,
-      sourceLabel: "Doctor visit",
+      sourceLabel: "Appointment",
     });
   }
 
@@ -262,8 +264,8 @@ export function buildAgendaEvents(input: {
       category: "task",
       title: task.title,
       subtitle: [
-        task.assignedTo ? caregiverName(task.assignedTo) : "Anyone",
-        task.priority === "high" ? "Urgent" : "",
+        task.assignedTo ? caregiverName(task.assignedTo) : "Shared responsibility",
+        task.priority ? `${task.priority} priority` : "",
       ]
         .filter(Boolean)
         .join(" · "),
@@ -290,7 +292,7 @@ export function buildAgendaEvents(input: {
       allDay: false,
       completed: shift.status === "completed",
       cancelled: shift.status === "cancelled",
-      sourceLabel: "Shift",
+      sourceLabel: "Caregiver shift",
     });
   }
 
@@ -303,14 +305,14 @@ export function buildAgendaEvents(input: {
       category: "handoff",
       title: handoff.shiftLabel,
       subtitle: handoff.handoffTo
-        ? `Note for ${caregiverName(handoff.handoffTo).replace(/^Me$/, "me")}`
-        : "Note for anyone",
+        ? `Handed to ${caregiverName(handoff.handoffTo)}`
+        : "Shared caregiver handoff",
       startsAt: handoff.createdAt,
       endsAt: null,
       allDay: false,
       completed: true,
       cancelled: false,
-      sourceLabel: "Shift note",
+      sourceLabel: "Handoff",
     });
   }
 
@@ -325,7 +327,7 @@ export function buildAgendaEvents(input: {
       subtitle: [
         followUp.organizationName,
         followUp.personSpokenTo,
-        followUp.priority === "important" ? "Important" : "",
+        followUp.priority ? `${followUp.priority} priority` : "",
       ]
         .filter(Boolean)
         .join(" · "),
@@ -334,7 +336,7 @@ export function buildAgendaEvents(input: {
       allDay: false,
       completed: false,
       cancelled: false,
-      sourceLabel: "Call back",
+      sourceLabel: "Communication follow-up",
     });
   }
 

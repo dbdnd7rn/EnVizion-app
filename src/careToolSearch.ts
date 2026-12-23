@@ -6,10 +6,7 @@ export type CareToolScope = "all" | "pinned" | "recent" | `category:${string}`;
 export type CareToolSort = "relevance" | "alphabetical" | "recent";
 
 export type SearchableCareTool = {
-  /** Also the saved key for pinned and recent tools, so it must not change. */
   title: string;
-  /** The plainer name people see, when it differs from the saved one. */
-  label?: string;
   subtitle: string;
   keywords?: string;
   category: string;
@@ -21,10 +18,6 @@ export type CareToolHistory = {
   recent: readonly string[];
   usage: Readonly<Record<string, number>>;
 };
-
-export function careToolName(tool: { title: string; label?: string }): string {
-  return tool.label ?? tool.title;
-}
 
 export function normalizeCareToolSearch(text: string): string {
   return text
@@ -77,10 +70,8 @@ function variants(token: string): string[] {
 function matchingScore(tool: SearchableCareTool, query: string): number {
   const normalized = normalizeCareToolSearch(query);
   if (!normalized) return 0;
-  const title = normalizeCareToolSearch(careToolName(tool));
-  const keywords = normalizeCareToolSearch(
-    [tool.keywords, tool.label ? tool.title : ""].filter(Boolean).join(" "),
-  );
+  const title = normalizeCareToolSearch(tool.title);
+  const keywords = normalizeCareToolSearch(tool.keywords ?? "");
   const subtitle = normalizeCareToolSearch(tool.subtitle);
   const category = normalizeCareToolSearch(tool.category);
   const groupSubtitle = normalizeCareToolSearch(tool.groupSubtitle ?? "");
@@ -133,7 +124,7 @@ export function findCareTools<T extends SearchableCareTool>(
 
   filtered.sort((a, b) => {
     if (sort === "alphabetical")
-      return careToolName(a.item).localeCompare(careToolName(b.item));
+      return a.item.title.localeCompare(b.item.title);
     if (!searchActive && sort === "relevance" && scope === "pinned") {
       return history.pinned.indexOf(a.item.title) -
         history.pinned.indexOf(b.item.title);

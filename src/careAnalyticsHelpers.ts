@@ -252,20 +252,21 @@ export function buildWeeklyCoordinationReportHtml(input: {
     ? `<ul>${input.data.coverageEvents
         .map((event) =>
           item(
-            `${taskMap.get(event.taskId)?.title || "Care task"} · ${new Date(event.taskDueAt).toLocaleString([], {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}`,
+            `${taskMap.get(event.taskId)?.title || "Care task"} · Due ${new Date(
+              event.taskDueAt,
+            ).toLocaleString()} · Detected ${new Date(
+              event.detectedAt,
+            ).toLocaleString()}`,
           ),
         )
         .join("")}</ul>`
-    : "<p>Someone was there for every task this week.</p>";
+    : "<p>No uncovered-task events were detected during this week.</p>";
 
   return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
-<title>Weekly care report</title>
+<title>Weekly Family Care Coordination Report</title>
 <style>
   @page { margin: 20mm 16mm; }
   body { font-family: Arial, sans-serif; color: #2f2434; font-size: 12px; line-height: 1.45; }
@@ -286,29 +287,29 @@ export function buildWeeklyCoordinationReportHtml(input: {
 </head>
 <body>
 <header>
-  <div class="brand">ENVIZION LIFE</div>
-  <h1>Weekly care report</h1>
-  <div class="meta">${safe(input.careRecipientName)} · ${safe(input.periodLabel)} · Made ${safe(
-    new Date(input.generatedAt).toLocaleDateString([], { dateStyle: "medium" }),
+  <div class="brand">ENVIZION LIFE · FAMILY CARE COORDINATION</div>
+  <h1>Weekly Family Care Coordination Report</h1>
+  <div class="meta">${safe(input.careRecipientName)} · ${safe(input.periodLabel)} · Generated ${safe(
+    new Date(input.generatedAt).toLocaleString(),
   )}</div>
 </header>
 <div class="metrics">
-  <div class="metric"><strong>${safe(formatHours(input.summary.scheduledMinutes))}</strong>Time planned</div>
-  <div class="metric"><strong>${safe(formatHours(input.summary.actualMinutes))}</strong>Time checked in</div>
-  <div class="metric"><strong>${input.summary.completedTasks}</strong>Tasks done</div>
-  <div class="metric"><strong>${input.summary.lateCheckIns}</strong>Late</div>
-  <div class="metric"><strong>${input.summary.missedCheckIns}</strong>No check-in</div>
-  <div class="metric"><strong>${input.summary.coverageGapEvents}</strong>Tasks with no one there</div>
+  <div class="metric"><strong>${safe(formatHours(input.summary.scheduledMinutes))}</strong>Scheduled care</div>
+  <div class="metric"><strong>${safe(formatHours(input.summary.actualMinutes))}</strong>Recorded attendance</div>
+  <div class="metric"><strong>${input.summary.completedTasks}</strong>Tasks completed</div>
+  <div class="metric"><strong>${input.summary.lateCheckIns}</strong>Late check-ins</div>
+  <div class="metric"><strong>${input.summary.missedCheckIns}</strong>Missed check-ins</div>
+  <div class="metric"><strong>${input.summary.coverageGapEvents}</strong>Coverage-gap alerts</div>
 </div>
-<h2>Who did what</h2>
+<h2>Caregiver workload</h2>
 <table>
-<thead><tr><th>Caregiver</th><th>Planned</th><th>Checked in</th><th>Tasks done</th><th>Late</th><th>No check-in</th><th>No one there</th></tr></thead>
-<tbody>${caregiverRows || '<tr><td colspan="7">Nothing was written down this week.</td></tr>'}</tbody>
+<thead><tr><th>Caregiver</th><th>Scheduled</th><th>Actual</th><th>Tasks</th><th>Late</th><th>Missed</th><th>Gaps</th></tr></thead>
+<tbody>${caregiverRows || '<tr><td colspan="7">No caregiver activity recorded for this week.</td></tr>'}</tbody>
 </table>
-<h2>Tasks with no one there</h2>
+<h2>Detected coverage gaps</h2>
 ${gapItems}
 <footer>
-  Made from what caregivers wrote in EnVizion Life. It is not proof of work or pay, and it is not a medical record.
+  Coordination summary generated from caregiver-entered EnVizion Life scheduling, attendance, and task records. It is not payroll, verified timekeeping, emergency monitoring, or a clinical record. Review important care coverage directly with the family and care team.
 </footer>
 </body>
 </html>`;

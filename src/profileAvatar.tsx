@@ -1,4 +1,4 @@
-import { themeBorder, themeForeground, themeSurface } from "./themeColors";
+import { themeSurface } from "./themeColors";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AppState, Image, Platform, Text, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
@@ -188,7 +188,7 @@ export function ProfileAvatar({
   return (
     <View style={{
       width: size, height: size, borderRadius: size / 2,
-      overflow: "hidden", borderWidth: 3, borderColor: themeBorder("#FFFFFF"),
+      overflow: "hidden", borderWidth: 3, borderColor: "#FFFFFF",
       backgroundColor: themeSurface("#F0E3F8"), alignItems: "center",
       justifyContent: "center",
       shadowColor: "#672B8B", shadowOpacity: 0.12,
@@ -203,7 +203,7 @@ export function ProfileAvatar({
         />
       ) : (
         <Text style={{
-          fontFamily: "DMSans_700Bold", color: themeForeground("#70338F"),
+          fontFamily: "DMSans_700Bold", color: "#70338F",
           fontSize: Math.max(17, Math.round(size * 0.34)),
         }}>
           {(name.trim()[0] || "C").toUpperCase()}

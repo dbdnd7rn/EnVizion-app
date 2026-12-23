@@ -506,24 +506,3 @@ test("unassigned task inside recurring care gap is not duplicated but assigned t
     1,
   );
 });
-
-test("a care time that starts just before the week ends is shown whole, and later ones are left out", () => {
-  const start = now.getTime() + 7 * 24 * 60 * 60_000 - 3 * 60_000;
-  const at = (hours: number) => new Date(start + hours * 60 * 60_000).toISOString();
-  const plan = buildSmartCoveragePlan({
-    requests: [],
-    responses: [],
-    requirementOccurrences: [
-      { ...requirementOccurrence(), startsAt: at(0), endsAt: at(4) },
-      { ...requirementOccurrence(), startsAt: at(5), endsAt: at(6) },
-    ],
-    tasks: [],
-    members: [member("caregiver-1", "Amina")],
-    availability: [],
-    recurringAvailability: [],
-    shifts: [],
-    now,
-  });
-
-  assert.deepEqual(plan.map((need) => [need.startsAt, need.endsAt]), [[at(0), at(4)]]);
-});

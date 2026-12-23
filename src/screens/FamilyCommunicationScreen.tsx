@@ -1,10 +1,13 @@
+import { themeAction, themeSurface } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import {
   acknowledgeFamilyUpdate,
   createFamilyUpdate,
   deleteFamilyUpdate,
   familyCommunicationCurrentUserId,
+  familyUpdatePriorities,
+  familyUpdatePriorityLabels,
   familyUpdateTypeLabels,
   familyUpdateTypes,
   loadFamilyCommunicationCenter,
@@ -15,6 +18,7 @@ import {
   type FamilyUpdateType,
 } from "../familyCommunication";
 import {
+  familyCommunicationSummary,
   familyUpdateAcknowledgedByUser,
   familyUpdateAcknowledgements,
 } from "../familyCommunicationHelpers";
@@ -23,33 +27,22 @@ import { supabase } from "../supabase";
 import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
-import { friendlyDateTime } from "../friendlyDates";
 import {
-  Choices,
-  Empty,
-  FormPart,
-  FormTitle,
-  LinkButton,
-  List,
-  ListRow,
-  Loading,
-  RowIcon,
-  Segments,
-  Summary,
-} from "../components/CareKit";
-import { Button, C, Field, Page, S, Txt } from "../ui";
+  Button,
+  C,
+  Card,
+  Field,
+  Heading,
+  Icon,
+  Page,
+  S,
+  Section,
+  Txt,
+  ScrollIntoView,
+} from "../ui";
 import { useNav } from "./MainScreens";
 import { FamilyHelpReviewSection } from "./FamilyHelpReviewSection";
 import { FamilyCareReportPublisher } from "./FamilyCareReportPublisher";
-
-const typeIcons: Record<FamilyUpdateType, string> = {
-  general: "chatbubble-outline",
-  care_change: "heart-outline",
-  appointment: "calendar-outline",
-  medication: "medkit-outline",
-  transition: "business-outline",
-  coverage: "people-outline",
-};
 
 type Draft = {
   updateType: FamilyUpdateType;
@@ -66,6 +59,48 @@ const emptyDraft: Draft = {
   priority: "routine",
   requiresAcknowledgement: false,
 };
+
+function Choice<T extends string>({
+  values,
+  value,
+  labels,
+  onChange,
+}: {
+  values: readonly T[];
+  value: T;
+  labels: Record<T, string>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {values.map((item) => (
+        <Pressable
+          key={item}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: item === value }}
+          onPress={() => onChange(item)}
+          style={[
+            S.pill,
+            {
+              backgroundColor:
+                item === value ? themeAction(C.purple) : C.lavender,
+              paddingVertical: 10,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              S.small,
+              { color: item === value ? C.white : C.ink },
+            ]}
+          >
+            {labels[item]}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
 
 export function FamilyCommunicationScreen() {
   const n = useNav();
@@ -87,7 +122,6 @@ export function FamilyCommunicationScreen() {
   const [filter, setFilter] = useState<
     "all" | "important" | "acknowledgement"
   >("all");
-  const [openId, setOpenId] = useState<string | null>(null);
 
   const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
     careRecipientId,
@@ -169,14 +203,14 @@ export function FamilyCommunicationScreen() {
     [roster],
   );
 
-  /** Someone else wrote it, asked everyone to read it, and this person has not yet. */
-  const needsReading = useCallback(
-    (update: FamilyUpdate) =>
-      !viewer &&
-      update.requiresAcknowledgement &&
-      update.createdBy !== currentUserId &&
-      !familyUpdateAcknowledgedByUser(update.id, currentUserId, acknowledgements),
-    [acknowledgements, currentUserId, viewer],
+  const summary = useMemo(
+    () =>
+      familyCommunicationSummary(
+        updates,
+        acknowledgements,
+        currentUserId,
+      ),
+    [acknowledgements, currentUserId, updates],
   );
 
   const filtered = useMemo(() => {
@@ -184,10 +218,18 @@ export function FamilyCommunicationScreen() {
       return updates.filter((update) => update.priority === "important");
     }
     if (filter === "acknowledgement") {
-      return updates.filter(needsReading);
+      return updates.filter(
+        (update) =>
+          update.requiresAcknowledgement &&
+          !familyUpdateAcknowledgedByUser(
+            update.id,
+            currentUserId,
+            acknowledgements,
+          ),
+      );
     }
     return updates;
-  }, [filter, needsReading, updates]);
+  }, [acknowledgements, currentUserId, filter, updates]);
 
   function authorName(userId: string | null) {
     if (!userId) return "Care team";
@@ -222,54 +264,6 @@ export function FamilyCommunicationScreen() {
     setMessage("");
   }
 
-  async function toggleRead(update: FamilyUpdate, alreadyRead: boolean) {
-    if (!careRecipientId || viewer || busyId) return;
-    setBusyId("ack-" + update.id);
-    try {
-      const input = { careRecipientId, updateId: update.id };
-      if (alreadyRead) await removeFamilyUpdateAcknowledgement(input);
-      else await acknowledgeFamilyUpdate(input);
-      await refresh();
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "We could not save this.",
-      );
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function remove(update: FamilyUpdate) {
-    if (!careRecipientId || viewer || busyId) return;
-    const confirmed = await confirmAction({
-      title: "Delete this update?",
-      message: `“${update.title}” will be removed for the whole care team. This cannot be undone.`,
-      confirmLabel: "Yes, delete it",
-      cancelLabel: "Keep it",
-    });
-    if (!confirmed) return;
-    setBusyId("delete-" + update.id);
-    setMessage("");
-    try {
-      await deleteFamilyUpdate(careRecipientId, update.id);
-      closeForm();
-      await refresh();
-      setMessage("The update was deleted.");
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "We could not delete this update.",
-      );
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  function closeForm() {
-    setFormOpen(false);
-    setEditingId(null);
-    setDraft(emptyDraft);
-  }
-
   async function save() {
     if (!careRecipientId || viewer || busyId) return;
     setBusyId("save");
@@ -295,8 +289,8 @@ export function FamilyCommunicationScreen() {
       await refresh();
       setMessage(
         editingId
-          ? "Your changes are saved."
-          : "Shared. Everyone on the care team can read it.",
+          ? "Family update changed."
+          : "Family care update shared with the active care team.",
       );
     } catch (error) {
       setMessage(
@@ -312,9 +306,9 @@ export function FamilyCommunicationScreen() {
   if (!careRecipientId) {
     return (
       <Page>
-        <Summary
-          title="Choose who you care for first"
-          detail="Family updates belong to the person you are caring for."
+        <Heading
+          eyebrow="FAMILY COMMUNICATION"
+          title="Choose a care profile first."
         />
       </Page>
     );
@@ -330,218 +324,368 @@ export function FamilyCommunicationScreen() {
     );
   }
 
-  if (formOpen && !viewer) {
-    const change = (next: Partial<Draft>) =>
-      setDraft((current) => ({ ...current, ...next }));
-    const editing = updates.find((update) => update.id === editingId);
-    return (
-      <Page
-        resetKey={editingId ?? "new"}
-        notice={message}
-        onDismissNotice={() => setMessage("")}
-      >
-        <FormTitle
-          title={editingId ? "Change this update" : "Share an update"}
-          onClose={closeForm}
-        />
-        <FormPart title="What is it about?">
-          <Choices
-            options={familyUpdateTypes.map((value) => ({
-              value,
-              label: familyUpdateTypeLabels[value],
-            }))}
-            value={draft.updateType}
-            onChange={(updateType) => change({ updateType })}
-          />
-        </FormPart>
-        <Field label="Title" value={draft.title} onChange={(title) => change({ title })} />
-        <Field
-          label="What should the family know?"
-          value={draft.body}
-          onChange={(body) => change({ body })}
-          multiline
-        />
-        <FormPart title="How important is it?">
-          <Choices
-            options={[
-              { value: "routine", label: "Normal" },
-              { value: "important", label: "Important" },
-              { value: "needs_acknowledgement", label: "Everyone must read it" },
-            ]}
-            value={draft.requiresAcknowledgement ? "needs_acknowledgement" : draft.priority}
-            onChange={(priority: FamilyUpdatePriority) =>
-              change({
-                priority,
-                requiresAcknowledgement: priority === "needs_acknowledgement",
-              })
-            }
-          />
-          {draft.requiresAcknowledgement && (
-            <Txt>The care team will be asked to say they have read it.</Txt>
-          )}
-        </FormPart>
-        <Button
-          title={busyId === "save" ? "Saving…" : editingId ? "Save" : "Share"}
-          disabled={busyId !== null || !draft.title.trim() || !draft.body.trim()}
-          onPress={() => void save()}
-        />
-        {editing && (
-          <LinkButton
-            title="Delete this update"
-            tone="late"
-            icon="trash-outline"
-            disabled={busyId !== null}
-            onPress={() => void remove(editing)}
-          />
-        )}
-      </Page>
-    );
-  }
-
-  const toRead = updates.filter(needsReading).length;
-
   return (
     <Page notice={message} onDismissNotice={() => setMessage("")}>
-      <Summary
-        title={
-          toRead
-            ? `${toRead} ${toRead === 1 ? "update" : "updates"} for you to read`
-            : "Family updates"
-        }
-        detail={
-          state.careRecipientName
-            ? `News about ${state.careRecipientName}, for the whole care team.`
-            : "News for the whole care team."
-        }
+      <Heading
+        eyebrow="FAMILY COMMUNICATION CENTER"
+        title="One calm feed for the whole care team."
+        body="Share care updates, appointment recaps, medication changes, transition notes, and coverage updates without relying on scattered group chats."
       />
+
+      <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
+        <Card style={{ flex: 1, minWidth: 115 }}>
+          <Text style={S.eyebrow}>UPDATES</Text>
+          <Text style={S.h2}>{summary.total}</Text>
+          <Txt style={S.small}>recent family posts</Txt>
+        </Card>
+        <Card style={{ flex: 1, minWidth: 115 }}>
+          <Text style={S.eyebrow}>IMPORTANT</Text>
+          <Text style={S.h2}>{summary.important}</Text>
+          <Txt style={S.small}>flagged updates</Txt>
+        </Card>
+        <Card style={{ flex: 1, minWidth: 140 }}>
+          <Text style={S.eyebrow}>NEEDS YOU</Text>
+          <Text style={S.h2}>{summary.needsMyAcknowledgement}</Text>
+          <Txt style={S.small}>awaiting your acknowledgement</Txt>
+        </Card>
+      </View>
+
+      <FamilyCareReportPublisher />
 
       {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
-      {viewer ? (
-        <Txt>You can read updates here. The caregivers write them.</Txt>
-      ) : (
-        <Button title="Share an update" icon="add" onPress={openCreate} />
+      {viewer && (
+        <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
+          <Icon name="eye-outline" />
+          <Text style={S.h3}>
+            {state.accessRole === "patient"
+              ? "Care Recipient access is read-only."
+              : "Family Member access is read-only."}
+          </Text>
+          <Txt>
+            You can follow shared care updates, but posting and acknowledgement
+            are reserved for the Primary Advocate and Co-Caregivers.
+          </Txt>
+        </Card>
       )}
 
-      {updates.length > 3 && (
-        <Segments
-          options={
-            viewer
-              ? [
-                  { value: "all", label: "All" },
-                  { value: "important", label: "Important" },
-                ]
-              : [
-                  { value: "all", label: "All" },
-                  { value: "important", label: "Important" },
-                  { value: "acknowledgement", label: "To read" },
-                ]
-          }
-          value={filter}
-          onChange={setFilter}
+      {!viewer && !formOpen && (
+        <Button
+          title="Share family care update"
+          icon="chatbubbles-outline"
+          onPress={openCreate}
         />
       )}
+
+      {formOpen && !viewer && (
+        <ScrollIntoView when={editingId ?? "new"}>
+        <Card>
+          <Text style={S.h3}>
+            {editingId ? "Edit family update" : "New family update"}
+          </Text>
+
+          <Text style={S.h3}>Update type</Text>
+          <Choice
+            values={familyUpdateTypes}
+            value={draft.updateType}
+            labels={familyUpdateTypeLabels}
+            onChange={(updateType) =>
+              setDraft((current) => ({ ...current, updateType }))
+            }
+          />
+
+          <Field
+            label="Title"
+            value={draft.title}
+            onChange={(title) =>
+              setDraft((current) => ({ ...current, title }))
+            }
+          />
+          <Field
+            label="Update"
+            value={draft.body}
+            onChange={(body) =>
+              setDraft((current) => ({ ...current, body }))
+            }
+            multiline
+          />
+
+          <Text style={S.h3}>Priority</Text>
+          <Choice
+            values={familyUpdatePriorities}
+            value={draft.priority}
+            labels={familyUpdatePriorityLabels}
+            onChange={(priority) =>
+              setDraft((current) => ({
+                ...current,
+                priority,
+                requiresAcknowledgement:
+                  priority === "needs_acknowledgement"
+                    ? true
+                    : current.requiresAcknowledgement,
+              }))
+            }
+          />
+
+          <Button
+            title={
+              draft.requiresAcknowledgement
+                ? "Acknowledgement required"
+                : "Require acknowledgement"
+            }
+            secondary
+            icon={
+              draft.requiresAcknowledgement
+                ? "checkmark-circle"
+                : "checkmark-circle-outline"
+            }
+            onPress={() =>
+              setDraft((current) => ({
+                ...current,
+                requiresAcknowledgement:
+                  !current.requiresAcknowledgement,
+                priority: !current.requiresAcknowledgement
+                  ? "needs_acknowledgement"
+                  : current.priority === "needs_acknowledgement"
+                    ? "routine"
+                    : current.priority,
+              }))
+            }
+          />
+
+          <Button
+            title={busyId === "save" ? "Saving…" : "Share update"}
+            disabled={
+              busyId !== null ||
+              !draft.title.trim() ||
+              !draft.body.trim()
+            }
+            onPress={() => void save()}
+          />
+          <Button
+            title="Cancel"
+            secondary
+            disabled={busyId !== null}
+            onPress={() => {
+              setFormOpen(false);
+              setEditingId(null);
+              setDraft(emptyDraft);
+            }}
+          />
+        </Card>
+        </ScrollIntoView>
+      )}
+
+      <Section title="Shared Care Feed" />
+
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+        {(
+          [
+            ["all", "All"],
+            ["important", "Important"],
+            ["acknowledgement", "Needs me"],
+          ] as const
+        ).map(([value, label]) => (
+          <Pressable
+            key={value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: filter === value }}
+            onPress={() => setFilter(value)}
+            style={[
+              S.pill,
+              {
+                backgroundColor:
+                  filter === value ? themeAction(C.purple) : C.lavender,
+                paddingVertical: 10,
+                paddingHorizontal: 14,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                S.small,
+                { color: filter === value ? C.white : C.ink },
+              ]}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
 
       {loading && !updates.length ? (
-        <Loading>Getting the updates…</Loading>
+        <Card>
+          <ActivityIndicator color={C.purple} />
+          <Txt>Loading family updates…</Txt>
+        </Card>
       ) : !filtered.length ? (
-        <Empty
-          title={
-            !updates.length
-              ? "No updates yet."
-              : filter === "acknowledgement"
-                ? "You have read everything."
-                : "No important updates."
-          }
-          detail={updates.length ? undefined : "Share good news, changes or doctor visits here."}
-        />
+        <Card>
+          <Icon name="chatbubbles-outline" size={28} />
+          <Text style={S.h3}>
+            {filter === "all"
+              ? "No family updates yet."
+              : "Nothing matches this filter."}
+          </Text>
+          <Txt>
+            Use this space for family care coordination, not emergency
+            messages.
+          </Txt>
+        </Card>
       ) : (
-        <List>
-          {filtered.map((update) => {
-            const readers = familyUpdateAcknowledgements(update.id, acknowledgements);
-            const readByMe = familyUpdateAcknowledgedByUser(
-              update.id,
-              currentUserId,
-              acknowledgements,
-            );
-            const needsMe = needsReading(update);
-            const expanded = needsMe || openId === update.id;
-            return (
-              <ListRow
-                key={update.id}
-                left={<RowIcon name={typeIcons[update.updateType]} />}
-                title={update.title}
-                detail={`${authorName(update.createdBy)} · ${friendlyDateTime(update.createdAt)}`}
-                alert={
-                  needsMe
-                    ? "Please read this"
-                    : update.priority === "important"
-                      ? "Important"
-                      : undefined
-                }
-                expanded={expanded}
-                onPress={() => setOpenId(openId === update.id ? null : update.id)}
-              >
-                <Text style={[S.body, { color: C.ink }]}>{update.body}</Text>
-                {update.requiresAcknowledgement && readers.length > 0 && (
-                  <Txt>
-                    Read by{" "}
-                    {readers
-                      .map((reader) =>
-                        authorName(reader.acknowledgedBy).replace(/^You$/, "you"),
-                      )
-                      .join(", ")}
+        filtered.map((update) => {
+          const acks = familyUpdateAcknowledgements(
+            update.id,
+            acknowledgements,
+          );
+          const acknowledgedByMe = familyUpdateAcknowledgedByUser(
+            update.id,
+            currentUserId,
+            acknowledgements,
+          );
+
+          return (
+            <Card
+              key={update.id}
+              style={{
+                backgroundColor: themeSurface(update.priority === "important" || update.requiresAcknowledgement ? "#FFF9F2" : C.white),
+              }}
+            >
+              <View style={S.between}>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={S.eyebrow}>
+                    {familyUpdateTypeLabels[update.updateType].toUpperCase()}
+                  </Text>
+                  <Text style={S.h2}>{update.title}</Text>
+                  <Txt style={S.small}>
+                    {authorName(update.createdBy)} ·{" "}
+                    {new Date(update.createdAt).toLocaleString()}
                   </Txt>
-                )}
-                {needsMe && (
-                  <Button
-                    title={busyId === "ack-" + update.id ? "Saving…" : "I have read this"}
-                    icon="checkmark"
-                    disabled={busyId !== null}
-                    onPress={() => void toggleRead(update, false)}
+                </View>
+                {(update.priority === "important" ||
+                  update.requiresAcknowledgement) && (
+                  <Icon
+                    name={
+                      update.requiresAcknowledgement
+                        ? "checkmark-done-outline"
+                        : "alert-circle-outline"
+                    }
+                    color={C.rose}
                   />
                 )}
-                {!viewer && (
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                    {update.requiresAcknowledgement && readByMe && (
-                      <LinkButton
-                        title="I have not read it"
-                        disabled={busyId !== null}
-                        onPress={() => void toggleRead(update, true)}
-                      />
-                    )}
-                    {canManage(update) && (
-                      <LinkButton
-                        title="Change"
-                        icon="create-outline"
-                        onPress={() => openEdit(update)}
-                      />
-                    )}
+              </View>
+
+              <Txt>{update.body}</Txt>
+
+              {update.requiresAcknowledgement && (
+                <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
+                  <Text style={S.h3}>Acknowledgements</Text>
+                  <Txt style={S.small}>
+                    {acks.length} care-team member
+                    {acks.length === 1 ? "" : "s"} acknowledged this update.
+                  </Txt>
+                  {!viewer && (
+                    <Button
+                      title={
+                        acknowledgedByMe
+                          ? "Acknowledged · undo"
+                          : "I’ve read this update"
+                      }
+                      secondary={acknowledgedByMe}
+                      disabled={busyId !== null}
+                      onPress={async () => {
+                        setBusyId("ack-" + update.id);
+                        try {
+                          if (acknowledgedByMe) {
+                            await removeFamilyUpdateAcknowledgement({
+                              careRecipientId,
+                              updateId: update.id,
+                            });
+                          } else {
+                            await acknowledgeFamilyUpdate({
+                              careRecipientId,
+                              updateId: update.id,
+                            });
+                          }
+                          await refresh();
+                        } catch (error) {
+                          setMessage(
+                            error instanceof Error
+                              ? error.message
+                              : "We could not update acknowledgement.",
+                          );
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
+                    />
+                  )}
+                </Card>
+              )}
+
+              {canManage(update) && !viewer && (
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      title="Edit"
+                      secondary
+                      onPress={() => openEdit(update)}
+                    />
                   </View>
-                )}
-              </ListRow>
-            );
-          })}
-        </List>
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      title="Delete"
+                      secondary
+                      disabled={busyId !== null}
+                      onPress={async () => {
+                        const confirmed = await confirmAction({
+                          title: "Delete this update?",
+                          message: `“${update.title}” will be removed for the whole care team. This cannot be undone.`,
+                          confirmLabel: "Yes, delete it",
+                          cancelLabel: "Keep it",
+                        });
+                        if (!confirmed) return;
+                        setBusyId("delete-" + update.id);
+                        setMessage("");
+                        try {
+                          await deleteFamilyUpdate(
+                            careRecipientId,
+                            update.id,
+                          );
+                          await refresh();
+                          setMessage("Family update deleted.");
+                        } catch (error) {
+                          setMessage(
+                            error instanceof Error
+                              ? error.message
+                              : "We could not delete this update.",
+                          );
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
+                    />
+                  </View>
+                </View>
+              )}
+            </Card>
+          );
+        })
       )}
 
       <FamilyHelpReviewSection />
 
-      <FamilyCareReportPublisher />
+      <Button
+        title="Provider / insurance communication log"
+        secondary
+        icon="document-text-outline"
+        onPress={() => n.navigate("CareCommunicationLog")}
+      />
 
-      <List>
-        <ListRow
-          left={<RowIcon name="call-outline" />}
-          title="Calls and messages"
-          detail="With doctors, pharmacies and insurance"
-          onPress={() => n.navigate("CareCommunicationLog")}
-        />
-      </List>
-
-      <Text style={S.small}>
-        No one watches this page for emergencies. In an emergency, call your local
-        emergency number.
-      </Text>
+      <Txt style={S.small}>
+        Family Communication is for coordination between the care team. It is
+        not monitored for emergencies and does not replace contacting a
+        clinician, pharmacy, insurer, or emergency service directly.
+      </Txt>
     </Page>
   );
 }

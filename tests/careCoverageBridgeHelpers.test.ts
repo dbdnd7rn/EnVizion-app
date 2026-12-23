@@ -148,7 +148,7 @@ test("coverage bridge measures a future coverage gap", () => {
 
   assert.equal(result.state, "gap_ahead");
   assert.equal(result.gapMinutes, 75);
-  assert.equal(coverageMinutesLabel(result.gapMinutes), "1 hour 15 min");
+  assert.equal(coverageMinutesLabel(result.gapMinutes), "1h 15m");
 });
 
 test("coverage bridge measures planned overlap without calling it a gap", () => {

@@ -94,7 +94,8 @@ test("dark quick actions, topic icons, and care-team badges never use near-white
 
 test("reported pale card regressions are routed through dark-mode tokens", () => {
   const home = readFileSync(new URL("../src/screens/MainScreens.tsx", import.meta.url), "utf8");
-  const kit = readFileSync(new URL("../src/components/CareKit.tsx", import.meta.url), "utf8");
+  const team = readFileSync(new URL("../src/screens/CareTeamScreen.tsx", import.meta.url), "utf8");
+  const schedule = readFileSync(new URL("../src/screens/CareScheduleDesign.tsx", import.meta.url), "utf8");
   assert.match(home, /backgroundColor: themeBackground\(background\)/);
   assert.match(home, /backgroundColor: themeIconSurface\(iconBackground\)/);
   const condition = readFileSync(new URL("../src/components/ConditionArtwork.tsx", import.meta.url), "utf8");
@@ -102,9 +103,10 @@ test("reported pale card regressions are routed through dark-mode tokens", () =>
   assert.match(condition, /backgroundColor: themeBackground\("#F3ECF9"\)/);
   assert.match(condition, /artworkColor\(/);
   assert.doesNotMatch(condition, /themeTint\(/);
-  // Colours in the shared kit must be read on each render, so dark mode reaches them.
-  assert.match(kit, /const tint = \(\) => themeSurface\(/);
-  assert.doesNotMatch(kit, /(?:backgroundColor|borderColor|color): "#/);
+  assert.match(team, /backgroundColor:themeIconSurface\(tint\)/);
+  assert.match(team, /backgroundColor:themeIconSurface\(active\?/);
+  assert.match(schedule, /backgroundColor: themeBackground\(tint\)/);
+  assert.match(schedule, /const glass = \(\) =>/);
 });
 
 test("dark appearance preserves SVG paint colors without restoring pale UI cards", () => {
@@ -129,6 +131,7 @@ test("dark appearance preserves SVG paint colors without restoring pale UI cards
 test("hero and shared SVG artwork use artwork colors, not UI background tint", () => {
   const files = [
     "screens/CareScreens.tsx", "screens/CarePlanScreen.tsx",
+    "screens/CareCalendarScreen.tsx", "screens/CareShiftBoardScreen.tsx",
     "screens/HospitalToHomeScreen.tsx", "screens/SupportScreens.tsx",
     "components/SpiritualLandscapeArt.tsx",
     "components/OnboardingWelcomeStep.tsx", "ui.tsx",
@@ -143,6 +146,7 @@ test("hero and shared SVG artwork use artwork colors, not UI background tint", (
   assert.match(reader, /artworkColor\("#F0C8B5"\)/);
   assert.doesNotMatch(reader, /themeTint\(/);
   for (const [path, begin, end] of [
+    ["screens/CareAnalyticsScreen.tsx", "function CalendarGraphic(", "function formatWeekLabel("],
     ["screens/MedicationManagementScreen.tsx", "function MedicationHeroGraphic()", "function FloatingMedicationHero("],
     ["screens/SummaryScreen.tsx", "function FolderGraphic()", "function FloatingFolder("],
   ]) {

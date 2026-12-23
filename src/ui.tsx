@@ -441,14 +441,12 @@ export function Field({
   onChange,
   numeric = false,
   multiline = false,
-  email = false,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   numeric?: boolean;
   multiline?: boolean;
-  email?: boolean;
 }) {
   return (
     <View style={{ gap: 8 }}>
@@ -461,9 +459,7 @@ export function Field({
         ]}
         value={value}
         onChangeText={onChange}
-        keyboardType={email ? "email-address" : numeric ? "decimal-pad" : "default"}
-        autoCapitalize={email ? "none" : undefined}
-        autoCorrect={email ? false : undefined}
+        keyboardType={numeric ? "decimal-pad" : "default"}
         multiline={multiline}
         placeholder={numeric ? "0" : "Write here…"}
         placeholderTextColor={themeForeground("#AAA0AF")}

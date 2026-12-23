@@ -125,16 +125,3 @@ test("search does not alter its input catalogue or the local preferences", () =>
   titles("", "recent");
   assert.equal(JSON.stringify({ catalog, history }), before);
 });
-
-test("a tool with a plainer name is found by its new and old names", () => {
-  const tool = {
-    title: "On-shift caregiver mode",
-    label: "My shift",
-    subtitle: "Start, write things down, and finish",
-    category: "Care team",
-  };
-  const find = (query: string) =>
-    findCareTools([...catalog, tool], query, "all", "relevance", history).map((item) => item.title);
-  assert.equal(find("my shift")[0], tool.title);
-  assert.ok(find("caregiver mode").includes(tool.title));
-});

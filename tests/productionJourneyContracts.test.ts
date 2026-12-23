@@ -251,8 +251,8 @@ test("care invitation handoff identifies inviter and explains role access", () =
   assert.match(onboarding, /What .* access means/);
   assert.match(onboarding, /Accept as/);
   assert.match(onboarding, /Nothing is shared with you until you accept/);
-  assert.match(careTeamScreen, /From \$\{invitation\.inviterName\}/);
-  assert.match(careTeamScreen, /You are invited/);
+  assert.match(careTeamScreen, /Invited by \{invitation\.inviterName\}/);
+  assert.match(careTeamScreen, /Access stays inactive until you/);
 });
 
 
@@ -272,11 +272,11 @@ test("care invitation management exposes expiry reminders and accurate email sta
   assert.match(admin, /send_reminder/);
   assert.match(admin, /This invitation has expired/);
   assert.match(careTeam, /sendCareInvitationReminder/);
-  assert.match(screen, /They see nothing until they accept/);
-  assert.match(screen, /Remind them/);
-  assert.match(screen, /Invite again/);
-  assert.match(screen, /We asked for an email to be sent/);
-  assert.match(screen, /we could not send an email/);
+  assert.match(screen, /Invitation management/);
+  assert.match(screen, /Send invitation reminder/);
+  assert.match(screen, /Re-open invitation/);
+  assert.match(screen, /Email requested/);
+  assert.match(screen, /does not claim that the message was/);
 });
 
 
@@ -311,7 +311,7 @@ test("care team activity center keeps access accountability filterable", () => {
 
   assert.match(navigation, /CareTeamActivity/);
   assert.match(app, /name=["']CareTeamActivity["']/);
-  assert.match(careTeam, /n\.navigate\("CareTeamActivity"\)/);
+  assert.match(careTeam, /Care Team Activity Center/);
   assert.match(activity, /ACTIVITY & ACCOUNTABILITY/);
   assert.match(activity, /Filter timeline/);
   assert.match(activity, /Team member/);
@@ -362,7 +362,7 @@ test("care team security review detects access conflicts without changing permis
   assert.match(navigation, /CareTeamSecurityReview/);
   assert.match(app, /name=["']CareTeamSecurityReview["']/);
   assert.match(careTeam, /loadCareTeamSecurityReview/);
-  assert.match(teamScreen, /n\.navigate\("CareTeamSecurityReview"\)/);
+  assert.match(teamScreen, /Care Team Security Review/);
   assert.match(screen, /Primary Advocate access required/);
   assert.match(screen, /Run security review again/);
   assert.match(screen, /full forensic security audit/);
@@ -423,7 +423,7 @@ test("periodic care access recertification requires Primary Advocate sign-off", 
 
   assert.match(navigation, /CareAccessRecertification/);
   assert.match(app, /name=["']CareAccessRecertification["']/);
-  assert.match(teamScreen, /n\.navigate\("CareAccessRecertification"\)/);
+  assert.match(teamScreen, /Periodic Access Recertification/);
   assert.match(screen, /90-DAY ACCESS RECERTIFICATION/);
   assert.match(screen, /Keep access/);
   assert.match(screen, /Change role/);

@@ -65,20 +65,20 @@ export function coverageEscalationLevel(
 }
 
 export function coverageEscalationLabel(level: CoverageEscalationLevel) {
-  if (level === "active_unfilled") return "It has started and no one is there";
-  if (level === "starts_soon") return "Starts in less than 1 hour";
-  if (level === "getting_close") return "Starts in less than 4 hours";
-  if (level === "watch") return "Still looking for someone";
-  if (level === "expired") return "This time has passed";
-  return "Needs someone";
+  if (level === "active_unfilled") return "Coverage window is active";
+  if (level === "starts_soon") return "Starts within 1 hour";
+  if (level === "getting_close") return "Starts within 4 hours";
+  if (level === "watch") return "Backup search active";
+  if (level === "expired") return "Coverage window ended";
+  return "Open coverage";
 }
 
 export function coverageBackupFitLabel(fit: CoverageBackupFit) {
-  if (fit === "preferred") return "Best time for them";
-  if (fit === "available") return "Free at this time";
-  if (fit === "scheduled_conflict") return "Busy on another shift";
-  if (fit === "unavailable_conflict") return "Cannot help then";
-  return "Has not said yet";
+  if (fit === "preferred") return "Preferred for this window";
+  if (fit === "available") return "Available for this window";
+  if (fit === "scheduled_conflict") return "Already scheduled elsewhere";
+  if (fit === "unavailable_conflict") return "Marked unavailable";
+  return "No availability recorded";
 }
 
 function overlappingShift(

@@ -27,7 +27,7 @@ import { learnSearchIndex, type LearnSearchItem } from "../learnSearch";
 import { LearnSearch } from "../components/LearnSearch";
 import { NotificationBell } from "../notifications";
 import { ProfileAvatar, useProfileAvatar } from "../profileAvatar";
-import { careToolName, findCareTools, type CareToolScope, type CareToolSort } from "../careToolSearch";
+import { findCareTools, type CareToolScope, type CareToolSort } from "../careToolSearch";
 import { CareToolFilters } from "./CareToolFilters";
 import {
   CareCategoryGrid,
@@ -1350,11 +1350,7 @@ function QuickCard({
 }
 
 type ToolItem = {
-  /** The saved key for pinned and recent tools. Show `label` when there is one. */
   title: string;
-  label?: string;
-  /** Heading above the first tool of each part of a long list. */
-  section?: string;
   subtitle: string;
   icon: string;
   keywords?: string;
@@ -1393,7 +1389,7 @@ function ToolItemRow({
       <ToolkitWave tint={themeTint("#F7F0FD")} />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${careToolName(item)}. ${item.subtitle}`}
+        accessibilityLabel={`${item.title}. ${item.subtitle}`}
         onPress={() => onOpen(item)}
         style={({ pressed }) => ({
           flex: 1,
@@ -1427,7 +1423,7 @@ function ToolItemRow({
               color: themeForeground("#15153D"),
             }}
           >
-            {careToolName(item)}
+            {item.title}
           </Text>
           <Text
             style={{
@@ -1457,7 +1453,7 @@ function ToolItemRow({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={pinned ? `Unpin ${careToolName(item)}` : `Pin ${careToolName(item)}`}
+        accessibilityLabel={pinned ? `Unpin ${item.title}` : `Pin ${item.title}`}
         accessibilityState={{ selected: pinned }}
         onPress={() => onTogglePin(item.title)}
         style={({ pressed }) => ({
@@ -1561,23 +1557,14 @@ function ToolGroup({
         </View>
 
         <View style={{ gap: 10 }}>
-          {group.items.map((item, index) => (
-            <React.Fragment key={item.title}>
-              {item.section && item.section !== group.items[index - 1]?.section && (
-                <Text
-                  accessibilityRole="header"
-                  style={[S.h2, { fontSize: 18, marginTop: index ? 14 : 0 }]}
-                >
-                  {item.section}
-                </Text>
-              )}
-              <ToolItemRow
-                item={item}
-                pinned={preferences.pinned.includes(item.title)}
-                onOpen={onOpenTool}
-                onTogglePin={onTogglePin}
-              />
-            </React.Fragment>
+          {group.items.map((item) => (
+            <ToolItemRow
+              key={item.title}
+              item={item}
+              pinned={preferences.pinned.includes(item.title)}
+              onOpen={onOpenTool}
+              onTogglePin={onTogglePin}
+            />
           ))}
         </View>
       </View>
@@ -1741,153 +1728,121 @@ export function ToolkitScreen() {
     },
     {
       title: "Care team",
-      blurb: "People, shifts and messages",
-      subtitle: "People, shifts, tasks, schedule, messages and handoffs",
+      blurb: "People, schedules, handoffs",
+      subtitle: "People, schedules, tasks, coverage, communication, coordination, and handoffs",
       tone: "team",
       items: [
         {
-          title: "Today & caregiver shift board",
-          label: "Today’s shifts",
-          section: "Today",
-          subtitle: "Who is on, what to do, and notes",
-          icon: "people-outline",
-          keywords: "today shift board handoff caregiver",
-          onPress: () => n.navigate("CareShiftBoard"),
-        },
-        {
-          title: "On-shift caregiver mode",
-          label: "My shift",
-          section: "Today",
-          subtitle: "Start, write things down, and finish",
-          icon: "pulse-outline",
-          keywords: "shift caregiver work takeover closeout",
-          onPress: () => n.navigate("OnShiftCaregiver"),
-        },
-        {
-          title: "Live care team & continuity",
-          label: "Who is here now",
-          section: "Today",
-          subtitle: "And who comes next",
-          icon: "git-compare-outline",
-          keywords: "continuity current caregiver handoff next shift",
-          onPress: () => n.navigate("CareContinuity"),
-        },
-        {
-          title: "Care tasks & shared care plan",
-          label: "Care tasks",
-          section: "Today",
-          subtitle: "What to do and who does it",
-          icon: "checkbox-outline",
-          keywords: "tasks assign responsibilities follow up",
-          onPress: () => n.navigate("CareTasks"),
-        },
-        {
-          title: "Family care calendar & agenda",
-          label: "Care calendar",
-          section: "Today",
-          subtitle: "Visits, tasks, shifts and reminders",
-          icon: "notifications-outline",
-          keywords: "calendar agenda day week reminder",
-          onPress: () => n.navigate("CareCalendar"),
-        },
-        {
-          title: "Needs coordination",
-          label: "Things to sort out",
-          section: "Today",
-          subtitle: "Clashes and gaps in the plan",
-          icon: "warning-outline",
-          keywords: "conflicts inbox coordination overlap uncovered",
-          onPress: () => n.navigate("CareCoordinationInbox"),
-        },
-        {
-          title: "Caregiver availability & schedule",
-          label: "Schedule",
-          section: "Plan who comes",
-          subtitle: "Shifts and when people can help",
-          icon: "calendar-outline",
-          keywords: "availability schedule shifts swap attendance",
-          onPress: () => n.navigate("CareSchedule"),
-        },
-        {
-          title: "Recurring care coverage",
-          label: "Times that need someone",
-          section: "Plan who comes",
-          subtitle: "When someone must be there",
-          icon: "time-outline",
-          keywords: "recurring coverage requirement schedule",
-          onPress: () => n.navigate("CareCoverageRequirements"),
-        },
-        {
-          title: "Weekly coverage approval",
-          label: "Weekly plan",
-          section: "Plan who comes",
-          subtitle: "Plan the week and send it to everyone",
-          icon: "checkmark-done-outline",
-          keywords: "weekly approval publish assignment response deadline",
-          onPress: () => n.navigate("WeeklyCoveragePlan"),
-        },
-        {
-          title: "Smart Coverage Planner",
-          label: "Find someone",
-          section: "Plan who comes",
-          subtitle: "See who is free when no one is planned",
-          icon: "sparkles-outline",
-          keywords: "smart planner match caregiver suggestions coverage",
-          onPress: () => n.navigate("SmartCoveragePlanner"),
-        },
-        {
-          title: "Open caregiver coverage",
-          label: "Ask for help",
-          section: "Plan who comes",
-          subtitle: "Ask the team to take a shift",
-          icon: "megaphone-outline",
-          keywords: "open coverage uncovered request claim backup",
-          onPress: () => n.navigate("CareCoverageRequests"),
-        },
-        {
           title: "Care team & sharing",
-          label: "Care team",
-          section: "Talk and share",
-          subtitle: "Who can help, and invite people",
+          subtitle: "Invite family, switch care profiles, and manage access",
           icon: "people-outline",
           keywords: "family invite access roles team share",
           onPress: () => n.navigate("CareTeam"),
         },
         {
           title: "Care Team Chat",
-          label: "Team chat",
-          section: "Talk and share",
-          subtitle: "Message everyone or one person",
+          subtitle: "Private group and one-to-one conversations with authorized caregivers",
           icon: "chatbubbles-outline",
           keywords: "chat message caregiver family group private conversation",
           onPress: () => n.navigate("CareTeamChat"),
         },
         {
+          title: "Today & caregiver shift board",
+          subtitle: "Coverage, due work, reassignment, and shift handoffs",
+          icon: "people-outline",
+          keywords: "today shift board handoff caregiver",
+          onPress: () => n.navigate("CareShiftBoard"),
+        },
+        {
+          title: "On-shift caregiver mode",
+          subtitle: "My work, shared work, notes, care context, and shift closeout",
+          icon: "pulse-outline",
+          keywords: "shift caregiver work takeover closeout",
+          onPress: () => n.navigate("OnShiftCaregiver"),
+        },
+        {
+          title: "Live care team & continuity",
+          subtitle: "Current caregiver, next shift, coverage bridge, and handoff history",
+          icon: "git-compare-outline",
+          keywords: "continuity current caregiver handoff next shift",
+          onPress: () => n.navigate("CareContinuity"),
+        },
+        {
+          title: "Recurring care coverage",
+          subtitle: "Define repeatable times when caregiver coverage is required",
+          icon: "time-outline",
+          keywords: "recurring coverage requirement schedule",
+          onPress: () => n.navigate("CareCoverageRequirements"),
+        },
+        {
+          title: "Weekly coverage approval",
+          subtitle: "Review the week, publish assignments, and track caregiver responses",
+          icon: "checkmark-done-outline",
+          keywords: "weekly approval publish assignment response deadline",
+          onPress: () => n.navigate("WeeklyCoveragePlan"),
+        },
+        {
+          title: "Smart Coverage Planner",
+          subtitle: "Scan the next 7 days, match caregivers, and review coverage suggestions",
+          icon: "sparkles-outline",
+          keywords: "smart planner match caregiver suggestions coverage",
+          onPress: () => n.navigate("SmartCoveragePlanner"),
+        },
+        {
+          title: "Open caregiver coverage",
+          subtitle: "Request help for an uncovered window or claim available coverage",
+          icon: "megaphone-outline",
+          keywords: "open coverage uncovered request claim backup",
+          onPress: () => n.navigate("CareCoverageRequests"),
+        },
+        {
+          title: "Caregiver availability & schedule",
+          subtitle: "Plan shifts, check-ins, attendance, swaps, and uncovered responsibilities",
+          icon: "calendar-outline",
+          keywords: "availability schedule shifts swap attendance",
+          onPress: () => n.navigate("CareSchedule"),
+        },
+        {
+          title: "Care coordination analytics",
+          subtitle: "Weekly workload, attendance, tasks, and coverage trends",
+          icon: "bar-chart-outline",
+          keywords: "analytics workload coverage attendance trends",
+          onPress: () => n.navigate("CareAnalytics"),
+        },
+        {
+          title: "Needs coordination",
+          subtitle: "Overlaps, uncovered work, appointment clashes, and long care days",
+          icon: "warning-outline",
+          keywords: "conflicts inbox coordination overlap uncovered",
+          onPress: () => n.navigate("CareCoordinationInbox"),
+        },
+        {
+          title: "Care tasks & shared care plan",
+          subtitle: "Assign responsibilities and track what the care team completes",
+          icon: "checkbox-outline",
+          keywords: "tasks assign responsibilities follow up",
+          onPress: () => n.navigate("CareTasks"),
+        },
+        {
+          title: "Family care calendar & agenda",
+          subtitle: "One day and week view across the shared care plan",
+          icon: "notifications-outline",
+          keywords: "calendar agenda day week reminder",
+          onPress: () => n.navigate("CareCalendar"),
+        },
+        {
           title: "Family communication center",
-          label: "Family updates",
-          section: "Talk and share",
-          subtitle: "Share news with the family",
+          subtitle: "Share family care updates and track acknowledgements",
           icon: "chatbubbles-outline",
           keywords: "family communication updates acknowledgement",
           onPress: () => n.navigate("FamilyCommunication"),
         },
         {
           title: "Provider & insurance communication",
-          label: "Calls and messages",
-          section: "Talk and share",
-          subtitle: "What doctors and insurance told you",
+          subtitle: "Calls, portal messages, decisions, and follow-ups",
           icon: "document-text-outline",
           keywords: "provider insurance calls messages portal follow up",
           onPress: () => n.navigate("CareCommunicationLog"),
-        },
-        {
-          title: "Care coordination analytics",
-          label: "How the week went",
-          section: "Talk and share",
-          subtitle: "Hours, tasks and check-ins",
-          icon: "bar-chart-outline",
-          keywords: "analytics workload coverage attendance trends",
-          onPress: () => n.navigate("CareAnalytics"),
         },
       ],
     },

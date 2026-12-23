@@ -366,7 +366,7 @@ function SignedInNavigation() {
           <Stack.Screen
             name="CareCalendar"
             component={themedScreen(CareCalendarScreen)}
-            options={{ title: "Care calendar" }}
+            options={{ headerShown: false }}
           />
           <Stack.Screen
             name="CareDocuments"
@@ -381,62 +381,62 @@ function SignedInNavigation() {
           <Stack.Screen
             name="CareCommunicationLog"
             component={themedScreen(CareCommunicationLogScreen)}
-            options={{ title: "Calls and messages" }}
+            options={{ title: "Provider & insurance communication" }}
           />
           <Stack.Screen
             name="FamilyCommunication"
             component={themedScreen(FamilyCommunicationScreen)}
-            options={{ title: "Family updates" }}
+            options={{ title: "Family communication" }}
           />
           <Stack.Screen
             name="CareTasks"
             component={themedScreen(CareTasksScreen)}
-            options={{ title: "Care tasks" }}
+            options={{ title: "Care tasks & shared care plan" }}
           />
           <Stack.Screen
             name="CareShiftBoard"
             component={themedScreen(CareShiftBoardScreen)}
-            options={{ title: "Today’s shifts" }}
+            options={{ headerShown: false }}
           />
           <Stack.Screen
             name="OnShiftCaregiver"
             component={themedScreen(OnShiftCaregiverScreen)}
-            options={{ title: "My shift" }}
+            options={{ title: "On-shift caregiver" }}
           />
           <Stack.Screen
             name="CareSchedule"
             component={themedScreen(CareScheduleScreen)}
-            options={{ title: "Schedule" }}
+            options={{ title: "Caregiver availability & schedule" }}
           />
           <Stack.Screen
             name="CareAnalytics"
             component={themedScreen(CareAnalyticsScreen)}
-            options={{ title: "How the week went" }}
+            options={{ title: "Care coordination analytics" }}
           />
           <Stack.Screen
             name="CareCoordinationInbox"
             component={themedScreen(CareCoordinationInboxScreen)}
-            options={{ title: "Things to sort out" }}
+            options={{ title: "Needs coordination" }}
           />
           <Stack.Screen
             name="CareContinuity"
             component={themedScreen(CareContinuityScreen)}
-            options={{ title: "Who is here now" }}
+            options={{ title: "Live care team & continuity" }}
           />
           <Stack.Screen
             name="CareCoverageRequirements"
             component={themedScreen(CareCoverageRequirementsScreen)}
-            options={{ title: "Times that need someone" }}
+            options={{ title: "Recurring care coverage" }}
           />
           <Stack.Screen
             name="WeeklyCoveragePlan"
             component={themedScreen(WeeklyCoveragePlanScreen)}
-            options={{ title: "Weekly plan" }}
+            options={{ title: "Weekly coverage approval" }}
           />
           <Stack.Screen
             name="SmartCoveragePlanner"
             component={themedScreen(SmartCoveragePlannerScreen)}
-            options={{ title: "Find someone" }}
+            options={{ title: "Smart Coverage Planner" }}
           />
           <Stack.Screen
             name="CoverageInsights"
@@ -451,7 +451,7 @@ function SignedInNavigation() {
           <Stack.Screen
             name="CareCoverageRequests"
             component={themedScreen(CareCoverageRequestsScreen)}
-            options={{ title: "Ask for help" }}
+            options={{ title: "Open caregiver coverage" }}
           />
           <Stack.Screen
             name="CarePacket"
@@ -586,7 +586,7 @@ function SignedInNavigation() {
           <Stack.Screen
             name="CareTeam"
             component={themedScreen(CareTeamScreen)}
-            options={{ title: "Care team" }}
+            options={{ title: "Care team & sharing", headerShown: false }}
           />
           <Stack.Screen
             name="CareTeamActivity"

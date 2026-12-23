@@ -39,8 +39,8 @@ export function buildOnShiftActivityTimeline(input: {
       id: `shift-start-${input.session.id}`,
       type: "shift_start",
       occurredAt: input.session.startedAt,
-      title: "You started your shift",
-      detail: "",
+      title: "Shift takeover started",
+      detail: "Focused on-shift caregiver workspace opened.",
     },
   ];
 
@@ -52,7 +52,7 @@ export function buildOnShiftActivityTimeline(input: {
       id: `note-${note.id}`,
       type: "shift_note",
       occurredAt: note.createdAt,
-      title: "Note",
+      title: "Shift note added",
       detail: note.body,
     });
   }
@@ -67,7 +67,7 @@ export function buildOnShiftActivityTimeline(input: {
       type: "task_completed",
       occurredAt: completion.completedAt,
       title: task?.title || "Care task completed",
-      detail: completion.note || "Done",
+      detail: completion.note || "Marked complete during this shift.",
     });
   }
 
@@ -78,9 +78,9 @@ export function buildOnShiftActivityTimeline(input: {
         id: `med-recorded-${record.id}`,
         type: "medication_recorded",
         occurredAt: record.recordedAt,
-        title: `${record.medication.name} written down`,
+        title: `${record.medication.name} recorded`,
         detail:
-          "",
+          "Caregiver medication record added. This does not independently verify administration.",
       });
     }
 
@@ -91,8 +91,8 @@ export function buildOnShiftActivityTimeline(input: {
           id: `med-corrected-${record.id}`,
           type: "medication_corrected",
           occurredAt: record.correctedAt,
-          title: `${record.medication.name} record changed`,
-          detail: "The earlier record was corrected or removed.",
+          title: `${record.medication.name} record corrected`,
+          detail: "The earlier caregiver medication entry was withdrawn/corrected.",
         });
       }
     }

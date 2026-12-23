@@ -104,6 +104,6 @@ test("on-shift duration uses the active clock and formats caregiver-friendly tim
   );
 
   assert.equal(minutes, 155);
-  assert.equal(onShiftDurationLabel(minutes), "2 hours 35 min");
+  assert.equal(onShiftDurationLabel(minutes), "2h 35m");
   assert.equal(onShiftDurationLabel(45), "45 min");
 });

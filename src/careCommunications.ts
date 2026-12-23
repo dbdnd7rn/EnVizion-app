@@ -17,8 +17,8 @@ export type CareCommunicationType = (typeof careCommunicationTypes)[number];
 export const careCommunicationTypeLabels: Record<CareCommunicationType, string> = {
   phone_call: "Phone call",
   email: "Email",
-  message_portal: "Online message",
-  in_person: "In person",
+  message_portal: "Message / portal",
+  in_person: "In-person conversation",
   insurance: "Insurance",
   pharmacy: "Pharmacy",
   hospital: "Hospital",
@@ -201,15 +201,15 @@ export function dateTimeInputToIso(date: string, time: string) {
   const timeValue = time.trim() || "12:00";
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
-    throw new Error("Choose a day.");
+    throw new Error("Use YYYY-MM-DD for the date.");
   }
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(timeValue)) {
-    throw new Error("Choose a time.");
+    throw new Error("Use HH:MM in 24-hour time.");
   }
 
   const value = new Date(`${dateValue}T${timeValue}:00`);
   if (Number.isNaN(value.getTime())) {
-    throw new Error("Check the day and time.");
+    throw new Error("Check the communication date and time.");
   }
   return value.toISOString();
 }

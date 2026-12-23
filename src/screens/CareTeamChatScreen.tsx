@@ -6,11 +6,9 @@ import { useRoute, type RouteProp } from "@react-navigation/native";
 import { useAppearance } from "../appearance";
 import { themeBackground, themeForeground } from "../themeColors";
 import { confirmAction } from "../confirmAction";
-import { friendlyDateTime, friendlyTime, localDay } from "../friendlyDates";
-import { GroupTitle, List, ListRow, RowIcon, Summary } from "../components/CareKit";
 import { useCare } from "../store";
 import { useNav } from "./MainScreens";
-import { Button, C, Icon, S } from "../ui";
+import { Icon } from "../ui";
 import type { RootStack } from "../navigation";
 import type { CareSpace } from "../careTeam";
 import {
@@ -22,6 +20,7 @@ import {
 import { chatResponseMatchesScope } from "../careChatHelpers";
 
 const PURPLE = "#70338F";
+const timeLabel = (value: string) => new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const abbreviated = (value: string) => value.trim().split(/\s+/).map(x => x[0] ?? "").slice(0,2).join("").toUpperCase() || "•";
 const notifyError = "Something went wrong. Check your connection and try again.";
 
@@ -32,7 +31,7 @@ function Avatar({ person, name, size = 38 }: { person?: ChatPerson; name: string
   }
   return <View style={{ width: size, height: size, borderRadius: size/2,
     backgroundColor: themeBackground("#DCC8EF"), alignItems: "center", justifyContent: "center" }}>
-    <Text style={{ color: themeForeground("#58277C"), fontSize: size*0.31, fontFamily: "DMSans_700Bold" }}>{abbreviated(name)}</Text>
+    <Text style={{ color: themeForeground("#58277C"), fontSize: size*0.31, fontWeight: "700" }}>{abbreviated(name)}</Text>
   </View>;
 }
 
@@ -43,7 +42,7 @@ export function CareTeamChatScreen() {
   const { state } = useCare();
   const { width } = useWindowDimensions();
   const palette = {
-    page: C.paper,
+    page: dark ? "#191720" : "#FCF9F6",
     card: dark ? "#292332" : "#FFFFFF",
     panel: dark ? "#332B40" : "#F5EDFA",
     bubble: dark ? "#3B304A" : "#F1E7F8",
@@ -73,8 +72,6 @@ export function CareTeamChatScreen() {
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [hasEarlier, setHasEarlier] = useState(false);
   const [error, setError] = useState("");
-  const [searching, setSearching] = useState(false);
-  const [openMessageId, setOpenMessageId] = useState<string | null>(null);
   const nonceRef = useRef<string | null>(null);
   const lastTyping = useRef(0);
   const scrollRef = useRef<ScrollView>(null);
@@ -94,8 +91,7 @@ export function CareTeamChatScreen() {
     activeConversationRef.current = null;
     setSelected(null);
     setMessages([]); setReads([]); setTyping([]);
-    setSearchResults(null); setSearch(""); setSearching(false); setOpenMessageId(null);
-    setReplyTo(null); setEditing(null);
+    setSearchResults(null); setReplyTo(null); setEditing(null);
     setDraft(""); nonceRef.current = null;
   }
 
@@ -107,7 +103,7 @@ export function CareTeamChatScreen() {
     setError("");
   }
 
-  const personName = useCallback((id: string) => people.find(p=>p.user_id===id)?.full_name?.trim() || (id===userId ? "You" : "Caregiver"), [people,userId]);
+  const personName = useCallback((id: string) => people.find(p=>p.user_id===id)?.full_name?.trim() || (id===userId ? "You" : "Care teammate"), [people,userId]);
   const recipientName = spaces.find(p=>p.careRecipientId===recipientId)?.careRecipientName || state.careRecipientName || "Care profile";
 
   useEffect(() => {
@@ -131,7 +127,7 @@ export function CareTeamChatScreen() {
           setRecipientId(list[0].careRecipientId);
         }
       } catch {
-        if (mounted) setError("We could not open the chat. Check your internet connection. If it keeps happening, sign out and sign in again.");
+        if (mounted) setError("Could not load care profiles. Please sign in again.");
       } finally { if (mounted) setLoading(false); }
     })();
     return () => { mounted=false; };
@@ -266,7 +262,7 @@ export function CareTeamChatScreen() {
       if (room) openRoom(room);
     } catch {
       if (isCurrentRecipient(recipientId))
-        setError("This person may no longer be on the care team.");
+        setError("That caregiver may no longer be authorized to chat.");
     }
     finally { setBusy(false); }
   };
@@ -309,7 +305,7 @@ export function CareTeamChatScreen() {
       if (isCurrentConversation(roomId)) {
         setError(persisted
           ? "Your message was saved, but the chat could not refresh. Reopen the conversation."
-          : "Your message was not confirmed as saved. Press send again without changing it.");
+          : "Your message was not confirmed as saved. Retry without changing the text to avoid duplicates.");
       }
     } finally { setBusy(false); }
   };
@@ -368,23 +364,14 @@ export function CareTeamChatScreen() {
     padding:16, ...(Platform.OS==="web" ? {boxShadow:dark?"0 8px 30px rgba(0,0,0,0.14)":"0 8px 28px rgba(90,52,110,0.07)"} : {elevation:1}), ...extra,
   } as any);
   const activePeer=selected?.kind==="direct" ? (selected.direct_user_a===userId?selected.direct_user_b:selected.direct_user_a) : null;
-  const chatTitle=selected?.kind==="group" ? recipientName+"’s care team" : activePeer ? personName(activePeer) : "Team chat";
+  const chatTitle=selected?.kind==="group" ? recipientName+" · Care team" : activePeer ? personName(activePeer) : "Care Team Chat";
   const shown=searchResults??messages;
-  const chatting=new Set(conversations.filter(room=>room.kind==="direct").flatMap(room=>[room.direct_user_a,room.direct_user_b]));
-  const newPeople=people.filter(p=>p.user_id!==userId && !chatting.has(p.user_id));
   const recentlyTyping=typing.filter(t=>t.user_id!==userId && Date.now()-new Date(t.typed_at).getTime()<6500);
   const otherRead=reads.filter(r=>r.user_id!==userId);
   const wide=Math.min(width,860);
   const topButton=(label:string,icon:"arrow-back-outline"|"search-outline"|"close-outline",action:()=>void)=>
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={action} style={{width:46,height:46,alignItems:"center",justifyContent:"center",borderRadius:23,backgroundColor:palette.panel}}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={action} style={{width:40,height:40,alignItems:"center",justifyContent:"center",borderRadius:20,backgroundColor:palette.panel}}>
       <Icon name={icon} size={22} color={palette.ink}/>
-    </Pressable>;
-
-  const action=(label:string,icon:string,run:()=>void)=>
-    <Pressable accessibilityRole="button" accessibilityLabel={label+" message"} onPress={run}
-      style={{minHeight:44,flexDirection:"row",alignItems:"center",gap:5,paddingHorizontal:12,borderRadius:22,backgroundColor:palette.panel}}>
-      <Icon name={icon} size={16} color={palette.ink}/>
-      <Text style={{color:palette.ink,fontFamily:"DMSans_600SemiBold",fontSize:13}}>{label}</Text>
     </Pressable>;
 
   return <SafeAreaView edges={["top","bottom"]} style={{flex:1,backgroundColor:palette.page}}>
@@ -393,77 +380,79 @@ export function CareTeamChatScreen() {
         <View style={{flexDirection:"row",alignItems:"center",gap:12,padding:16,paddingBottom:12}}>
           {topButton("Back", "arrow-back-outline", () => selected ? closeConversation() : nav.goBack())}
           <View style={{flex:1}}>
-            <Text style={{color:palette.ink,fontSize:20,fontFamily:"DMSans_700Bold"}} numberOfLines={1}>
-              {selected ? chatTitle : "Team chat"}
+            <Text style={{color:palette.ink,fontSize:21,fontWeight:"700"}} numberOfLines={1}>
+              {selected ? chatTitle : "Care Team Chat"}
             </Text>
-            {selected && <Text style={{fontFamily:"DMSans_400Regular",color:palette.secondary,fontSize:13,marginTop:2}}>
-              {selected.kind==="group" ? "Everyone on the care team" : "Only you two can read this"}
-            </Text>}
+            <Text style={{color:palette.secondary,fontSize:12,marginTop:3}}>
+              {selected ? "Private space for authorized caregivers" : "Real people, shared care · Separate from the AI Assistant"}
+            </Text>
           </View>
-          {selected && topButton(searching?"Close search":"Search messages",searching?"close-outline":"search-outline",()=>{
-            if (searching) { setSearch(""); setSearchResults(null); }
-            setSearching(!searching);
-          })}
+          {selected ? topButton("Close conversation","close-outline",closeConversation) : <View style={{width:36,height:36,borderRadius:18,backgroundColor:palette.panel,justifyContent:"center",alignItems:"center"}}><Icon name="chatbubbles-outline" color={palette.mine} size={19}/></View>}
         </View>
-        {Boolean(error) && <Text accessibilityRole="alert" style={{fontFamily:"DMSans_400Regular",marginHorizontal:16,marginBottom:8,color:dark?"#F3B7CA":"#A52D57",fontSize:13}}>{error}</Text>}
+        {Boolean(error) && <Text accessibilityRole="alert" style={{marginHorizontal:16,marginBottom:8,color:dark?"#F3B7CA":"#A52D57",fontSize:13}}>{error}</Text>}
         {!selected ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:38,gap:16}}>
-          <Summary title="Talk to the care team" />
+          <View style={card({backgroundColor:palette.panel,padding:20})}>
+            <Text style={{color:palette.ink,fontSize:22,fontWeight:"700"}}>Better care starts with a conversation.</Text>
+            <Text style={{color:palette.secondary,lineHeight:21,marginTop:7}}>Share updates, ask questions, and stay close to your team — without leaving EnVizion Life.</Text>
+          </View>
           {loading && <ActivityIndicator color={palette.mine}/>}
-          {spaces.length>1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingVertical:3}}>
+          {!!spaces.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingVertical:3}}>
             {spaces.map(p=><Pressable key={p.careRecipientId} accessibilityRole="button" onPress={()=>switchCareProfile(p.careRecipientId)}
               style={{paddingHorizontal:15,paddingVertical:10,borderRadius:18,backgroundColor:recipientId===p.careRecipientId?palette.mine:palette.card,borderWidth:1,borderColor:palette.border}}>
-              <Text style={{color:recipientId===p.careRecipientId?palette.mineText:palette.ink,fontFamily:"DMSans_600SemiBold"}}>{p.careRecipientName}</Text>
+              <Text style={{color:recipientId===p.careRecipientId?palette.mineText:palette.ink,fontWeight:"600"}}>{p.careRecipientName}</Text>
             </Pressable>)}
           </ScrollView>}
-          {!recipientId && !loading && <View style={card()}><Text style={{fontFamily:"DMSans_400Regular",color:palette.ink}}>Join a care team first. Then you can chat here.</Text></View>}
-          {recipientId && Boolean(error) && !conversations.length &&
-            <Button title="Try again" onPress={()=>{setError("");void loadRooms(recipientId);}}/>}
+          {!recipientId && !loading && <View style={card()}><Text style={{color:palette.ink}}>Create or join a care profile in Care team & sharing to start chatting.</Text></View>}
+          {recipientId && Boolean(error) && !conversations.length && <Pressable accessibilityRole="button"
+            onPress={()=>{setError("");void loadRooms(recipientId);}}
+            style={{minHeight:54,borderRadius:27,backgroundColor:palette.mine,alignItems:"center",justifyContent:"center"}}>
+            <Text style={{color:palette.mineText,fontWeight:"700",fontSize:15}}>Try again</Text>
+          </Pressable>}
           {recipientId && !(error && !conversations.length) && <>
-            {!!conversations.length && <List>
-              {conversations.map(room=>{
-                const peer=room.kind==="direct"?(room.direct_user_a===userId?room.direct_user_b:room.direct_user_a):null;
-                const label=room.kind==="group"?"Everyone":peer?personName(peer):"Private chat";
-                const waiting=unread[room.id]||0;
-                return <ListRow key={room.id} title={label}
-                  left={room.kind==="group"?<RowIcon name="people-outline"/>:<Avatar person={people.find(p=>p.user_id===peer)} name={label} size={42}/>}
-                  detail={room.kind==="group"?"The whole care team":"Only you two"}
-                  label={`Open chat with ${label}${waiting?`, ${waiting} new`:""}`}
-                  right={waiting?<View style={{backgroundColor:palette.mine,borderRadius:13,minWidth:26,height:26,alignItems:"center",justifyContent:"center",paddingHorizontal:6}}>
-                    <Text style={{color:palette.mineText,fontFamily:"DMSans_700Bold",fontSize:13}}>{waiting>99?"99+":waiting}</Text></View>:undefined}
-                  onPress={()=>openRoom(room)}/>;
-              })}
-            </List>}
-            {!!newPeople.length && <>
-              <GroupTitle>Start a private chat</GroupTitle>
-              <List>
-                {newPeople.map(p=><ListRow key={p.user_id} title={personName(p.user_id)}
-                  left={<Avatar person={p} name={personName(p.user_id)} size={42}/>}
-                  label={"Start a private chat with "+personName(p.user_id)}
-                  onPress={busy?undefined:()=>void startDirect(p.user_id)}/>)}
-              </List>
-            </>}
-            {!people.some(p=>p.user_id!==userId) && !!conversations.length &&
-              <Text style={S.body}>When someone joins your care team, you can chat with them here.</Text>}
-            <Text style={S.small}>No one watches this chat for emergencies. In an emergency, call your local emergency number.</Text>
+            <Text style={{fontWeight:"700",fontSize:16,color:palette.ink}}>Conversations</Text>
+            {conversations.map(room=>{
+              const peer=room.kind==="direct"?(room.direct_user_a===userId?room.direct_user_b:room.direct_user_a):null;
+              const label=room.kind==="group"?recipientName+" · Group chat":peer?personName(peer):"Private chat";
+              return <Pressable key={room.id} accessibilityRole="button" accessibilityLabel={"Open "+label} onPress={()=>openRoom(room)} style={card({flexDirection:"row",alignItems:"center",gap:12})}>
+                <Avatar person={people.find(p=>p.user_id===peer)} name={room.kind==="group"?recipientName:label} size={47}/>
+                <View style={{flex:1,gap:4}}>
+                  <Text numberOfLines={1} style={{color:palette.ink,fontWeight:"700",fontSize:15}}>{label}</Text>
+                  <Text style={{color:palette.secondary,fontSize:12}}>{room.kind==="group"?"Everyone on this care team":"Private, just between you two"}</Text>
+                </View>
+                {(unread[room.id]||0)>0 && <View style={{backgroundColor:palette.mine,borderRadius:13,minWidth:25,height:25,alignItems:"center",justifyContent:"center",paddingHorizontal:5}}><Text style={{color:palette.mineText,fontWeight:"700",fontSize:12}}>{unread[room.id]>99?"99+":unread[room.id]}</Text></View>}
+                <Icon name="chevron-forward-outline" color={palette.secondary} size={19}/>
+              </Pressable>;
+            })}
+            <Text style={{fontWeight:"700",fontSize:16,color:palette.ink,marginTop:7}}>Start a private chat</Text>
+            <Text style={{color:palette.secondary,fontSize:12}}>Only currently authorized teammates appear here.</Text>
+            {people.filter(p=>p.user_id!==userId).map(p=><Pressable key={p.user_id} disabled={busy} onPress={()=>void startDirect(p.user_id)} accessibilityRole="button"
+              accessibilityLabel={"Start private conversation with "+personName(p.user_id)}
+              style={card({flexDirection:"row",alignItems:"center",gap:12})}>
+              <Avatar person={p} name={personName(p.user_id)} size={42}/>
+              <Text style={{color:palette.ink,fontWeight:"600",flex:1}}>{personName(p.user_id)}</Text>
+              <Icon name="chatbubble-ellipses-outline" color={palette.mine} size={21}/>
+            </Pressable>)}
+            {!people.filter(p=>p.user_id!==userId).length && <Text style={{color:palette.secondary,fontSize:13}}>Once another caregiver accepts an invitation, you can chat privately here.</Text>}
           </>}
         </ScrollView> : <>
-          {searching && <View style={{flexDirection:"row",alignItems:"center",gap:8,paddingHorizontal:16,paddingBottom:10}}>
+          <View style={{flexDirection:"row",alignItems:"center",gap:8,paddingHorizontal:16,paddingBottom:10}}>
             <TextInput value={search} onChangeText={setSearch} onSubmitEditing={()=>void searchHistory()}
-              placeholder="Find a word" accessibilityLabel="Find a word in this chat" autoFocus placeholderTextColor={palette.secondary}
-              style={{flex:1,backgroundColor:palette.panel,color:palette.ink,borderRadius:16,paddingHorizontal:14,paddingVertical:12,fontSize:16,fontFamily:"DMSans_400Regular"}}/>
+              placeholder="Search conversation history" placeholderTextColor={palette.secondary}
+              style={{flex:1,backgroundColor:palette.panel,color:palette.ink,borderRadius:16,paddingHorizontal:14,paddingVertical:10,fontSize:13}}/>
             <Pressable onPress={()=>void searchHistory()} accessibilityRole="button" accessibilityLabel="Search messages" style={{padding:9}}><Icon name="search-outline" color={palette.mine} size={22}/></Pressable>
-          </View>}
+            {searchResults && <Pressable onPress={()=>{setSearch("");setSearchResults(null);}} accessibilityLabel="Clear search" accessibilityRole="button" style={{padding:5}}><Icon name="close" color={palette.secondary}/></Pressable>}
+          </View>
           {loadingMessages && <ActivityIndicator color={palette.mine}/>}
           <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS==="ios"} style={{flex:1}}
             contentContainerStyle={{paddingHorizontal:16,paddingVertical:15,flexGrow:1,justifyContent:"flex-end",gap:11}}
             onContentSizeChange={()=>{if(!searchResults && messages.length && !lastVisibleMessageId.current) scrollRef.current?.scrollToEnd({animated:false});}}>
             {hasEarlier && !searchResults && <Pressable onPress={()=>void loadEarlier()} disabled={busy} style={{alignSelf:"center",padding:12}}>
-              <Text style={{color:palette.mine,fontFamily:"DMSans_600SemiBold"}}>See older messages</Text>
+              <Text style={{color:palette.mine,fontWeight:"600"}}>Load earlier messages</Text>
             </Pressable>}
             {!shown.length && <View style={card({alignItems:"center",marginTop:24})}>
               <Icon name="chatbubbles-outline" color={palette.mine} size={34}/>
-              <Text style={{color:palette.ink,fontFamily:"DMSans_700Bold",marginTop:8}}>{searchResults?"Nothing found":"Say hello"}</Text>
-              <Text style={{fontFamily:"DMSans_400Regular",color:palette.secondary,textAlign:"center",marginTop:5}}>{searchResults?"Try another word.":"Only the people in this chat can read it."}</Text>
+              <Text style={{color:palette.ink,fontWeight:"700",marginTop:8}}>{searchResults?"No matching messages":"Start your conversation"}</Text>
+              <Text style={{color:palette.secondary,textAlign:"center",marginTop:5}}>{searchResults?"Try another search term.":"Your messages are private to authorized members of this conversation."}</Text>
             </View>}
             {shown.map(m=>{
               const mine=m.sender_id===userId, deleted=!!m.deleted_at;
@@ -473,47 +462,48 @@ export function CareTeamChatScreen() {
               return <View key={m.id} style={{maxWidth:"88%",alignSelf:mine?"flex-end":"flex-start",gap:4}}>
                 {!mine && <View style={{flexDirection:"row",alignItems:"center",gap:7,marginBottom:2}}>
                   <Avatar person={people.find(p=>p.user_id===m.sender_id)} name={sender} size={23}/>
-                  <Text style={{color:palette.secondary,fontSize:13,fontFamily:"DMSans_600SemiBold"}}>{sender}</Text>
+                  <Text style={{color:palette.secondary,fontSize:12,fontWeight:"600"}}>{sender}</Text>
                 </View>}
-                <Pressable accessibilityRole="button" accessibilityHint="Shows what you can do with this message" disabled={deleted||!!searchResults}
-                  onPress={()=>setOpenMessageId(current=>current===m.id?null:m.id)}
-                  style={{paddingHorizontal:14,paddingVertical:11,borderRadius:18,borderBottomRightRadius:mine?5:18,borderBottomLeftRadius:mine?18:5,
+                <View style={{paddingHorizontal:14,paddingVertical:11,borderRadius:18,borderBottomRightRadius:mine?5:18,borderBottomLeftRadius:mine?18:5,
                   backgroundColor:mine?palette.mine:palette.bubble}}>
-                  {replied && <Text numberOfLines={2} style={{fontFamily:"DMSans_400Regular",color:mine?"#EEDFF7":palette.secondary,fontSize:13,marginBottom:7,paddingLeft:8,borderLeftWidth:2,borderLeftColor:mine?"#EEDFF7":palette.mine}}>
+                  {replied && <Text numberOfLines={2} style={{color:mine?"#EEDFF7":palette.secondary,fontSize:11,marginBottom:7,paddingLeft:8,borderLeftWidth:2,borderLeftColor:mine?"#EEDFF7":palette.mine}}>
                     ↳ {personName(replied.sender_id)}: {replied.deleted_at?"Message removed":replied.body}
                   </Text>}
-                  <Text style={{fontFamily:"DMSans_400Regular",fontSize:15.5,lineHeight:22,color:mine?palette.mineText:palette.ink,fontStyle:deleted?"italic":"normal"}}>{deleted?"Message removed":m.body}</Text>
-                  <Text style={{fontFamily:"DMSans_400Regular",marginTop:4,fontSize:13,color:mine?"#EBDCF5":palette.secondary,textAlign:"right"}}>
-                    {(localDay(new Date(m.created_at))===localDay(new Date())?friendlyTime(m.created_at):friendlyDateTime(m.created_at))}{m.edited_at&&!deleted?" · changed":""}{mine&&seenBy?" · Read":""}
+                  <Text style={{fontSize:14,lineHeight:21,color:mine?palette.mineText:palette.ink,fontStyle:deleted?"italic":"normal"}}>{deleted?"Message removed":m.body}</Text>
+                  <Text style={{marginTop:5,fontSize:10,color:mine?"#EBDCF5":palette.secondary,textAlign:"right"}}>
+                    {timeLabel(m.created_at)}{m.edited_at&&!deleted?" · edited":""}{mine&&seenBy?" · Read":""}
                   </Text>
-                </Pressable>
-                {openMessageId===m.id && !deleted && !searchResults && <View style={{flexDirection:"row",gap:8,justifyContent:mine?"flex-end":"flex-start"}}>
-                  {action("Reply","arrow-undo-outline",()=>{setOpenMessageId(null);setReplyTo(m);if(editing)setDraft("");setEditing(null);})}
-                  {mine && action("Change","create-outline",()=>{setOpenMessageId(null);setEditing(m);setReplyTo(null);setDraft(m.body??"");})}
-                  {mine && action("Remove","trash-outline",()=>void remove(m))}
+                </View>
+                {!deleted && !searchResults && <View style={{flexDirection:"row",gap:12,justifyContent:mine?"flex-end":"flex-start",paddingHorizontal:4}}>
+                  <Pressable onPress={()=>{setReplyTo(m);if(editing)setDraft("");setEditing(null);}} accessibilityRole="button" accessibilityLabel="Reply to message"><Text style={{color:palette.secondary,fontSize:11}}>Reply</Text></Pressable>
+                  {mine && <>
+                    <Pressable onPress={()=>{setEditing(m);setReplyTo(null);setDraft(m.body??"");}} accessibilityRole="button" accessibilityLabel="Edit your message"><Text style={{color:palette.secondary,fontSize:11}}>Edit</Text></Pressable>
+                    <Pressable onPress={()=>void remove(m)} accessibilityRole="button" accessibilityLabel="Remove your message"><Text style={{color:palette.secondary,fontSize:11}}>Remove</Text></Pressable>
+                  </>}
                 </View>}
               </View>;
             })}
           </ScrollView>
-          {!!recentlyTyping.length && <Text style={{fontFamily:"DMSans_400Regular",paddingHorizontal:18,paddingBottom:4,color:palette.secondary,fontSize:13}}>
-            {recentlyTyping.map(t=>personName(t.user_id)).join(", ")} {recentlyTyping.length===1?"is":"are"} writing…
+          {!!recentlyTyping.length && <Text style={{paddingHorizontal:18,paddingBottom:4,color:palette.secondary,fontSize:12}}>
+            {recentlyTyping.map(t=>personName(t.user_id)).join(", ")} typing…
           </Text>}
           <View style={{paddingHorizontal:15,paddingTop:10,paddingBottom:Platform.OS==="web"?14:8,borderTopWidth:1,borderTopColor:palette.border,backgroundColor:palette.card}}>
             {(replyTo||editing) && <View style={{flexDirection:"row",alignItems:"center",padding:9,marginBottom:8,backgroundColor:palette.panel,borderRadius:13}}>
-              <Text numberOfLines={1} style={{fontFamily:"DMSans_400Regular",flex:1,color:palette.secondary,fontSize:13}}>{editing?"Changing your message":`Replying to ${personName(replyTo!.sender_id)}: ${replyTo!.body??""}`}</Text>
+              <Text numberOfLines={1} style={{flex:1,color:palette.secondary,fontSize:12}}>{editing?"Editing your message":`Replying to ${personName(replyTo!.sender_id)}: ${replyTo!.body??""}`}</Text>
               <Pressable onPress={()=>{setReplyTo(null);setEditing(null);setDraft("");}} accessibilityLabel="Cancel reply or edit" accessibilityRole="button"><Icon name="close-circle-outline" color={palette.secondary} size={22}/></Pressable>
             </View>}
             <View style={{flexDirection:"row",gap:10,alignItems:"flex-end"}}>
               <TextInput multiline value={draft} maxLength={2000} onChangeText={noteTyping} editable={!busy}
-                accessibilityLabel="Message your care team" placeholder="Write a message" placeholderTextColor={palette.secondary}
+                accessibilityLabel="Message your care team" placeholder="Write a private message…" placeholderTextColor={palette.secondary}
                 style={{flex:1,minHeight:46,maxHeight:130,paddingVertical:12,paddingHorizontal:15,borderRadius:20,
-                  backgroundColor:palette.panel,color:palette.ink,textAlignVertical:"top",fontSize:16,fontFamily:"DMSans_400Regular"}}/>
+                  backgroundColor:palette.panel,color:palette.ink,textAlignVertical:"top",fontSize:14}}/>
               <Pressable onPress={()=>void send()} disabled={!draft.trim()||busy}
                 accessibilityLabel={editing?"Save edited message":"Send message"} accessibilityRole="button"
-                style={{width:48,height:48,borderRadius:24,backgroundColor:palette.mine,alignItems:"center",justifyContent:"center",opacity:busy||!draft.trim()?0.5:1}}>
+                style={{width:46,height:46,borderRadius:17,backgroundColor:palette.mine,alignItems:"center",justifyContent:"center",opacity:busy||!draft.trim()?0.5:1}}>
                 <Icon name={editing?"checkmark":"arrow-up"} color={palette.mineText} size={22}/>
               </Pressable>
             </View>
+            <Text style={{color:palette.secondary,fontSize:10,marginTop:7}}>Care Team Chat does not change medications, care plans, or clinical observations. Not for emergencies.</Text>
           </View>
         </>}
       </View>

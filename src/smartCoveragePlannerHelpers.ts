@@ -359,50 +359,47 @@ export function buildSmartCoveragePlan(input: {
 
   const requirementNeeds: SmartCoverageNeed[] = (
     input.requirementOccurrences ?? []
-  )
-    .filter((occurrence) => time(occurrence.startsAt) < horizon)
-    .flatMap((occurrence) =>
-      uncoveredRequirementSegments({
-        occurrence,
+  ).flatMap((occurrence) =>
+    uncoveredRequirementSegments({
+      occurrence,
+      shifts: input.shifts,
+      startsAt: now.toISOString(),
+      endsAt: new Date(horizon).toISOString(),
+      reservedWindows: explicitWindows,
+    }).map((gap, index) => {
+      const candidates = rankSmartCoverageCandidates({
+        startsAt: gap.startsAt,
+        endsAt: gap.endsAt,
+        members: input.members,
+        availability: input.availability,
+        recurringAvailability: input.recurringAvailability,
         shifts: input.shifts,
-        startsAt: now.toISOString(),
-        // Keep the last one whole, so the week never ends on a few-minute slot.
-        endsAt: occurrence.endsAt,
-        reservedWindows: explicitWindows,
-      }).map((gap, index) => {
-        const candidates = rankSmartCoverageCandidates({
-          startsAt: gap.startsAt,
-          endsAt: gap.endsAt,
-          members: input.members,
-          availability: input.availability,
-          recurringAvailability: input.recurringAvailability,
-          shifts: input.shifts,
-        });
+      });
 
-        return {
-          id:
-            "requirement:" +
-            occurrence.requirementId +
-            ":" +
-            gap.startsAt +
-            ":" +
-            index,
-          source: "coverage_requirement" as const,
-          sourceId: occurrence.requirementId,
-          label: occurrence.label,
-          startsAt: gap.startsAt,
-          endsAt: gap.endsAt,
-          note: occurrence.note,
-          taskDueAt: null,
-          taskAssignedTo: null,
-          taskPriority: null,
-          exactWindow: true,
-          candidates,
-          recommendedUserId:
-            candidates.find((candidate) => candidate.assignable)?.userId ?? null,
-        };
-      }),
-    );
+      return {
+        id:
+          "requirement:" +
+          occurrence.requirementId +
+          ":" +
+          gap.startsAt +
+          ":" +
+          index,
+        source: "coverage_requirement" as const,
+        sourceId: occurrence.requirementId,
+        label: occurrence.label,
+        startsAt: gap.startsAt,
+        endsAt: gap.endsAt,
+        note: occurrence.note,
+        taskDueAt: null,
+        taskAssignedTo: null,
+        taskPriority: null,
+        exactWindow: true,
+        candidates,
+        recommendedUserId:
+          candidates.find((candidate) => candidate.assignable)?.userId ?? null,
+      };
+    }),
+  );
 
   const requirementWindows = requirementNeeds.map((need) => ({
     startsAt: need.startsAt,
