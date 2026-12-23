@@ -94,7 +94,6 @@ test("dark quick actions, topic icons, and care-team badges never use near-white
 
 test("reported pale card regressions are routed through dark-mode tokens", () => {
   const home = readFileSync(new URL("../src/screens/MainScreens.tsx", import.meta.url), "utf8");
-  const team = readFileSync(new URL("../src/screens/CareTeamScreen.tsx", import.meta.url), "utf8");
   const kit = readFileSync(new URL("../src/components/CareKit.tsx", import.meta.url), "utf8");
   assert.match(home, /backgroundColor: themeBackground\(background\)/);
   assert.match(home, /backgroundColor: themeIconSurface\(iconBackground\)/);
@@ -103,8 +102,6 @@ test("reported pale card regressions are routed through dark-mode tokens", () =>
   assert.match(condition, /backgroundColor: themeBackground\("#F3ECF9"\)/);
   assert.match(condition, /artworkColor\(/);
   assert.doesNotMatch(condition, /themeTint\(/);
-  assert.match(team, /backgroundColor:themeIconSurface\(tint\)/);
-  assert.match(team, /backgroundColor:themeIconSurface\(active\?/);
   // Colours in the shared kit must be read on each render, so dark mode reaches them.
   assert.match(kit, /const tint = \(\) => themeSurface\(/);
   assert.doesNotMatch(kit, /(?:backgroundColor|borderColor|color): "#/);

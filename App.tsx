@@ -612,7 +612,7 @@ function SignedInNavigation() {
           <Stack.Screen
             name="CareTeam"
             component={themedScreen(CareTeamScreen)}
-            options={{ title: "Care team & sharing", headerShown: false }}
+            options={{ title: "Care team" }}
           />
           <Stack.Screen
             name="CareTeamActivity"
