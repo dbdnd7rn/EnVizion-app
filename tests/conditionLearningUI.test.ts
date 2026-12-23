@@ -19,9 +19,9 @@ test("More topics and each guide expose the existing assistant and references", 
   for (const screen of [read("src/screens/LearnMoreScreen.tsx"), guide]) {
     assert.match(screen, /n\.navigate\("Assistant"(?:,|\))/);
     assert.match(screen, /n\.navigate\("Resources"\)/);
-    assert.match(screen, /n\.navigate\("DoctorVisitCompanion"\)/);
   }
-  assert.match(guide, /Questions to ask your healthcare provider/);
+  assert.match(read("src/screens/LearnMoreScreen.tsx"), /n\.navigate\("DoctorVisitCompanion"\)/);
+  assert.doesNotMatch(guide, /n\.navigate\("DoctorVisitCompanion"|Questions to ask your healthcare provider|More planning tools/);
   assert.match(guide, /questionSections\.map/);
   assert.match(guide, /Linking\.openURL\(sourceUrl\)/);
   assert.match(guide, /setSavedResource\(g.id, nextSaved\)/);

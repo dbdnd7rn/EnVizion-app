@@ -108,13 +108,20 @@ test("Learn asks one question per screen: area, then condition, then step", () =
   assert.match(app, /themedScreen\(LearnMoreScreen\)/);
 });
 
-test("the guide moves Learn, Track, Plan, Finish as separate screens with emergency help on each", () => {
+test("the guide moves Learn, Track, Finish as separate screens with emergency help on each", () => {
   assert.match(guideScreen, /learningParts\(learningSections\)/);
   assert.match(guideScreen, /<ActionZoneCards/);
   assert.match(guideScreen, /<BeFastLearning/);
   // navigate() to the same route only swaps params, which would break the back button between steps.
   assert.match(guideScreen, /n\.push\("Guide", \{ id: g\.id, step \}\)/);
-  assert.match(guideScreen, /Next step: Track[\s\S]*Next step: Plan[\s\S]*title="Finish"/);
+  assert.match(support, /const guideStages = \["Learn","Track"\] as const/);
+  assert.match(guideScreen, /Two short steps, one at a time/);
+  assert.match(guideScreen, /total=\{guideStages.length\}/);
+  assert.match(guideScreen, /Next step: Track[\s\S]*unsaved \? "Skip without saving" : "Finish"/);
+  assert.match(guideScreen, /onPress=\{\(\) => n.popTo\("Main", \{ screen: "Library" \}\)\}/);
+  assert.match(guideScreen, /!guideStages.some\(\(step\) => step === route.params.step\)/);
+  assert.doesNotMatch(guideScreen, /Next step: Plan|stage === "Plan"|goTo\("Plan"\)|Three short steps|More planning tools/);
+  assert.match(read("src/navigation.ts"), /step\?: "Learn" \| "Track";/);
   assert.equal((guideScreen.match(/<EmergencyLink /g) ?? []).length, 2);
 });
 
