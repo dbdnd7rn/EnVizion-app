@@ -121,6 +121,7 @@ import {
 } from "./src/screens/SupportScreens";
 import { WellnessScreen } from "./src/screens/WellnessScreen";
 import { LearnCategoryScreen } from "./src/screens/LearnCategoryScreen";
+import { mainTabBarStyle, mainTabIcon, mainTabInactiveColor, mainTabLabelStyle } from "./src/components/MainTabBar";
 import { LearnMoreScreen } from "./src/screens/LearnMoreScreen";
 
 const Stack = createNativeStackNavigator<RootStack>();
@@ -216,42 +217,15 @@ function MainTabs() {
         ...motion,
         headerShown: false,
         tabBarActiveTintColor: C.purple,
-        tabBarInactiveTintColor: dark ? "#ACA3BB" : "#8A8494",
+        tabBarInactiveTintColor: mainTabInactiveColor(dark),
         tabBarHideOnKeyboard: true,
-        tabBarStyle: {
-          backgroundColor: dark ? "#24202D" : "#FFFFFF",
-          borderTopWidth: 1,
-          borderTopColor: dark ? "#403749" : "#F0E9F1",
-          height: 78,
-          paddingTop: 8,
-          paddingBottom: 12,
-          shadowColor: dark ? "#000000" : "#2E2135",
-          shadowOpacity: 0.035,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: -3 },
-          elevation: 5,
-        },
+        tabBarStyle: mainTabBarStyle(dark),
         tabBarItemStyle: {
           paddingVertical: 2,
         },
-        tabBarLabelStyle: {
-          fontFamily: "DMSans_600SemiBold",
-          fontSize: 10,
-          marginTop: 2,
-        },
+        tabBarLabelStyle: mainTabLabelStyle,
         tabBarIcon: ({ color, focused }) => (
-          <Icon
-            name={( 
-              {
-                Home: focused ? "home" : "home-outline",
-                Toolkit: focused ? "grid" : "grid-outline",
-                Library: focused ? "book" : "book-outline",
-                Support: focused ? "heart" : "heart-outline",
-              } as Record<string, string>)[route.name] || "ellipse-outline"
-            }
-            color={color}
-            size={23}
-          />
+          <Icon name={mainTabIcon(route.name, focused)} color={color} size={23} />
         ),
       })}
     >
