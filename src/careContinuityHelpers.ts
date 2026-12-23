@@ -1,3 +1,4 @@
+import { lengthOfTime } from "./friendlyDates.ts";
 import type {
   CaregiverShiftSession,
   CaregiverShiftSessionNote,
@@ -58,8 +59,8 @@ export function buildCareContinuityTimeline(input: {
       at: session.startedAt,
       actorUserId: session.caregiverId,
       secondaryUserId: null,
-      title: "On-shift session started",
-      detail: "Caregiver takeover was acknowledged and on-shift mode began.",
+      title: "Shift started",
+      detail: "",
       sourceId: session.id,
     });
 
@@ -70,10 +71,9 @@ export function buildCareContinuityTimeline(input: {
         at: session.endedAt,
         actorUserId: session.caregiverId,
         secondaryUserId: null,
-        title: "On-shift session ended",
+        title: "Shift ended",
         detail:
-          clean(session.endNote) ||
-          "The on-shift session closed and continuity moved to the next handoff.",
+          clean(session.endNote),
         sourceId: session.id,
       });
     }
@@ -86,7 +86,7 @@ export function buildCareContinuityTimeline(input: {
       at: note.createdAt,
       actorUserId: note.createdBy,
       secondaryUserId: null,
-      title: "Shift note added",
+      title: "Note",
       detail: note.body,
       sourceId: note.id,
     });
@@ -99,10 +99,9 @@ export function buildCareContinuityTimeline(input: {
       at: handoff.createdAt,
       actorUserId: handoff.createdBy,
       secondaryUserId: handoff.handoffTo,
-      title: handoff.shiftLabel || "Caregiver handoff created",
+      title: handoff.shiftLabel || "Note for the next caregiver",
       detail:
-        clean(handoff.note) ||
-        "A caregiver handoff briefing was created for continuity.",
+        clean(handoff.note),
       sourceId: handoff.id,
     });
   }
@@ -114,10 +113,9 @@ export function buildCareContinuityTimeline(input: {
       at: acknowledgement.acceptedAt,
       actorUserId: acknowledgement.acceptedBy,
       secondaryUserId: null,
-      title: "Caregiver handoff acknowledged",
+      title: "Took over the shift",
       detail:
-        clean(acknowledgement.note) ||
-        "The incoming caregiver acknowledged the handoff.",
+        clean(acknowledgement.note),
       sourceId: acknowledgement.handoffId,
     });
   }
@@ -129,10 +127,10 @@ export function buildCareContinuityTimeline(input: {
       at: item.checkedInAt,
       actorUserId: item.caregiverId,
       secondaryUserId: null,
-      title: "Scheduled shift check-in",
+      title: "Arrived",
       detail: [
         item.lateMinutes > 0
-          ? `${item.lateMinutes} min after scheduled start`
+          ? `${lengthOfTime(item.lateMinutes)} late`
           : "On time",
         clean(item.checkInNote),
       ]
@@ -148,10 +146,9 @@ export function buildCareContinuityTimeline(input: {
         at: item.checkedOutAt,
         actorUserId: item.caregiverId,
         secondaryUserId: null,
-        title: "Scheduled shift check-out",
+        title: "Left",
         detail:
-          clean(item.checkOutNote) ||
-          "Scheduled caregiver attendance was completed.",
+          clean(item.checkOutNote),
         sourceId: item.id,
       });
     }

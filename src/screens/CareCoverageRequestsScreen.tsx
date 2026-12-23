@@ -1,6 +1,5 @@
-import { themeBackground, themeSurface } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStack } from "../navigation";
 import {
@@ -12,7 +11,6 @@ import {
   type CareCoverageRequestResponse,
 } from "../careCoverageRequests";
 import {
-  coverageRequestCounts,
   coverageRequestDurationLabel,
   coverageRequestDurationMinutes,
   coverageRequestWindowState,
@@ -45,19 +43,25 @@ import { supabase } from "../supabase";
 import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
+import { friendlyDay, friendlyRange, localDay, nextHour } from "../friendlyDates";
 import {
-  Button,
-  C,
-  Card,
-  Field,
-  Heading,
-  Icon,
-  Page,
-  S,
-  Section,
-  Txt,
-  ScrollIntoView,
-} from "../ui";
+  Actions,
+  EndDayField,
+  FormTitle,
+  GroupTitle,
+  Initial,
+  LinkButton,
+  List,
+  ListRow,
+  Loading,
+  MoreOptions,
+  PeriodFields,
+  RowIcon,
+  Summary,
+  Tag,
+  YesNo,
+} from "../components/CareKit";
+import { Button, C, Field, Page, S, Txt } from "../ui";
 import { useNav } from "./MainScreens";
 
 type Props = NativeStackScreenProps<RootStack, "CareCoverageRequests">;
@@ -71,84 +75,40 @@ type Draft = {
   note: string;
 };
 
-function defaultWindow(startsAt?: string, endsAt?: string) {
-  const fallbackStart = new Date(Date.now() + 30 * 60_000);
-
-  const parsedStart =
-    startsAt && Number.isFinite(new Date(startsAt).getTime())
-      ? startsAt
-      : fallbackStart.toISOString();
-  const fallbackEnd = new Date(
-    new Date(parsedStart).getTime() + 2 * 60 * 60_000,
-  );
-  const parsedEnd =
-    endsAt &&
-    Number.isFinite(new Date(endsAt).getTime()) &&
-    new Date(endsAt).getTime() > new Date(parsedStart).getTime()
-      ? endsAt
-      : fallbackEnd.toISOString();
-
-  return {
-    start: reminderLocalParts(parsedStart),
-    end: reminderLocalParts(parsedEnd),
-  };
-}
+const defaultLabel = "Open caregiver coverage";
 
 function blankDraft(startsAt?: string, endsAt?: string): Draft {
-  const window = defaultWindow(startsAt, endsAt);
+  const start = startsAt ? new Date(startsAt) : null;
+  const end = endsAt ? new Date(endsAt) : null;
+  const known = start && Number.isFinite(start.getTime()) ? start : null;
+  const first = known
+    ? reminderLocalParts(known.toISOString())
+    : (({ day, time }) => ({ date: day, time }))(nextHour());
+  const startIso = known?.toISOString() ?? localDateTimeToIso(first.date, first.time);
+  const startMs = startIso ? new Date(startIso).getTime() : Date.now();
+  const last = reminderLocalParts(
+    (end && end.getTime() > startMs
+      ? end
+      : new Date(startMs + 2 * 60 * 60_000)
+    ).toISOString(),
+  );
   return {
-    label: "Open caregiver coverage",
-    startDate: window.start.date,
-    startTime: window.start.time,
-    endDate: window.end.date,
-    endTime: window.end.time,
+    label: defaultLabel,
+    startDate: first.date,
+    startTime: first.time,
+    endDate: last.date,
+    endTime: last.time,
     note: "",
   };
 }
 
-function statusCopy(request: CareCoverageRequest, now = new Date()) {
-  if (request.status === "filled") return "Filled";
-  if (request.status === "reserved") return "Reserved for weekly approval";
-  if (request.status === "cancelled") return "Cancelled";
-  if (coverageRequestWindowState(request, now) === "ended") return "Expired";
-  if (coverageRequestWindowState(request, now) === "active") return "Open now";
-  return "Open";
-}
-
-function statusBackground(request: CareCoverageRequest, now = new Date()) {
-  const label = statusCopy(request, now);
-  if (label === "Filled") return "#EAF4EF";
-  if (label === "Reserved for weekly approval") return "#F0E8F3";
-  if (label === "Open now") return "#FFF1E5";
-  if (label === "Open") return C.lavender;
-  return "#F1EDEF";
-}
-
-function escalationBackground(
-  level: ReturnType<typeof coverageEscalationLevel>,
-) {
-  if (level === "active_unfilled" || level === "starts_soon") return C.redBg;
-  if (level === "getting_close") return "#FFF1E5";
-  if (level === "watch") return C.lavender;
-  return "#F1EDEF";
-}
-
-function escalationAccent(
-  level: ReturnType<typeof coverageEscalationLevel>,
-) {
-  if (level === "active_unfilled" || level === "starts_soon") return C.rose;
-  if (level === "getting_close") return "#A65F20";
-  return C.purple;
-}
-
-function fitBackground(fit: ReturnType<typeof buildCoverageBackupMatches>[number]["fit"]) {
-  if (fit === "preferred") return "#EAF4EF";
-  if (fit === "available") return C.lavender;
-  if (fit === "scheduled_conflict" || fit === "unavailable_conflict") {
-    return C.redBg;
-  }
-  return "#F1EDEF";
-}
+const fitTone = {
+  preferred: "good",
+  available: "good",
+  scheduled_conflict: "late",
+  unavailable_conflict: "late",
+  unspecified: "plain",
+} as const;
 
 export function CareCoverageRequestsScreen({ route }: Props) {
   const n = useNav();
@@ -176,6 +136,7 @@ export function CareCoverageRequestsScreen({ route }: Props) {
   const [formOpen, setFormOpen] = useState(
     Boolean(!viewer && (initialStart || initialEnd)),
   );
+  const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(() =>
     blankDraft(initialStart, initialEnd),
   );
@@ -302,12 +263,9 @@ export function CareCoverageRequestsScreen({ route }: Props) {
     if (!userId) return "Caregiver";
     const member = memberMap.get(userId);
     if (!member) return "Caregiver";
-    return member.isCurrentUser
-      ? `${member.displayName || "Me"} (me)`
-      : member.displayName || "Caregiver";
+    return member.isCurrentUser ? "Me" : member.displayName || "Caregiver";
   }
 
-  const counts = useMemo(() => coverageRequestCounts(requests), [requests]);
   const ordered = useMemo(() => orderedCoverageRequests(requests), [requests]);
 
   async function publishRequest() {
@@ -317,19 +275,17 @@ export function CareCoverageRequestsScreen({ route }: Props) {
     const endsAt = localDateTimeToIso(draft.endDate, draft.endTime);
 
     if (!startsAt || !endsAt) {
-      setMessage(
-        "Use valid dates and 24-hour times such as 2026-09-23 and 14:30.",
-      );
+      setMessage("That time does not exist on that day. Choose another time.");
       return;
     }
 
     if (new Date(endsAt).getTime() <= new Date(startsAt).getTime()) {
-      setMessage("Coverage end time must be after the start time.");
+      setMessage("The end must be after the start.");
       return;
     }
 
     if (new Date(endsAt).getTime() <= Date.now()) {
-      setMessage("Coverage end time must still be in the future.");
+      setMessage("That time has already passed. Choose a later time.");
       return;
     }
 
@@ -347,13 +303,13 @@ export function CareCoverageRequestsScreen({ route }: Props) {
       setDraft(blankDraft());
       await refresh();
       setMessage(
-        "Coverage request published. Eligible caregivers can now accept or decline it.",
+        "Request sent. The first person who says yes gets the shift.",
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not publish this coverage request.",
+          : "We could not send this request.",
       );
     } finally {
       setBusy(null);
@@ -378,19 +334,19 @@ export function CareCoverageRequestsScreen({ route }: Props) {
       if (response === "accepted") {
         setMessage(
           result.shiftId
-            ? "Coverage claimed. Your scheduled caregiver shift was created automatically."
-            : "Coverage claimed.",
+            ? "Thank you. The shift is yours and it is on the schedule."
+            : "Thank you. The shift is yours.",
         );
       } else {
         setMessage(
-          "Declined for now. You can still claim it later while the request remains open.",
+          "Okay. You can still say yes later if no one takes it.",
         );
       }
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not record your coverage response.",
+          : "We could not save your answer.",
       );
     } finally {
       setBusy(null);
@@ -402,7 +358,7 @@ export function CareCoverageRequestsScreen({ route }: Props) {
 
     const confirmed = await confirmAction({
       title: "Cancel this request for help?",
-      message: `Caregivers will no longer be able to offer to cover “${request.label}”.`,
+      message: `Caregivers will no longer be able to take this shift.`,
       confirmLabel: "Yes, cancel the request",
       cancelLabel: "Keep the request",
     });
@@ -413,12 +369,12 @@ export function CareCoverageRequestsScreen({ route }: Props) {
     try {
       await cancelCareCoverageRequest(request.id);
       await refresh();
-      setMessage("Coverage request cancelled.");
+      setMessage("Request cancelled.");
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not cancel this coverage request.",
+          : "We could not cancel this request.",
       );
     } finally {
       setBusy(null);
@@ -428,10 +384,9 @@ export function CareCoverageRequestsScreen({ route }: Props) {
   if (!careRecipientId) {
     return (
       <Page>
-        <Heading
-          eyebrow="OPEN CAREGIVER COVERAGE"
-          title="Choose a care profile first."
-          body="Coverage requests belong to one shared care profile."
+        <Summary
+          title="Choose who you care for first"
+          detail="Requests belong to the person you are caring for."
         />
       </Page>
     );
@@ -440,65 +395,209 @@ export function CareCoverageRequestsScreen({ route }: Props) {
   if (blocked) {
     return (
       <LoadFailed
-        what="the coverage requests"
+        what="the calls for help"
         busy={loading}
         onRetry={() => void refresh()}
       />
     );
   }
 
+  if (formOpen && !viewer) {
+    return (
+      <Page resetKey="form" notice={message} onDismissNotice={() => setMessage("")}>
+        <FormTitle title="Ask for help" onClose={() => setFormOpen(false)} />
+        <Txt>Everyone on the care team will see this. The first person who says yes gets the shift.</Txt>
+        <PeriodFields
+          value={draft}
+          onChange={(period) => setDraft((current) => ({ ...current, ...period }))}
+        />
+        <Field
+          label="What should they know?"
+          value={draft.note}
+          onChange={(value) =>
+            setDraft((current) => ({ ...current, note: value.slice(0, 4000) }))
+          }
+          multiline
+        />
+        <MoreOptions>
+          <Field
+            label="Name of the shift"
+            value={draft.label}
+            onChange={(value) =>
+              setDraft((current) => ({ ...current, label: value.slice(0, 160) }))
+            }
+          />
+          <EndDayField
+            value={draft}
+            onChange={(period) => setDraft((current) => ({ ...current, ...period }))}
+          />
+        </MoreOptions>
+        <Button
+          title={busy === "publish" ? "Sending…" : "Send request"}
+          disabled={Boolean(busy)}
+          onPress={() => void publishRequest()}
+        />
+      </Page>
+    );
+  }
+
+  const now = new Date(clock);
+  const stillOpen = (request: CareCoverageRequest) =>
+    request.status === "open" && coverageRequestWindowState(request, now) !== "ended";
+  const open = ordered.filter(stillOpen);
+  const waiting = ordered.filter((request) => request.status === "reserved");
+  const past = ordered
+    .filter((request) => !stillOpen(request) && request.status !== "reserved")
+    .slice(0, 30);
+
+  const when = (request: CareCoverageRequest) =>
+    `${friendlyDay(localDay(new Date(request.startsAt)))}, ${friendlyRange(request.startsAt, request.endsAt)}`;
+  const nameOf = (request: CareCoverageRequest) =>
+    request.label === defaultLabel ? "" : request.label;
+
+  function openRequest(request: CareCoverageRequest) {
+    const level = coverageEscalationLevel(request, now);
+    const urgent = level === "active_unfilled" || level === "starts_soon";
+    const matches = buildCoverageBackupMatches({
+      request,
+      members: roster?.members ?? [],
+      availability,
+      recurringAvailability,
+      shifts,
+      responses,
+    });
+    const reminded = escalationEligibleMatches(matches, level).length;
+    const mine = matches.find((match) => match.userId === currentUserId);
+    const myResponse = latestCoverageResponseForUser(responses, request.id, currentUserId);
+    const others = matches.filter((match) => !match.isCurrentUser);
+    const showing = openId === request.id;
+
+    return (
+      <List key={request.id} tone={urgent ? "late" : undefined}>
+        <View style={{ padding: 16, gap: 12 }}>
+          <View style={{ gap: 3 }}>
+            <Text style={[S.h2, { fontSize: 18 }]}>{when(request)}</Text>
+            <Txt>
+              {[
+                nameOf(request),
+                coverageRequestDurationLabel(coverageRequestDurationMinutes(request)),
+                `Asked by ${memberName(request.createdBy).replace(/^Me$/, "you")}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Txt>
+            {level !== "standard" && level !== "watch" && (
+              <Text style={[S.h3, { color: urgent ? C.rose : C.deep }]}>
+                {coverageEscalationLabel(level)}
+              </Text>
+            )}
+          </View>
+          {Boolean(request.note) && (
+            <Text style={[S.body, { color: C.ink }]}>{request.note}</Text>
+          )}
+
+          {!viewer && (
+            <>
+              {mine?.fit === "scheduled_conflict" && (
+                <Text style={[S.body, { color: C.rose }]}>
+                  You have another shift at this time, so you cannot take this one.
+                </Text>
+              )}
+              {mine?.fit === "unavailable_conflict" && (
+                <Text style={[S.body, { color: C.rose }]}>
+                  You said you cannot help at this time. Say yes only if that changed.
+                </Text>
+              )}
+              {myResponse?.response === "declined" ? (
+                <>
+                  <Txt>You said no. You can still take it.</Txt>
+                  <Button
+                    title={busy === `accepted:${request.id}` ? "Saving…" : "I can do it now"}
+                    secondary
+                    disabled={Boolean(busy) || mine?.fit === "scheduled_conflict"}
+                    onPress={() => void respond(request, "accepted")}
+                  />
+                </>
+              ) : (
+                <YesNo
+                  yes={busy === `accepted:${request.id}` ? "Saving…" : "I can do it"}
+                  no={busy === `declined:${request.id}` ? "Saving…" : "I can’t"}
+                  disabled={Boolean(busy)}
+                  yesDisabled={mine?.fit === "scheduled_conflict"}
+                  onYes={() => void respond(request, "accepted")}
+                  onNo={() => void respond(request, "declined")}
+                />
+              )}
+            </>
+          )}
+        </View>
+        <ListRow
+          title="Who else could help?"
+          expanded={showing}
+          onPress={() => setOpenId(showing ? null : request.id)}
+        >
+          {others.length ? (
+            others.slice(0, 6).map((match) => (
+              <View key={match.userId} style={{ gap: 4 }}>
+                <View style={[S.row, { gap: 10 }]}>
+                  <Initial name={match.displayName} size={34} />
+                  <Text style={[S.h3, { flex: 1 }]}>{match.displayName}</Text>
+                  <Tag tone={match.declined ? "late" : fitTone[match.fit]}>
+                    {match.declined ? "Said no" : coverageBackupFitLabel(match.fit)}
+                  </Tag>
+                </View>
+                {Boolean(match.overlappingShiftLabel) && (
+                  <Txt>Has another shift: {match.overlappingShiftLabel}</Txt>
+                )}
+                {Boolean(match.availabilityNote) && <Txt>“{match.availabilityNote}”</Txt>}
+              </View>
+            ))
+          ) : (
+            <Txt>There is no one else on the care team yet.</Txt>
+          )}
+          {reminded > 0 && (
+            <Txt>
+              The app can remind {reminded} {reminded === 1 ? "person" : "people"} about this.
+            </Txt>
+          )}
+          {request.status === "open" &&
+            !viewer &&
+            (owner || request.createdBy === currentUserId) && (
+              <Actions>
+                <LinkButton
+                  title="Cancel this request"
+                  tone="late"
+                  disabled={Boolean(busy)}
+                  onPress={() => void cancel(request)}
+                />
+              </Actions>
+            )}
+        </ListRow>
+      </List>
+    );
+  }
+
   return (
     <Page notice={message} onDismissNotice={() => setMessage("")}>
-      <Heading
-        eyebrow="OPEN SHIFT / COVERAGE REQUEST"
-        title="Turn uncovered care time into a clear request for help."
-        body="Publish a specific coverage window. EnVizion matches backup caregivers from recorded availability, escalates unfilled requests as start time approaches, and the first eligible caregiver who accepts receives the scheduled shift automatically."
+      <Summary
+        title={
+          loading && !requests.length
+            ? "Shifts that need someone"
+            : open.length
+              ? `${open.length} ${open.length === 1 ? "shift needs" : "shifts need"} someone`
+              : "No shift needs someone"
+        }
+        detail="Say yes to take a shift, or ask the care team for help."
       />
-
-      <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-        <Card style={{ flex: 1, minWidth: 130 }}>
-          <Text style={S.eyebrow}>OPEN</Text>
-          <Text style={S.h2}>{counts.open}</Text>
-          <Txt style={S.small}>Coverage requests</Txt>
-        </Card>
-        <Card style={{ flex: 1, minWidth: 130 }}>
-          <Text style={S.eyebrow}>RESERVED</Text>
-          <Text style={S.h2}>{counts.reserved}</Text>
-          <Txt style={S.small}>Weekly approval</Txt>
-        </Card>
-        <Card style={{ flex: 1, minWidth: 130 }}>
-          <Text style={S.eyebrow}>FILLED</Text>
-          <Text style={S.h2}>{counts.filled}</Text>
-          <Txt style={S.small}>Claimed requests</Txt>
-        </Card>
-      </View>
-
-      {owner && (
-        <Button
-          title="Coverage insights"
-          secondary
-          icon="analytics-outline"
-          onPress={() => n.navigate("CoverageInsights")}
-        />
-      )}
 
       {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
-      {viewer && (
-        <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-          <Icon name="eye-outline" />
-          <Text style={S.h3}>Viewer access is read-only.</Text>
-          <Txt>
-            You can see coverage requests and who claimed them, but only active
-            Owners and Caregivers can publish or respond.
-          </Txt>
-        </Card>
-      )}
-
-      {!viewer && !formOpen && (
+      {viewer ? (
+        <Txt>You can see the requests here. The caregivers answer them.</Txt>
+      ) : (
         <Button
-          title="Publish open coverage"
-          icon="megaphone-outline"
+          title="Ask for help"
+          icon="add"
           onPress={() => {
             setDraft(blankDraft());
             setFormOpen(true);
@@ -507,468 +606,78 @@ export function CareCoverageRequestsScreen({ route }: Props) {
         />
       )}
 
-      {!viewer && formOpen && (
-        <ScrollIntoView>
-          <Section title="Coverage needed" />
-          <Card>
-            <Field
-              label="Request label"
-              value={draft.label}
-              onChange={(value) =>
-                setDraft((current) => ({
-                  ...current,
-                  label: value.slice(0, 160),
-                }))
-              }
-            />
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Field
-                  label="Start date"
-                  value={draft.startDate}
-                  onChange={(value) =>
-                    setDraft((current) => ({
-                      ...current,
-                      startDate: value,
-                    }))
-                  }
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Field
-                  label="Start time"
-                  value={draft.startTime}
-                  onChange={(value) =>
-                    setDraft((current) => ({
-                      ...current,
-                      startTime: value,
-                    }))
-                  }
-                />
-              </View>
-            </View>
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Field
-                  label="End date"
-                  value={draft.endDate}
-                  onChange={(value) =>
-                    setDraft((current) => ({
-                      ...current,
-                      endDate: value,
-                    }))
-                  }
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Field
-                  label="End time"
-                  value={draft.endTime}
-                  onChange={(value) =>
-                    setDraft((current) => ({
-                      ...current,
-                      endTime: value,
-                    }))
-                  }
-                />
-              </View>
-            </View>
-            <Field
-              label="What does the caregiver need to know?"
-              value={draft.note}
-              onChange={(value) =>
-                setDraft((current) => ({
-                  ...current,
-                  note: value.slice(0, 4000),
-                }))
-              }
-              multiline
-            />
-            <Button
-              title={busy === "publish" ? "Publishing…" : "Publish coverage request"}
-              disabled={Boolean(busy)}
-              icon="megaphone-outline"
-              onPress={() => void publishRequest()}
-            />
-            <Button
-              title="Cancel"
-              secondary
-              disabled={Boolean(busy)}
-              onPress={() => setFormOpen(false)}
-            />
-          </Card>
-        </ScrollIntoView>
-      )}
-
-      <Section
-        title="Coverage request board"
-        action="Refresh"
-        onPress={() => void refresh()}
-      />
-
       {loading && !requests.length ? (
-        <Card>
-          <ActivityIndicator color={C.purple} />
-          <Txt>Loading caregiver coverage requests…</Txt>
-        </Card>
-      ) : !ordered.length ? (
-        <Card style={{ backgroundColor: themeBackground("#EAF4EF") }}>
-          <Icon name="checkmark-circle-outline" color={C.green} size={30} />
-          <Text style={S.h3}>No coverage requests have been published.</Text>
-          <Txt>
-            When a gap is detected, publish its exact time window here instead
-            of relying on an informal message thread.
-          </Txt>
-        </Card>
+        <Loading>Getting the requests…</Loading>
       ) : (
-        ordered.map((request) => {
-          const now = new Date();
-          const windowState = coverageRequestWindowState(request, now);
-          const myResponse = latestCoverageResponseForUser(
-            responses,
-            request.id,
-            currentUserId,
-          );
-          const responseRows = responses.filter(
-            (item) => item.requestId === request.id,
-          );
-          const escalationLevel = coverageEscalationLevel(
-            request,
-            new Date(clock),
-          );
-          const backupMatches = buildCoverageBackupMatches({
-            request,
-            members: roster?.members ?? [],
-            availability,
-            recurringAvailability,
-            shifts,
-            responses,
-          });
-          const escalationTargets = escalationEligibleMatches(
-            backupMatches,
-            escalationLevel,
-          );
-          const currentUserMatch =
-            backupMatches.find((match) => match.userId === currentUserId) ??
-            null;
-          const canCancel =
-            request.status === "open" &&
-            (owner || request.createdBy === currentUserId);
-          const canRespond =
-            !viewer &&
-            request.status === "open" &&
-            windowState !== "ended";
-          const claimBlockedByScheduledConflict =
-            currentUserMatch?.fit === "scheduled_conflict";
-
-          return (
-            <Card
-              key={request.id}
-              style={{
-                borderColor:
-                  request.status === "open" && windowState !== "ended"
-                    ? "#D9C8E1"
-                    : C.line,
-              }}
-            >
-              <View style={S.between}>
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={S.h3}>{request.label}</Text>
-                  <Txt style={S.small}>
-                    Published by {memberName(request.createdBy)}
-                  </Txt>
-                </View>
-                <View
-                  style={[
-                    S.pill,
-                    { backgroundColor: themeSurface(statusBackground(request, now)) },
-                  ]}
-                >
-                  <Text style={S.small}>{statusCopy(request, now)}</Text>
-                </View>
-              </View>
-
-              <View style={{ gap: 5 }}>
-                <Txt>
-                  {new Date(request.startsAt).toLocaleString()} →{" "}
-                  {new Date(request.endsAt).toLocaleString()}
-                </Txt>
-                <Txt style={S.small}>
-                  {coverageRequestDurationLabel(
-                    coverageRequestDurationMinutes(request),
-                  )}{" "}
-                  requested
-                </Txt>
-              </View>
-
-              {Boolean(request.note) && <Txt>{request.note}</Txt>}
-
-              {request.status === "open" && windowState !== "ended" && (
-                <>
-                  <Card
-                    style={{
-                      backgroundColor: themeSurface(escalationBackground(escalationLevel)),
-                      borderColor: escalationAccent(escalationLevel),
-                    }}
-                  >
-                    <View style={S.between}>
-                      <View style={{ flex: 1, gap: 3 }}>
-                        <Text style={S.eyebrow}>COVERAGE ESCALATION</Text>
-                        <Text style={S.h3}>
-                          {coverageEscalationLabel(escalationLevel)}
-                        </Text>
-                      </View>
-                      <Icon
-                        name={
-                          escalationLevel === "active_unfilled" ||
-                          escalationLevel === "starts_soon"
-                            ? "warning-outline"
-                            : "notifications-outline"
-                        }
-                        color={escalationAccent(escalationLevel)}
-                        size={24}
-                      />
-                    </View>
-
-                    {escalationLevel === "watch" && (
-                      <Txt style={S.small}>
-                        Preferred backups are now eligible for reminder escalation.
-                      </Txt>
-                    )}
-                    {escalationLevel === "getting_close" && (
-                      <Txt style={S.small}>
-                        Preferred and Available backups are now eligible for reminder escalation.
-                      </Txt>
-                    )}
-                    {(escalationLevel === "starts_soon" ||
-                      escalationLevel === "active_unfilled") && (
-                      <Txt style={S.small}>
-                        EnVizion can now remind any eligible backup who has not
-                        declined, is not already scheduled elsewhere, and has not
-                        marked this window unavailable.
-                      </Txt>
-                    )}
-                    {escalationTargets.length > 0 && (
-                      <Txt style={S.small}>
-                        {escalationTargets.length} backup caregiver
-                        {escalationTargets.length === 1 ? "" : "s"} match the
-                        current escalation stage.
-                      </Txt>
-                    )}
-                  </Card>
-
-                  <Card style={{ backgroundColor: themeBackground("#FBF9FC") }}>
-                    <View style={S.between}>
-                      <View style={{ flex: 1, gap: 3 }}>
-                        <Text style={S.eyebrow}>BACKUP CAREGIVER MATCHING</Text>
-                        <Text style={S.h3}>
-                          Recorded fit for this exact coverage window
-                        </Text>
-                      </View>
-                      <Icon name="people-outline" color={C.purple} size={24} />
-                    </View>
-                    <Txt style={S.small}>
-                      Matching uses caregiver availability and scheduled shifts.
-                      “No availability recorded” is not treated as confirmation
-                      that someone is free.
-                    </Txt>
-
-                    {!backupMatches.length ? (
-                      <Txt style={S.small}>
-                        No other active Owner/Caregiver is available in this care
-                        profile to compare.
-                      </Txt>
-                    ) : (
-                      backupMatches.slice(0, 6).map((match) => (
-                        <View
-                          key={match.userId}
-                          style={{
-                            padding: 12,
-                            borderRadius: 13,
-                            backgroundColor: themeBackground(C.white),
-                            borderWidth: 1,
-                            borderColor: C.line,
-                            gap: 5,
-                          }}
-                        >
-                          <View style={S.between}>
-                            <Text style={S.h3}>
-                              {match.displayName}
-                              {match.isCurrentUser ? " (me)" : ""}
-                            </Text>
-                            <View
-                              style={[
-                                S.pill,
-                                { backgroundColor: themeSurface(fitBackground(match.fit)) },
-                              ]}
-                            >
-                              <Text style={S.small}>
-                                {coverageBackupFitLabel(match.fit)}
-                              </Text>
-                            </View>
-                          </View>
-
-                          {match.declined && (
-                            <Txt style={S.small}>
-                              This caregiver already declined this request, so
-                              automatic escalation will not keep reminding them.
-                            </Txt>
-                          )}
-                          {Boolean(match.overlappingShiftLabel) && (
-                            <Txt style={S.small}>
-                              Schedule conflict · {match.overlappingShiftLabel}
-                            </Txt>
-                          )}
-                          {Boolean(match.availabilityNote) && (
-                            <Txt style={S.small}>
-                              Availability note · {match.availabilityNote}
-                            </Txt>
-                          )}
-                        </View>
-                      ))
-                    )}
-                  </Card>
-
-                  {currentUserMatch?.fit === "unavailable_conflict" && (
-                    <Txt style={{ color: C.rose }}>
-                      Your recorded availability marks part of this window as
-                      unavailable. Accept only if your availability has changed.
-                    </Txt>
-                  )}
-                  {currentUserMatch?.fit === "scheduled_conflict" && (
-                    <Txt style={{ color: C.rose }}>
-                      You already have another scheduled shift overlapping this
-                      window, so EnVizion will not let you claim it.
-                    </Txt>
-                  )}
-                </>
-              )}
-
-              {request.status === "reserved" && (
-                <Card style={{ backgroundColor: themeBackground("#F0E8F3") }}>
-                  <View style={S.row}>
-                    <Icon name="checkmark-done-outline" color={C.purple} />
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <Text style={S.h3}>Reserved for weekly approval</Text>
-                      <Txt style={S.small}>
-                        The care owner included this window in a published weekly
-                        plan. The selected caregiver can accept or decline it
-                        there. Backup matching resumes automatically if they
-                        decline.
-                      </Txt>
-                    </View>
-                  </View>
-                  <Button
-                    title="Open weekly coverage approval"
-                    secondary
+        <>
+          {open.map(openRequest)}
+          {waiting.length > 0 && (
+            <>
+              <GroupTitle>Waiting for the weekly plan</GroupTitle>
+              <List>
+                {waiting.map((request) => (
+                  <ListRow
+                    key={request.id}
+                    left={<RowIcon name="calendar-outline" />}
+                    title={when(request)}
+                    detail="The person chosen can say yes or no in the weekly plan"
                     onPress={() => n.navigate("WeeklyCoveragePlan")}
                   />
-                </Card>
-              )}
-
-              {request.status === "filled" && (
-                <Card style={{ backgroundColor: themeBackground("#EAF4EF") }}>
-                  <View style={S.row}>
-                    <Icon name="checkmark-circle-outline" color={C.green} />
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <Text style={S.h3}>
-                        Claimed by {memberName(request.claimedBy)}
-                      </Text>
-                      <Txt style={S.small}>
-                        {request.claimedAt
-                          ? new Date(request.claimedAt).toLocaleString()
-                          : "Coverage accepted"}
-                      </Txt>
-                      <Txt style={S.small}>
-                        The matching scheduled shift was created automatically.
-                      </Txt>
-                    </View>
-                  </View>
-                </Card>
-              )}
-
-              {request.status === "open" && windowState === "ended" && (
-                <Txt style={{ color: C.rose }}>
-                  This coverage window has ended and can no longer be claimed.
-                </Txt>
-              )}
-
-              {myResponse?.response === "declined" && request.status === "open" && (
-                <Txt style={S.small}>
-                  You declined this request{" "}
-                  {new Date(myResponse.respondedAt).toLocaleString()}. You can
-                  still accept while it remains open.
-                </Txt>
-              )}
-
-              {responseRows.length > 0 && request.status === "open" && (
-                <Txt style={S.small}>
-                  {responseRows.filter((item) => item.response === "declined").length}{" "}
-                  caregiver
-                  {responseRows.filter((item) => item.response === "declined").length === 1
-                    ? ""
-                    : "s"}{" "}
-                  declined so far.
-                </Txt>
-              )}
-
-              {canRespond && (
-                <View style={{ gap: 8 }}>
-                  <Button
-                    title={
-                      busy === `accepted:${request.id}`
-                        ? "Claiming coverage…"
-                        : "Accept & claim coverage"
+                ))}
+              </List>
+            </>
+          )}
+          {past.length > 0 && (
+            <>
+              <GroupTitle>Before</GroupTitle>
+              <List>
+                {past.map((request) => (
+                  <ListRow
+                    key={request.id}
+                    left={
+                      request.status === "filled" ? (
+                        <Initial name={memberName(request.claimedBy)} />
+                      ) : (
+                        <RowIcon name="close" />
+                      )
                     }
-                    disabled={
-                      Boolean(busy) || claimBlockedByScheduledConflict
+                    title={when(request)}
+                    detail={
+                      request.status === "filled"
+                        ? `${memberName(request.claimedBy).replace(/^Me$/, "You")} took it`
+                        : request.status === "cancelled"
+                          ? "Cancelled"
+                          : "No one took it in time"
                     }
-                    icon="hand-left-outline"
-                    onPress={() => void respond(request, "accepted")}
                   />
-                  <Button
-                    title={
-                      busy === `declined:${request.id}`
-                        ? "Declining…"
-                        : "Decline"
-                    }
-                    secondary
-                    disabled={Boolean(busy)}
-                    onPress={() => void respond(request, "declined")}
-                  />
-                </View>
-              )}
-
-              {canCancel && (
-                <Button
-                  title="Cancel coverage request"
-                  secondary
-                  disabled={Boolean(busy)}
-                  icon="close-circle-outline"
-                  onPress={() => void cancel(request)}
-                />
-              )}
-            </Card>
-          );
-        })
+                ))}
+              </List>
+            </>
+          )}
+        </>
       )}
 
-      <Button
-        title="Open Coverage Bridge"
-        secondary
-        icon="git-compare-outline"
-        onPress={() => n.navigate("CareContinuity")}
-      />
-      <Button
-        title="Open caregiver schedule"
-        secondary
-        icon="calendar-outline"
-        onPress={() => n.navigate("CareSchedule")}
-      />
-
+      <List>
+        <ListRow
+          left={<RowIcon name="calendar-outline" />}
+          title="See the schedule"
+          onPress={() => n.navigate("CareSchedule")}
+        />
+        <ListRow
+          left={<RowIcon name="people-outline" />}
+          title="Who is here now"
+          onPress={() => n.navigate("CareContinuity")}
+        />
+        {owner && (
+          <ListRow
+            left={<RowIcon name="bar-chart-outline" />}
+            title="How well shifts were filled"
+            onPress={() => n.navigate("CoverageInsights")}
+          />
+        )}
+      </List>
       <Txt style={S.small}>
-        Coverage requests coordinate recorded caregiver availability. They are
-        not emergency dispatch, location tracking, or clinical monitoring.
+        In an emergency, call your local emergency number. This page does not send help.
       </Txt>
     </Page>
   );

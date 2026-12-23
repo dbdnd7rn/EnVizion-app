@@ -1,3 +1,4 @@
+import { lengthOfTime } from "./friendlyDates.ts";
 import type {
   CareCoverageRequest,
   CareCoverageRequestResponse,
@@ -33,13 +34,7 @@ export function coverageRequestDurationMinutes(
 }
 
 export function coverageRequestDurationLabel(minutes: number) {
-  const safe = Math.max(0, Math.round(minutes));
-  const hours = Math.floor(safe / 60);
-  const remaining = safe % 60;
-
-  if (!hours) return `${remaining} min`;
-  if (!remaining) return `${hours}h`;
-  return `${hours}h ${remaining}m`;
+  return lengthOfTime(minutes);
 }
 
 export function latestCoverageResponseForUser(

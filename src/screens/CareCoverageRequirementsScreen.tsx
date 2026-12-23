@@ -1,7 +1,5 @@
-import { themeForeground, themeSurface } from "../themeColors";
-import { themeAction } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Text } from "react-native";
 import {
   createCareCoverageRequirement,
   deleteCareCoverageRequirement,
@@ -12,25 +10,30 @@ import {
 import {
   detectedTimezone,
   localDateTimeToIso,
-  reminderLocalParts,
 } from "../reminders";
 import { supabase } from "../supabase";
 import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
+import { friendlyDay, inSentence, localDay } from "../friendlyDates";
 import {
-  Button,
-  C,
-  Card,
-  Field,
-  Heading,
-  Icon,
-  Page,
-  S,
-  Section,
-  Txt,
-  ScrollIntoView,
-} from "../ui";
+  Actions,
+  Choices,
+  Empty,
+  FirstAndLastDay,
+  FormTitle,
+  LinkButton,
+  List,
+  ListRow,
+  Loading,
+  MoreOptions,
+  RowIcon,
+  Summary,
+  WeeklyFields,
+  clockRange,
+  daysLabel,
+} from "../components/CareKit";
+import { Button, C, Field, Page, S, Txt } from "../ui";
 import { useNav } from "./MainScreens";
 
 type Draft = {
@@ -44,24 +47,16 @@ type Draft = {
   note: string;
 };
 
-const weekdays = [
-  { day: 1, label: "Mon" },
-  { day: 2, label: "Tue" },
-  { day: 3, label: "Wed" },
-  { day: 4, label: "Thu" },
-  { day: 5, label: "Fri" },
-  { day: 6, label: "Sat" },
-  { day: 7, label: "Sun" },
-] as const;
+const ideas = ["Mornings", "Meals", "Evenings", "Nights"];
 
 function blankDraft(): Draft {
   return {
-    label: "Care coverage required",
+    label: "",
     daysOfWeek: [1, 2, 3, 4, 5],
     startTime: "07:00",
     endTime: "09:00",
     timezone: detectedTimezone(),
-    effectiveFrom: reminderLocalParts(new Date().toISOString()).date,
+    effectiveFrom: localDay(new Date()),
     effectiveUntil: "",
     note: "",
   };
@@ -80,28 +75,6 @@ function fromRequirement(item: CareCoverageRequirement): Draft {
   };
 }
 
-function daysLabel(days: number[]) {
-  const normalized = [...new Set(days)].sort((a, b) => a - b);
-  if (
-    normalized.length === 5 &&
-    normalized.every((day, index) => day === index + 1)
-  ) {
-    return "Mon–Fri";
-  }
-  if (
-    normalized.length === 2 &&
-    normalized[0] === 6 &&
-    normalized[1] === 7
-  ) {
-    return "Weekends";
-  }
-  if (normalized.length === 7) return "Every day";
-  return weekdays
-    .filter((item) => normalized.includes(item.day))
-    .map((item) => item.label)
-    .join(", ");
-}
-
 export function CareCoverageRequirementsScreen() {
   const n = useNav();
   const { state } = useCare();
@@ -115,6 +88,7 @@ export function CareCoverageRequirementsScreen() {
   const [draft, setDraft] = useState<Draft>(blankDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -194,33 +168,33 @@ export function CareCoverageRequirementsScreen() {
 
   function validateDraft() {
     const label = draft.label.trim();
-    if (!label) throw new Error("Give this recurring care window a name.");
+    if (!label) throw new Error("Write what this time is for.");
     if (!draft.daysOfWeek.length) {
-      throw new Error("Choose at least one weekday.");
+      throw new Error("Choose at least one day.");
     }
 
     const startCheck = localDateTimeToIso("2026-01-15", draft.startTime);
     const endCheck = localDateTimeToIso("2026-01-15", draft.endTime);
     if (!startCheck || !endCheck) {
-      throw new Error("Use 24-hour times such as 07:00 and 09:00.");
+      throw new Error("Choose a start and an end time.");
     }
     if (draft.startTime === draft.endTime) {
-      throw new Error("Start and end time cannot be the same.");
+      throw new Error("The start and end cannot be the same time.");
     }
 
     const fromCheck = localDateTimeToIso(draft.effectiveFrom, "12:00");
     if (!fromCheck) {
-      throw new Error("Use a valid effective-from date such as 2026-09-23.");
+      throw new Error("Choose the first day.");
     }
 
     if (draft.effectiveUntil) {
       const untilCheck = localDateTimeToIso(draft.effectiveUntil, "12:00");
       if (!untilCheck) {
-        throw new Error("Use a valid end date or leave it blank.");
+        throw new Error("Choose the last day again.");
       }
       if (new Date(untilCheck).getTime() < new Date(fromCheck).getTime()) {
         throw new Error(
-          "The recurring care requirement cannot end before it starts.",
+          "The last day cannot be before the first day.",
         );
       }
     }
@@ -251,10 +225,10 @@ export function CareCoverageRequirementsScreen() {
           editingId,
           input,
         );
-        setMessage("Recurring care coverage requirement updated.");
+        setMessage("Changes saved.");
       } else {
         await createCareCoverageRequirement(careRecipientId, input);
-        setMessage("Recurring care coverage requirement saved.");
+        setMessage("Time added.");
       }
 
       setFormOpen(false);
@@ -265,7 +239,7 @@ export function CareCoverageRequirementsScreen() {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not save that recurring care requirement.",
+          : "We could not save this time.",
       );
     } finally {
       setBusy(null);
@@ -294,13 +268,13 @@ export function CareCoverageRequirementsScreen() {
       }
       await refresh();
       setMessage(
-        "Recurring care requirement removed. Existing scheduled shifts were kept.",
+        "Time removed. Shifts already planned will stay.",
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not remove that recurring care requirement.",
+          : "We could not remove this time.",
       );
     } finally {
       setBusy(null);
@@ -310,10 +284,9 @@ export function CareCoverageRequirementsScreen() {
   if (!careRecipientId) {
     return (
       <Page>
-        <Heading
-          eyebrow="RECURRING CARE COVERAGE"
-          title="Choose a care profile first."
-          body="Required care windows belong to one shared care profile."
+        <Summary
+          title="Choose who you care for first"
+          detail="These times belong to the person you are caring for."
         />
       </Page>
     );
@@ -329,313 +302,132 @@ export function CareCoverageRequirementsScreen() {
     );
   }
 
-  return (
-    <Page notice={message} onDismissNotice={() => setMessage("")}>
-      <Heading
-        eyebrow="RECURRING CARE COVERAGE"
-        title="Define when caregiver coverage is actually required."
-        body="Save repeatable care windows once. Smart Coverage Planner compares these requirements against scheduled shifts and only surfaces the genuinely uncovered portions."
-      />
-
-      <Card style={{ backgroundColor: C.deep, borderWidth: 0 }}>
-        <Icon name="time-outline" color={themeForeground("#E5C8ED")} size={28} />
-        <Text style={[S.h2, { color: C.white }]}>
-          Care demand is separate from caregiver availability.
-        </Text>
-        <Txt style={{ color: themeForeground("#E9DDED") }}>
-          A required-care window says when this care profile needs coverage.
-          Caregiver availability says who may be able to provide it. EnVizion
-          only matches the two after the schedule is considered.
-        </Txt>
-      </Card>
-
-      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
-
-      {readOnly && (
-        <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-          <Icon name="eye-outline" />
-          <Text style={S.h3}>Viewer access is read-only.</Text>
-          <Txt>
-            You can review recurring care requirements, but only Owners and
-            Caregivers can change them.
-          </Txt>
-        </Card>
-      )}
-
-      <View style={{ gap: 9 }}>
-        {!readOnly && (
-          <Button
-            title={formOpen ? "Close requirement form" : "Add recurring care requirement"}
-            icon="add-circle-outline"
-            onPress={() => {
-              if (formOpen) {
-                setFormOpen(false);
-                setEditingId(null);
-                setDraft(blankDraft());
-              } else {
-                openNew();
-              }
-            }}
-          />
-        )}
-        <Button
-          title="Open Smart Coverage Planner"
-          secondary
-          icon="sparkles-outline"
-          onPress={() => n.navigate("SmartCoveragePlanner")}
+  if (formOpen && !readOnly) {
+    return (
+      <Page resetKey={editingId ?? "new"} notice={message} onDismissNotice={() => setMessage("")}>
+        <FormTitle
+          title={editingId ? "Change this time" : "Add a time"}
+          onClose={() => {
+            setFormOpen(false);
+            setEditingId(null);
+            setDraft(blankDraft());
+          }}
         />
-      </View>
-
-      {formOpen && !readOnly && (
-        <ScrollIntoView when={editingId ?? "new"}>
-        <Card>
-          <Text style={S.eyebrow}>
-            {editingId ? "EDIT RECURRING WINDOW" : "NEW RECURRING WINDOW"}
-          </Text>
-          <Text style={S.h2}>When is caregiver coverage required?</Text>
-
+        <Field
+          label="What is this time for?"
+          value={draft.label}
+          onChange={(value) =>
+            setDraft((current) => ({ ...current, label: value.slice(0, 160) }))
+          }
+        />
+        <Choices
+          options={ideas.map((idea) => ({ value: idea, label: idea }))}
+          value={draft.label}
+          onChange={(label) => setDraft((current) => ({ ...current, label }))}
+        />
+        <WeeklyFields
+          value={draft}
+          onChange={(times) => setDraft((current) => ({ ...current, ...times }))}
+        />
+        <MoreOptions
+          title="Add notes or more details"
+          open={Boolean(draft.note || draft.effectiveUntil)}
+        >
           <Field
-            label="Requirement name"
-            value={draft.label}
-            onChange={(value) =>
-              setDraft((current) => ({
-                ...current,
-                label: value.slice(0, 160),
-              }))
-            }
-          />
-
-          <Text style={S.h3}>Repeats on</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {weekdays.map((item) => {
-              const selected = draft.daysOfWeek.includes(item.day);
-              return (
-                <Pressable
-                  key={item.day}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: selected }}
-                  onPress={() =>
-                    setDraft((current) => ({
-                      ...current,
-                      daysOfWeek: selected
-                        ? current.daysOfWeek.filter(
-                            (day) => day !== item.day,
-                          )
-                        : [...current.daysOfWeek, item.day].sort(
-                            (a, b) => a - b,
-                          ),
-                    }))
-                  }
-                  style={[
-                    S.pill,
-                    {
-                      minWidth: 52,
-                      alignItems: "center",
-                      paddingHorizontal: 12,
-                      paddingVertical: 10,
-                      backgroundColor: selected ? themeAction(C.purple) : C.lavender,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      S.h3,
-                      {
-                        fontSize: 11,
-                        color: selected ? C.white : C.deep,
-                      },
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Field
-                label="Start time (HH:MM)"
-                value={draft.startTime}
-                onChange={(value) =>
-                  setDraft((current) => ({
-                    ...current,
-                    startTime: value,
-                  }))
-                }
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field
-                label="End time (HH:MM)"
-                value={draft.endTime}
-                onChange={(value) =>
-                  setDraft((current) => ({
-                    ...current,
-                    endTime: value,
-                  }))
-                }
-              />
-            </View>
-          </View>
-
-          {/^\d{2}:\d{2}$/.test(draft.startTime) &&
-            /^\d{2}:\d{2}$/.test(draft.endTime) &&
-            draft.endTime < draft.startTime && (
-              <Txt style={S.small}>
-                Overnight care window · the end time is on the following day.
-              </Txt>
-            )}
-
-          <Field
-            label="Time zone (IANA)"
-            value={draft.timezone}
-            onChange={(value) =>
-              setDraft((current) => ({
-                ...current,
-                timezone: value.slice(0, 100),
-              }))
-            }
-          />
-
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Field
-                label="Effective from (YYYY-MM-DD)"
-                value={draft.effectiveFrom}
-                onChange={(value) =>
-                  setDraft((current) => ({
-                    ...current,
-                    effectiveFrom: value,
-                  }))
-                }
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field
-                label="Ends on · optional"
-                value={draft.effectiveUntil}
-                onChange={(value) =>
-                  setDraft((current) => ({
-                    ...current,
-                    effectiveUntil: value,
-                  }))
-                }
-              />
-            </View>
-          </View>
-
-          <Field
-            label="Care coverage note"
+            label="Notes"
             value={draft.note}
             onChange={(value) =>
-              setDraft((current) => ({
-                ...current,
-                note: value.slice(0, 1000),
-              }))
+              setDraft((current) => ({ ...current, note: value.slice(0, 1000) }))
             }
             multiline
           />
-
-          <Button
-            title={
-              busy === "save"
-                ? "Saving requirement…"
-                : editingId
-                  ? "Update recurring requirement"
-                  : "Save recurring requirement"
-            }
-            disabled={busy === "save" || !draft.daysOfWeek.length}
-            icon="checkmark-circle-outline"
-            onPress={() => void save()}
+          <FirstAndLastDay
+            value={draft}
+            onChange={(times) => setDraft((current) => ({ ...current, ...times }))}
           />
-        </Card>
-        </ScrollIntoView>
+        </MoreOptions>
+        <Button
+          title={busy === "save" ? "Saving…" : "Save"}
+          disabled={busy === "save" || !draft.daysOfWeek.length}
+          onPress={() => void save()}
+        />
+      </Page>
+    );
+  }
+
+  return (
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
+      <Summary
+        title="Times that need someone"
+        detail={`Someone should be with ${state.careRecipientName || "them"} at these times. The app tells you when no one is planned.`}
+      />
+
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
+
+      {readOnly ? (
+        <Txt>You can see the times here. The caregivers make the changes.</Txt>
+      ) : (
+        <Button title="Add a time" icon="add" onPress={openNew} />
       )}
 
-      <Section title="Recurring care requirements" />
-
-      {loading ? (
-        <Card>
-          <ActivityIndicator color={C.purple} />
-          <Txt>Loading required care windows…</Txt>
-        </Card>
+      {loading && !requirements.length ? (
+        <Loading>Getting the times…</Loading>
       ) : ordered.length ? (
-        ordered.map((item) => {
-          const overnight = item.endLocalTime < item.startLocalTime;
-          return (
-            <Card key={item.id}>
-              <View style={S.between}>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={S.h2}>{item.label}</Text>
-                  <Txt style={S.small}>
-                    {daysLabel(item.daysOfWeek)} · {item.startLocalTime} →{" "}
-                    {item.endLocalTime}
-                    {overnight ? " next day" : ""}
-                  </Txt>
-                </View>
-                <View style={[S.pill, { backgroundColor: themeSurface(C.lavender) }]}>
-                  <Text style={[S.small, { color: C.deep }]}>
-                    Required care
-                  </Text>
-                </View>
-              </View>
-
-              <Txt style={S.small}>Time zone · {item.timezone}</Txt>
-              <Txt style={S.small}>
-                Effective {item.effectiveFrom}
+        <List>
+          {ordered.map((item) => (
+            <ListRow
+              key={item.id}
+              left={<RowIcon name="repeat-outline" />}
+              title={item.label}
+              detail={`${daysLabel(item.daysOfWeek)}, ${clockRange(item.startLocalTime, item.endLocalTime)}`}
+              expanded={openId === item.id}
+              onPress={() => setOpenId(openId === item.id ? null : item.id)}
+            >
+              {Boolean(item.note) && (
+                <Text style={[S.body, { color: C.ink }]}>{item.note}</Text>
+              )}
+              <Txt>
                 {item.effectiveUntil
-                  ? " → " + item.effectiveUntil
-                  : " · ongoing"}
+                  ? `From ${inSentence(friendlyDay(item.effectiveFrom))} until ${inSentence(friendlyDay(item.effectiveUntil))}`
+                  : `Since ${inSentence(friendlyDay(item.effectiveFrom))}, with no end`}
+                {item.timezone !== detectedTimezone()
+                  ? `. These times are for ${item.timezone.replace(/^.*\//, "").replace(/_/g, " ")}`
+                  : ""}
               </Txt>
-              {Boolean(item.note) && <Txt>{item.note}</Txt>}
-
               {!readOnly && (
-                <View style={{ gap: 8 }}>
-                  <Button
-                    title="Edit requirement"
-                    secondary
+                <Actions>
+                  <LinkButton
+                    title="Change"
                     icon="create-outline"
                     disabled={Boolean(busy)}
                     onPress={() => openEdit(item)}
                   />
-                  <Button
-                    title={
-                      busy === "delete:" + item.id
-                        ? "Removing…"
-                        : "Remove requirement"
-                    }
-                    secondary
+                  <LinkButton
+                    title={busy === "delete:" + item.id ? "Removing…" : "Remove"}
+                    tone="late"
                     disabled={Boolean(busy)}
                     onPress={() => void remove(item)}
                   />
-                </View>
+                </Actions>
               )}
-            </Card>
-          );
-        })
+            </ListRow>
+          ))}
+        </List>
       ) : (
-        <Card>
-          <Icon name="time-outline" />
-          <Text style={S.h3}>No recurring care requirements yet.</Text>
-          <Txt>
-            Add only the times this care profile actually needs caregiver
-            coverage. EnVizion will not assume the rest of the day requires
-            care.
-          </Txt>
-        </Card>
+        <Empty
+          title="No times yet."
+          detail="Add only the times when someone must be there, such as every night or every weekday morning."
+        />
       )}
 
-      <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-        <Icon name="information-circle-outline" />
-        <Text style={S.h3}>Planning information, not a clinical prescription.</Text>
-        <Txt>
-          These windows describe the family’s recorded coverage plan. They do
-          not determine the level of care a person medically requires and do
-          not replace instructions from the healthcare team.
-        </Txt>
-      </Card>
+      <LinkButton
+        title="Find someone for a gap"
+        icon="sparkles-outline"
+        onPress={() => n.navigate("SmartCoveragePlanner")}
+      />
+      <Txt style={S.small}>
+        This is your family’s plan. It does not replace advice from the healthcare team.
+      </Txt>
     </Page>
   );
 }

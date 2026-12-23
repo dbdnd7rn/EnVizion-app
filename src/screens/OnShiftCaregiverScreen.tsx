@@ -1,7 +1,5 @@
-import { themeAction, themeSurface } from "../themeColors";
-import { themeBackground, themeForeground, themeBorder } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { loadCareAgendaData, type CareAgendaData } from "../careAgenda";
 import {
   loadCareCommunications,
@@ -35,12 +33,10 @@ import {
 import {
   latestTaskAssignments,
   pendingAssignmentForUser,
-  taskAssignmentLabel,
   type CareTaskAssignment,
 } from "../careTaskAssignmentHelpers";
 import {
   loadCareTeam,
-  type CareTeamMember,
   type CareTeamRoster,
 } from "../careTeam";
 import {
@@ -58,9 +54,6 @@ import {
   shiftSnapshotTask,
   shiftTaskBucket,
 } from "../shiftBoardHelpers";
-import {
-  actualCoverageNow,
-} from "../shiftAttendanceHelpers";
 import {
   loadShiftAttendance,
   type CareShiftAttendance,
@@ -81,7 +74,6 @@ import {
 } from "../onShiftHelpers";
 import {
   buildOnShiftActivityTimeline,
-  onShiftActivityCounts,
   type OnShiftActivity,
 } from "../onShiftActivityHelpers";
 import type { MedicationRecord } from "../medications";
@@ -89,158 +81,31 @@ import { supabase } from "../supabase";
 import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { useCare } from "../store";
 import { useCarePresence } from "../CarePresenceProvider";
+import { friendlyDateTime, friendlyTime, inSentence } from "../friendlyDates";
 import {
-  Button,
-  C,
-  Card,
-  Field,
-  Heading,
-  Icon,
-  Page,
-  S,
-  Section,
-  Txt,
-} from "../ui";
+  Empty,
+  FormPart,
+  FormTitle,
+  GroupTitle,
+  LinkButton,
+  List,
+  ListRow,
+  Loading,
+  MoreOptions,
+  PeopleChoices,
+  RowIcon,
+  Summary,
+  Tick,
+  YesNo,
+} from "../components/CareKit";
+import { Button, C, Field, Icon, Page, S, Txt } from "../ui";
 import { useNav } from "./MainScreens";
 
 function defaultShiftLabel() {
   const hour = new Date().getHours();
-  if (hour < 12) return "Morning caregiver handoff";
-  if (hour < 18) return "Afternoon caregiver handoff";
-  return "Evening caregiver handoff";
-}
-
-function MemberChoice({
-  title,
-  subtitle,
-  selected,
-  disabled,
-  onPress,
-}: {
-  title: string;
-  subtitle?: string;
-  selected: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[
-        S.card,
-        {
-          padding: 13,
-          borderColor: selected ? C.purple : C.line,
-          backgroundColor: themeBackground(selected ? "#F6F0F8" : C.white),
-          opacity: disabled ? 0.55 : 1,
-        },
-      ]}
-    >
-      <View style={S.row}>
-        <Icon
-          name={selected ? "checkmark-circle" : "ellipse-outline"}
-          color={selected ? C.purple : C.muted}
-          size={20}
-        />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[S.h3, { fontSize: 13 }]}>{title}</Text>
-          {Boolean(subtitle) && <Txt style={S.small}>{subtitle}</Txt>}
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
-function TaskCard({
-  task,
-  busy,
-  assignmentLabel,
-  completionDisabled = false,
-  claimable = false,
-  onComplete,
-  onClaim,
-}: {
-  task: CareTask;
-  busy: boolean;
-  assignmentLabel?: string;
-  completionDisabled?: boolean;
-  claimable?: boolean;
-  onComplete: () => void;
-  onClaim?: () => void;
-}) {
-  const bucket = shiftTaskBucket(task);
-  const urgent = bucket === "overdue" || bucket === "due_soon";
-
-  return (
-    <Card
-      style={{
-        borderColor: themeBorder(urgent ? "#E8BDC3" : C.line),
-        backgroundColor: themeBackground(urgent ? "#FFF9F8" : C.white),
-      }}
-    >
-      <View style={S.between}>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={S.h3}>{task.title}</Text>
-          <Txt style={S.small}>
-            Due {new Date(task.dueAt).toLocaleString()}
-          </Txt>
-        </View>
-        <View
-          style={[
-            S.pill,
-            {
-              backgroundColor: themeSurface(bucket === "overdue" ? C.redBg : bucket === "due_soon" ? "#FFF1E5" : C.lavender),
-            },
-          ]}
-        >
-          <Text
-            style={[
-              S.small,
-              { color: bucket === "overdue" ? C.rose : C.purple },
-            ]}
-          >
-            {bucket === "overdue"
-              ? "Overdue"
-              : bucket === "due_soon"
-                ? "Due soon"
-                : "Open"}
-          </Text>
-        </View>
-      </View>
-
-      {Boolean(task.details) && <Txt>{task.details}</Txt>}
-      {Boolean(assignmentLabel) && (
-        <View style={[S.pill, { alignSelf: "flex-start" }]}>
-          <Text style={S.small}>{assignmentLabel}</Text>
-        </View>
-      )}
-      {claimable && onClaim && (
-        <Button
-          title="Claim task"
-          secondary
-          disabled={busy}
-          icon="hand-left-outline"
-          onPress={onClaim}
-        />
-      )}
-      <Button
-        title={
-          completionDisabled
-            ? "Respond to assignment first"
-            : busy
-              ? "Completing…"
-              : "Mark complete"
-        }
-        secondary
-        disabled={busy || completionDisabled}
-        icon="checkmark-outline"
-        onPress={onComplete}
-      />
-    </Card>
-  );
+  if (hour < 12) return "Morning shift";
+  if (hour < 18) return "Afternoon shift";
+  return "Evening shift";
 }
 
 export function OnShiftCaregiverScreen() {
@@ -280,6 +145,8 @@ export function OnShiftCaregiverScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [quickNote, setQuickNote] = useState("");
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const [shown, setShown] = useState(6);
 
   const [ending, setEnding] = useState(false);
   const [reviewedUrgentCloseout, setReviewedUrgentCloseout] = useState(false);
@@ -445,12 +312,16 @@ export function OnShiftCaregiverScreen() {
   );
 
   function memberName(userId: string | null) {
-    if (!userId) return "Shared care team";
+    if (!userId) return "Anyone";
     const member = memberMap.get(userId);
     if (!member) return "Caregiver";
-    return member.isCurrentUser
-      ? `${member.displayName || "Me"} (me)`
-      : member.displayName || "Caregiver";
+    return member.isCurrentUser ? "Me" : member.displayName || "Caregiver";
+  }
+
+  /** The name to save in a note that other people will read. */
+  function recordedName(userId: string | null) {
+    if (!userId) return "Anyone";
+    return memberMap.get(userId)?.displayName || "Caregiver";
   }
 
   const responsibilities = useMemo(
@@ -492,16 +363,6 @@ export function OnShiftCaregiverScreen() {
           })
         : [],
     [communications, completions, medicationRecords, notes, session, tasks],
-  );
-
-  const activityCounts = useMemo(
-    () => onShiftActivityCounts(activityTimeline),
-    [activityTimeline],
-  );
-
-  const coverage = useMemo(
-    () => actualCoverageNow(shifts, attendance),
-    [attendance, shifts],
   );
 
   const conflicts = useMemo(() => {
@@ -576,14 +437,14 @@ export function OnShiftCaregiverScreen() {
       await refresh();
       setMessage(
         response === "accepted"
-          ? "Task assignment accepted."
-          : "Task declined and returned to shared work.",
+          ? "Thank you. This task is yours."
+          : "Okay. The task is open for someone else to take.",
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not update this task assignment.",
+          : "We could not save your answer.",
       );
     } finally {
       setBusyId(null);
@@ -598,12 +459,12 @@ export function OnShiftCaregiverScreen() {
     try {
       await claimCareTask(careRecipientId, task.id);
       await refresh();
-      setMessage("Shared task claimed and accepted.");
+      setMessage("This task is now yours.");
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not claim this task.",
+          : "We could not give you this task.",
       );
     } finally {
       setBusyId(null);
@@ -618,7 +479,7 @@ export function OnShiftCaregiverScreen() {
     try {
       await completeCareTask(careRecipientId, task.id, "Completed during active caregiver shift.");
       await refresh();
-      setMessage(`${task.title} marked complete.`);
+      setMessage(`Done: ${task.title}`);
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -643,12 +504,12 @@ export function OnShiftCaregiverScreen() {
       });
       setQuickNote("");
       await refresh();
-      setMessage("Shift note added.");
+      setMessage("Note saved.");
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not add this shift note.",
+          : "We could not save this note.",
       );
     } finally {
       setBusyId(null);
@@ -665,12 +526,12 @@ export function OnShiftCaregiverScreen() {
       const taskMap = new Map(tasks.map((task) => [task.id, task]));
       const openSnapshot = tasks
         .filter((task) => task.status === "open")
-        .map((task) => shiftSnapshotTask(task, memberName(task.assignedTo)));
+        .map((task) => shiftSnapshotTask(task, recordedName(task.assignedTo)));
       const completedSnapshot = shiftCompletions.map((completion) =>
         shiftSnapshotCompletion(
           completion,
           taskMap.get(completion.taskId)?.title || "Care task",
-          memberName(completion.completedBy),
+          recordedName(completion.completedBy),
         ),
       );
 
@@ -694,7 +555,7 @@ export function OnShiftCaregiverScreen() {
       setEndNote("");
       setHandoffTo(null);
       setMessage(
-        `Shift ended at ${new Date(result.endedAt).toLocaleString()} and the next briefing was created.`,
+        `Your shift ended at ${friendlyTime(result.endedAt)}. Your note is ready for the next caregiver.`,
       );
       await refresh();
       n.navigate("CareShiftBoard");
@@ -702,7 +563,7 @@ export function OnShiftCaregiverScreen() {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not end this shift and create the next handoff.",
+          : "We could not end this shift.",
       );
     } finally {
       setBusyId(null);
@@ -712,10 +573,9 @@ export function OnShiftCaregiverScreen() {
   if (!careRecipientId) {
     return (
       <Page>
-        <Heading
-          eyebrow="ON-SHIFT CAREGIVER"
-          title="Choose a care profile first."
-          body="On-shift mode follows one shared care profile at a time."
+        <Summary
+          title="Choose who you care for first"
+          detail="A shift belongs to the person you are caring for."
         />
       </Page>
     );
@@ -724,15 +584,11 @@ export function OnShiftCaregiverScreen() {
   if (readOnly) {
     return (
       <Page>
-        <Heading
-          eyebrow="ON-SHIFT CAREGIVER"
-          title="On-shift mode is for active Owners and Caregivers."
-          body="Viewer access remains read-only. You can still review the Shift Board and handoff history."
+        <Summary
+          title="This page is for caregivers"
+          detail="You can see who is on shift and what is planned today."
         />
-        <Button
-          title="Open caregiver shift board"
-          onPress={() => n.navigate("CareShiftBoard")}
-        />
+        <Button title="See today’s shifts" onPress={() => n.navigate("CareShiftBoard")} />
       </Page>
     );
   }
@@ -750,565 +606,316 @@ export function OnShiftCaregiverScreen() {
   if (loading && !session) {
     return (
       <Page>
-        <ActivityIndicator color={C.purple} />
-        <Txt>Loading your active shift…</Txt>
+        <Summary title="My shift" />
+        <Loading>Getting your shift…</Loading>
       </Page>
     );
   }
 
   if (!session) {
     return (
-      <Page>
-        <Heading
-          eyebrow="ON-SHIFT CAREGIVER"
-          title="You do not have an active takeover right now."
-          body="Accept a new caregiver handoff from the Shift Board to start focused on-shift mode."
+      <Page notice={message} onDismissNotice={() => setMessage("")}>
+        <Summary
+          title="You are not on shift"
+          detail="Your shift starts here when you take over from the last caregiver."
         />
-        {Boolean(message) && (
-          <Card>
-            <Text accessibilityRole="alert" style={S.body}>
-              {message}
-            </Text>
-          </Card>
-        )}
         <Button
-          title="Open caregiver shift board"
-          icon="swap-horizontal-outline"
+          title="Take over a shift"
           onPress={() => n.navigate("CareShiftBoard")}
         />
+        <List>
+          <ListRow
+            left={<RowIcon name="calendar-outline" />}
+            title="Check in for a planned shift"
+            detail="Open the schedule and tap “I’m here”"
+            onPress={() => n.navigate("CareSchedule")}
+          />
+          <ListRow
+            left={<RowIcon name="checkbox-outline" />}
+            title="Care tasks"
+            detail="You can do tasks without being on shift"
+            onPress={() => n.navigate("CareTasks")}
+          />
+        </List>
       </Page>
     );
   }
 
-  const elapsed = onShiftDurationLabel(onShiftElapsedMinutes(session));
-  const currentUserCheckedIn = coverage.checkedInNow.some(
-    (shift) => shift.caregiverId === currentUserId,
+  const urgent = responsibilities.urgent;
+  const openCount = tasks.filter((task) => task.status === "open").length;
+
+  if (ending) {
+    const mustReview = urgent.length > 0 && (!reviewedUrgentCloseout || !endNote.trim());
+    return (
+      <Page resetKey="ending" notice={message} onDismissNotice={() => setMessage("")}>
+        <FormTitle
+          title="End my shift"
+          onClose={() => {
+            setReviewedUrgentCloseout(false);
+            setEnding(false);
+          }}
+        />
+        {urgent.length > 0 && (
+          <List tone="late">
+            <View style={{ padding: 16, gap: 10 }}>
+              <Text style={[S.h3, { color: C.rose }]}>
+                {urgent.length === 1 ? "This is still not done" : `These ${urgent.length} are still not done`}
+              </Text>
+              {urgent.slice(0, 5).map((task) => (
+                <Text key={task.id} style={[S.body, { color: C.ink }]}>
+                  {task.title} (due {inSentence(friendlyDateTime(task.dueAt))})
+                </Text>
+              ))}
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: reviewedUrgentCloseout }}
+                disabled={busyId === "end-shift"}
+                onPress={() => setReviewedUrgentCloseout((value) => !value)}
+                style={[S.row, { minHeight: 48 }]}
+              >
+                <Icon
+                  name={reviewedUrgentCloseout ? "checkmark-circle" : "ellipse-outline"}
+                  color={reviewedUrgentCloseout ? C.purple : C.muted}
+                  size={26}
+                />
+                <Text style={[S.h3, { flex: 1 }]}>
+                  I know, and I will tell the next caregiver below
+                </Text>
+              </Pressable>
+            </View>
+          </List>
+        )}
+        <Field
+          label="What should the next caregiver know?"
+          value={endNote}
+          onChange={(value) => setEndNote(value.slice(0, 4000))}
+          multiline
+        />
+        <FormPart title="Who takes over?">
+          <PeopleChoices
+            people={members
+              .filter((member) => member.userId !== currentUserId)
+              .map((member) => ({
+                id: member.userId,
+                name: member.displayName || "Caregiver",
+              }))}
+            value={handoffTo}
+            anyone="Anyone"
+            disabled={busyId === "end-shift"}
+            onChange={setHandoffTo}
+          />
+        </FormPart>
+        <MoreOptions>
+          <Field
+            label="Name of the shift"
+            value={shiftLabel}
+            onChange={(value) => setShiftLabel(value.slice(0, 160))}
+          />
+        </MoreOptions>
+        <Txt>
+          The next caregiver will also see {openCount} {openCount === 1 ? "task" : "tasks"} to do,{" "}
+          {shiftCompletions.length} done, and your medicine and call records from this shift.
+        </Txt>
+        <Button
+          title={busyId === "end-shift" ? "Ending…" : "End my shift"}
+          disabled={Boolean(busyId) || mustReview}
+          onPress={() => void endShift()}
+        />
+        {mustReview && (
+          <Txt>Tick the box above and write a note to end your shift.</Txt>
+        )}
+      </Page>
+    );
+  }
+
+  const todo = [...urgent, ...responsibilities.mine, ...responsibilities.shared].filter(
+    (task, index, rows) =>
+      rows.findIndex((row) => row.id === task.id) === index &&
+      !pendingMine.some((pending) => pending.id === task.id),
   );
+  const lateTasks = todo.filter((task) => shiftTaskBucket(task) === "overdue").length;
+
+  function taskRow(task: CareTask) {
+    const late = shiftTaskBucket(task) === "overdue";
+    const expanded = openTaskId === task.id;
+    return (
+      <ListRow
+        key={task.id}
+        left={
+          <Tick
+            label={`Mark ${task.title} as done`}
+            selected={expanded}
+            onPress={() => setOpenTaskId(expanded ? null : task.id)}
+          />
+        }
+        title={task.title}
+        detail={
+          late
+            ? memberName(task.assignedTo)
+            : `${friendlyDateTime(task.dueAt)} · ${memberName(task.assignedTo)}`
+        }
+        alert={late ? `Was due ${inSentence(friendlyDateTime(task.dueAt))}` : undefined}
+        expanded={expanded}
+        onPress={() => setOpenTaskId(expanded ? null : task.id)}
+      >
+        {Boolean(task.details) && (
+          <Text style={[S.body, { color: C.ink }]}>{task.details}</Text>
+        )}
+        <Button
+          title={busyId === task.id ? "Saving…" : "Yes, it’s done"}
+          icon="checkmark"
+          disabled={Boolean(busyId)}
+          onPress={() => void complete(task)}
+        />
+        {!task.assignedTo && (
+          <LinkButton
+            title="Not yet, but I’ll do it"
+            icon="hand-left-outline"
+            disabled={Boolean(busyId)}
+            onPress={() => void claim(task)}
+          />
+        )}
+      </ListRow>
+    );
+  }
 
   return (
     <Page notice={message} onDismissNotice={() => setMessage("")}>
-      <Heading
-        eyebrow="ON-SHIFT CAREGIVER MODE"
-        title="Your focused care workspace."
-        body="Work from live shared care data, record what changes during your shift, then hand over cleanly to the next caregiver."
+      <Summary
+        title={`You are caring for ${state.careRecipientName || "your person"}`}
+        alert={lateTasks ? `${lateTasks} ${lateTasks === 1 ? "task is" : "tasks are"} late` : undefined}
+        detail={`Since ${inSentence(friendlyDateTime(session.startedAt))} (${onShiftDurationLabel(onShiftElapsedMinutes(session))})`}
       />
-
-      <Card style={{ backgroundColor: themeAction(C.deep), borderWidth: 0 }}>
-        <View style={S.between}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[S.eyebrow, { color: themeForeground("#E7CFEF") }]}>ACTIVE SHIFT</Text>
-            <Text style={[S.h2, { color: C.white }]}>
-              {state.careRecipientName || "Shared care"}
-            </Text>
-            <Txt style={{ color: themeForeground("#E9DDED") }}>
-              Started {new Date(session.startedAt).toLocaleString()} · {elapsed}
-            </Txt>
-          </View>
-          <Icon name="pulse-outline" color={themeForeground("#E6CE98")} size={28} />
-        </View>
-
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <View style={[S.pill, { backgroundColor: themeBackground("#FFFFFF18") }]}>
-            <Text style={[S.small, { color: C.white }]}>
-              {responsibilities.mine.length} mine
-            </Text>
-          </View>
-          <View style={[S.pill, { backgroundColor: themeBackground("#FFFFFF18") }]}>
-            <Text style={[S.small, { color: C.white }]}>
-              {responsibilities.shared.length} shared
-            </Text>
-          </View>
-          <View style={[S.pill, { backgroundColor: themeBackground("#FFFFFF18") }]}>
-            <Text style={[S.small, { color: C.white }]}>
-              {shiftCompletions.length} completed this shift
-            </Text>
-          </View>
-        </View>
-      </Card>
 
       {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
-      <Section title="Quick care actions" />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        {[
-          {
-            title: "Record observation",
-            subtitle: "Vitals or care journal",
-            icon: "pulse-outline",
-            onPress: () => n.navigate("Tracker", { kind: "Vitals" }),
-          },
-          {
-            title: "Medication log",
-            subtitle: "Record or review entries",
-            icon: "medical-outline",
-            onPress: () => n.navigate("Medications"),
-          },
-          {
-            title: "Log communication",
-            subtitle: "Calls, messages & follow-ups",
-            icon: "chatbox-ellipses-outline",
-            onPress: () => n.navigate("CareCommunicationLog"),
-          },
-          {
-            title: "Care tasks",
-            subtitle: "Create or reassign work",
-            icon: "checkmark-done-outline",
-            onPress: () => n.navigate("CareTasks"),
-          },
-          {
-            title: "Coordination inbox",
-            subtitle: "Resolve schedule conflicts",
-            icon: "git-merge-outline",
-            onPress: () => n.navigate("CareCoordinationInbox"),
-          },
-          {
-            title: "Emergency help",
-            subtitle: "Open urgent support guidance",
-            icon: "alert-circle-outline",
-            onPress: () => n.navigate("Emergency"),
-          },
-        ].map((action) => (
-          <Card
-            key={action.title}
-            onPress={action.onPress}
-            label={action.title}
-            style={{ flex: 1, minWidth: 210 }}
-          >
-            <Icon name={action.icon} />
-            <Text style={S.h3}>{action.title}</Text>
-            <Txt style={S.small}>{action.subtitle}</Txt>
-          </Card>
-        ))}
-      </View>
-
       {pendingMine.length > 0 && (
         <>
-          <Section title="Assignments waiting for your response" />
-          {pendingMine.slice(0, 6).map((task) => {
-            const assignment = latestAssignmentByTask.get(task.id)!;
-            return (
-              <Card key={assignment.id} style={{ backgroundColor: themeBackground("#FFF9F2") }}>
-                <View style={S.between}>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={S.h3}>{task.title}</Text>
-                    <Txt style={S.small}>
-                      Due {new Date(task.dueAt).toLocaleString()}
-                    </Txt>
-                  </View>
-                  <View style={S.pill}>
-                    <Text style={S.small}>Pending</Text>
-                  </View>
-                </View>
-                <Txt>
-                  Confirm that you are taking responsibility for this task, or
-                  return it to shared work for reassignment.
-                </Txt>
-                <Button
-                  title="Accept assignment"
-                  icon="checkmark-circle-outline"
-                  disabled={Boolean(busyId)}
-                  onPress={() =>
-                    void respondToAssignment(assignment, "accepted")
-                  }
-                />
-                <Button
-                  title="Decline & return to shared work"
-                  secondary
-                  disabled={Boolean(busyId)}
-                  onPress={() =>
-                    void respondToAssignment(assignment, "declined")
-                  }
-                />
-              </Card>
-            );
-          })}
+          <GroupTitle>You were asked to do this</GroupTitle>
+          <List>
+            {pendingMine.slice(0, 6).map((task) => {
+              const assignment = latestAssignmentByTask.get(task.id)!;
+              return (
+                <ListRow
+                  key={task.id}
+                  left={<RowIcon name="help" />}
+                  title={task.title}
+                  detail={friendlyDateTime(task.dueAt)}
+                >
+                  <YesNo
+                    yes="Yes, I will"
+                    no="I can’t"
+                    disabled={Boolean(busyId)}
+                    onYes={() => void respondToAssignment(assignment, "accepted")}
+                    onNo={() => void respondToAssignment(assignment, "declined")}
+                  />
+                </ListRow>
+              );
+            })}
+          </List>
         </>
       )}
 
-      {responsibilities.urgent.length > 0 && (
-        <>
-          <Section title="Needs attention during this shift" />
-          {responsibilities.urgent.slice(0, 5).map((task) => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              busy={busyId === task.id || busyId === `claim-${task.id}`}
-              assignmentLabel={taskAssignmentLabel(
-                latestAssignmentByTask.get(task.id),
-                task.assignedTo,
-              )}
-              completionDisabled={pendingAssignmentForUser(
-                latestAssignmentByTask.get(task.id),
-                currentUserId,
-              )}
-              claimable={!task.assignedTo}
-              onClaim={() => void claim(task)}
-              onComplete={() => void complete(task)}
-            />
-          ))}
-        </>
-      )}
-
-      <Section title="My responsibilities" />
-      {responsibilities.mine.length ? (
-        responsibilities.mine.slice(0, 8).map((task) => (
-          <TaskCard
-            key={task.id}
-            task={task}
-            busy={busyId === task.id || busyId === `claim-${task.id}`}
-            assignmentLabel={taskAssignmentLabel(
-              latestAssignmentByTask.get(task.id),
-              task.assignedTo,
-            )}
-            completionDisabled={pendingAssignmentForUser(
-              latestAssignmentByTask.get(task.id),
-              currentUserId,
-            )}
-            claimable={!task.assignedTo}
-            onClaim={() => void claim(task)}
-            onComplete={() => void complete(task)}
-          />
-        ))
+      <GroupTitle>To do</GroupTitle>
+      {todo.length ? (
+        <List>{todo.slice(0, 12).map(taskRow)}</List>
       ) : (
-        <Card>
-          <Txt>No open tasks are assigned directly to you right now.</Txt>
-        </Card>
+        <Empty title="Nothing to do right now." />
       )}
 
-      <Section title="Shared / unassigned work" />
-      {responsibilities.shared.length ? (
-        responsibilities.shared.slice(0, 8).map((task) => (
-          <TaskCard
-            key={task.id}
-            task={task}
-            busy={busyId === task.id || busyId === `claim-${task.id}`}
-            assignmentLabel={taskAssignmentLabel(
-              latestAssignmentByTask.get(task.id),
-              task.assignedTo,
-            )}
-            completionDisabled={pendingAssignmentForUser(
-              latestAssignmentByTask.get(task.id),
-              currentUserId,
-            )}
-            claimable={!task.assignedTo}
-            onClaim={() => void claim(task)}
-            onComplete={() => void complete(task)}
-          />
-        ))
-      ) : (
-        <Card>
-          <Txt>No shared or unassigned care tasks are open right now.</Txt>
-        </Card>
-      )}
-
-      <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-        <Card style={{ flex: 1, minWidth: 230 }}>
-          <View style={S.between}>
-            <Icon name="people-outline" />
-            <Text style={[S.small, { color: C.purple }]}>Current coverage</Text>
-          </View>
-          <Text style={S.h3}>
-            {coverage.scheduledNow.length
-              ? `${coverage.checkedInNow.length}/${coverage.scheduledNow.length} scheduled caregiver${coverage.scheduledNow.length === 1 ? "" : "s"} checked in`
-              : "No scheduled coverage right now"}
-          </Text>
-          <Txt style={S.small}>
-            {currentUserCheckedIn
-              ? "Your scheduled attendance is checked in."
-              : "On-shift takeover status and scheduled attendance are tracked separately."}
-          </Txt>
-        </Card>
-
-        <Card
-          style={{ flex: 1, minWidth: 230 }}
-          onPress={() => n.navigate("Appointments")}
-          label="Upcoming appointment"
-        >
-          <View style={S.between}>
-            <Icon name="calendar-outline" />
-            <Text style={[S.small, { color: C.purple }]}>Next visit</Text>
-          </View>
-          <Text style={S.h3}>
-            {nextAppointmentSnapshot?.title ?? "No upcoming appointment"}
-          </Text>
-          <Txt style={S.small}>
-            {nextAppointmentSnapshot
-              ? [
-                  new Date(nextAppointmentSnapshot.startsAt).toLocaleString(),
-                  nextAppointmentSnapshot.location,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-              : "No future visit is currently recorded in the next seven days."}
-          </Txt>
-        </Card>
-      </View>
-
-      <Section title="Medication activity this shift" />
-      <Card onPress={() => n.navigate("Medications")} label="Medication activity">
-        <View style={S.between}>
-          <Text style={S.h3}>
-            {medicationSnapshot.length} medication activit
-            {medicationSnapshot.length === 1 ? "y" : "ies"} recorded
-          </Text>
-          <Icon name="medical-outline" />
-        </View>
-        {medicationSnapshot.slice(0, 4).map((item) => (
-          <Txt key={item.id} style={S.small}>
-            • {item.medicationName} ·{" "}
-            {new Date(item.recordedAt).toLocaleString()}
-            {item.correctedAt ? " · corrected/withdrawn" : ""}
-          </Txt>
-        ))}
-        {!medicationSnapshot.length && (
-          <Txt style={S.small}>No medication activity has been recorded since takeover.</Txt>
-        )}
-      </Card>
-
-      <Section title="Follow-ups & coordination" />
-      <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-        <Card
-          style={{ flex: 1, minWidth: 230 }}
-          onPress={() => n.navigate("CareCommunicationLog")}
-          label="Care follow-ups"
-        >
-          <Text style={S.h3}>
-            {followUps.length} explicit follow-up
-            {followUps.length === 1 ? "" : "s"}
-          </Text>
-          {followUps.slice(0, 3).map((item) => (
-            <Txt key={item.id} style={S.small}>
-              • {item.summary} · {new Date(item.followUpAt).toLocaleString()}
-            </Txt>
-          ))}
-          {!followUps.length && <Txt style={S.small}>No follow-ups are currently flagged.</Txt>}
-        </Card>
-
-        <Card
-          style={{ flex: 1, minWidth: 230 }}
-          onPress={() => n.navigate("CareCoordinationInbox")}
-          label="Coordination items"
-        >
-          <Text style={S.h3}>
-            {actionableCoordination.length} open coordination item
-            {actionableCoordination.length === 1 ? "" : "s"}
-          </Text>
-          {coordinationSnapshot.slice(0, 3).map((item) => (
-            <Txt key={item.id} style={S.small}>
-              • {item.title}
-              {item.priority === "time_sensitive" ? " · time-sensitive" : ""}
-            </Txt>
-          ))}
-          {!actionableCoordination.length && (
-            <Txt style={S.small}>No active coordination conflicts are recorded.</Txt>
-          )}
-        </Card>
-      </View>
-
-      <Section title="What happened this shift" />
-      <Card style={{ backgroundColor: themeBackground("#F8F4F9") }}>
-        <View style={S.between}>
-          <View style={{ flex: 1 }}>
-            <Text style={S.h3}>{activityCounts.total} recorded shift events</Text>
-            <Txt style={S.small}>
-              {activityCounts.task_completed} task ·{" "}
-              {activityCounts.medication_recorded + activityCounts.medication_corrected} medication ·{" "}
-              {activityCounts.communication} communication ·{" "}
-              {activityCounts.shift_note} note
-            </Txt>
-          </View>
-          <Icon name="time-outline" />
-        </View>
-      </Card>
-
-      {activityTimeline.slice(0, 12).map((item: OnShiftActivity) => (
-        <Card key={item.id}>
-          <View style={S.between}>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={S.h3}>{item.title}</Text>
-              {Boolean(item.detail) && <Txt>{item.detail}</Txt>}
-            </View>
-            <Text style={S.small}>
-              {new Date(item.occurredAt).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </Text>
-          </View>
-        </Card>
-      ))}
-
-            <Section title="Quick shift notes" />
-      <Card>
-        <Field
-          label="Add a shift note"
-          value={quickNote}
-          onChange={(value) => setQuickNote(value.slice(0, 2000))}
-          multiline
+      <GroupTitle>Write it down</GroupTitle>
+      <List>
+        <ListRow left={<RowIcon name="pulse-outline" />} title="Health reading" detail="Such as blood pressure" onPress={() => n.navigate("Tracker", { kind: "Vitals" })} />
+        <ListRow
+          left={<RowIcon name="medical-outline" />}
+          title="Medicine"
+          detail={
+            medicationSnapshot.length
+              ? `${medicationSnapshot.length} written down this shift`
+              : "None written down this shift"
+          }
+          onPress={() => n.navigate("Medications")}
         />
+        <ListRow
+          left={<RowIcon name="call-outline" />}
+          title="Call or message"
+          detail={
+            followUps.length
+              ? `${followUps.length} to follow up`
+              : "With a doctor, clinic or insurance"
+          }
+          onPress={() => n.navigate("CareCommunicationLog")}
+        />
+      </List>
+      <Field
+        label="Quick note"
+        value={quickNote}
+        onChange={(value) => setQuickNote(value.slice(0, 2000))}
+        multiline
+      />
+      {Boolean(quickNote.trim()) && (
         <Button
-          title={busyId === "quick-note" ? "Adding note…" : "Add note"}
+          title={busyId === "quick-note" ? "Saving…" : "Save note"}
           secondary
-          disabled={Boolean(busyId) || !quickNote.trim()}
-          icon="create-outline"
+          disabled={Boolean(busyId)}
           onPress={() => void addQuickNote()}
         />
-        <Txt style={S.small}>
-          Shift notes are append-only and become part of the care activity trail.
-        </Txt>
-      </Card>
-
-      {notes.slice(0, 8).map((note) => (
-        <Card key={note.id}>
-          <Txt>{note.body}</Txt>
-          <Txt style={S.small}>{new Date(note.createdAt).toLocaleString()}</Txt>
-        </Card>
-      ))}
-
-      {!ending ? (
-        <Button
-          title="End my shift & prepare next handoff"
-          icon="swap-horizontal-outline"
-          onPress={() => {
-            setShiftLabel(defaultShiftLabel());
-            setEndNote("");
-            setHandoffTo(null);
-            setReviewedUrgentCloseout(false);
-            setEnding(true);
-          }}
-        />
-      ) : (
-        <>
-          <Section title="End shift & hand over" />
-          <Card>
-            <Field
-              label="Handoff label"
-              value={shiftLabel}
-              onChange={(value) => setShiftLabel(value.slice(0, 160))}
-            />
-            <Field
-              label="What should the next caregiver know?"
-              value={endNote}
-              onChange={(value) => setEndNote(value.slice(0, 4000))}
-              multiline
-            />
-
-            <Text style={S.h3}>Send the next briefing to</Text>
-            <MemberChoice
-              title="Whole active care team"
-              subtitle="The first eligible caregiver who accepts becomes the next active shift."
-              selected={handoffTo === null}
-              disabled={busyId === "end-shift"}
-              onPress={() => setHandoffTo(null)}
-            />
-            {members
-              .filter((member) => member.userId !== currentUserId)
-              .map((member: CareTeamMember) => (
-                <MemberChoice
-                  key={member.userId}
-                  title={member.displayName || "Caregiver"}
-                  subtitle={member.role === "owner" ? "Care owner" : "Caregiver"}
-                  selected={handoffTo === member.userId}
-                  disabled={busyId === "end-shift"}
-                  onPress={() => setHandoffTo(member.userId)}
-                />
-              ))}
-
-            {responsibilities.urgent.length > 0 && (
-              <Card
-                style={{
-                  backgroundColor: themeBackground("#FFF9F8"),
-                  borderColor: themeBorder("#E8BDC3"),
-                }}
-              >
-                <Text style={[S.h3, { color: C.rose }]}>
-                  Outstanding time-sensitive work
-                </Text>
-                <Txt>
-                  {responsibilities.urgent.length} overdue or due-soon task
-                  {responsibilities.urgent.length === 1 ? "" : "s"} will remain open for the next caregiver.
-                </Txt>
-                {responsibilities.urgent.slice(0, 5).map((task) => (
-                  <Txt key={task.id} style={S.small}>
-                    • {task.title} · due {new Date(task.dueAt).toLocaleString()}
-                  </Txt>
-                ))}
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: reviewedUrgentCloseout }}
-                  disabled={busyId === "end-shift"}
-                  onPress={() =>
-                    setReviewedUrgentCloseout((value) => !value)
-                  }
-                  style={[S.row, { minHeight: 44 }]}
-                >
-                  <Icon
-                    name={
-                      reviewedUrgentCloseout
-                        ? "checkmark-circle"
-                        : "ellipse-outline"
-                    }
-                    color={reviewedUrgentCloseout ? C.green : C.muted}
-                  />
-                  <Text style={[S.body, { flex: 1 }]}>
-                    I reviewed this outstanding work for handoff.
-                  </Text>
-                </Pressable>
-                <Txt style={S.small}>
-                  Add a handoff note below so the next caregiver can see what remains.
-                </Txt>
-              </Card>
-            )}
-
-            <Card style={{ backgroundColor: themeBackground("#F8F4F9") }}>
-              <Text style={S.h3}>Closeout preview</Text>
-              <Txt>
-                {tasks.filter((task) => task.status === "open").length} unfinished ·{" "}
-                {shiftCompletions.length} completed this shift
-              </Txt>
-              <Txt>
-                {medicationSnapshot.length} medication ·{" "}
-                {communicationSnapshot.length} communication ·{" "}
-                {coordinationSnapshot.length} coordination ·{" "}
-                {followUps.length} follow-up
-              </Txt>
-              <Txt style={S.small}>
-                Ending the shift and creating this next briefing happen in one
-                database transaction. Existing task ownership is preserved.
-              </Txt>
-            </Card>
-
-            <Button
-              title={
-                busyId === "end-shift"
-                  ? "Ending shift…"
-                  : "End shift & create next briefing"
-              }
-              disabled={
-                Boolean(busyId) ||
-                (responsibilities.urgent.length > 0 &&
-                  (!reviewedUrgentCloseout || !endNote.trim()))
-              }
-              icon="checkmark-done-outline"
-              onPress={() => void endShift()}
-            />
-            <Button
-              title="Keep working"
-              secondary
-              disabled={Boolean(busyId)}
-              onPress={() => {
-                setReviewedUrgentCloseout(false);
-                setEnding(false);
-              }}
-            />
-          </Card>
-        </>
       )}
 
-      <Txt style={S.small}>
-        On-shift mode coordinates recorded care work. It is not emergency
-        monitoring and does not determine medical urgency.
-      </Txt>
+      <GroupTitle>Good to know</GroupTitle>
+      <List>
+        <ListRow
+          left={<RowIcon name="calendar-outline" />}
+          title={nextAppointmentSnapshot?.title ?? "No appointment this week"}
+          detail={
+            nextAppointmentSnapshot
+              ? [friendlyDateTime(nextAppointmentSnapshot.startsAt), nextAppointmentSnapshot.location]
+                  .filter(Boolean)
+                  .join(" · ")
+              : undefined
+          }
+          onPress={() => n.navigate("Appointments")}
+        />
+        {actionableCoordination.length > 0 && (
+          <ListRow
+            left={<RowIcon name="alert-circle-outline" />}
+            title={`${actionableCoordination.length} ${actionableCoordination.length === 1 ? "thing" : "things"} to sort out`}
+            detail={coordinationSnapshot[0]?.title}
+            onPress={() => n.navigate("CareCoordinationInbox")}
+          />
+        )}
+        <ListRow
+          left={<RowIcon name="medkit-outline" />}
+          title="Emergency help"
+          onPress={() => n.navigate("Emergency")}
+        />
+      </List>
+
+      <GroupTitle>This shift so far</GroupTitle>
+      <List>
+        {activityTimeline.slice(0, shown).map((item: OnShiftActivity) => (
+          <ListRow
+            key={item.id}
+            title={item.title}
+            detail={[friendlyTime(item.occurredAt), item.detail].filter(Boolean).join(" · ")}
+          />
+        ))}
+      </List>
+      {activityTimeline.length > shown && (
+        <LinkButton title="Show more" onPress={() => setShown((value) => value + 20)} />
+      )}
+
+      <Button
+        title="End my shift"
+        icon="log-out-outline"
+        onPress={() => {
+          setShiftLabel(defaultShiftLabel());
+          setEndNote("");
+          setHandoffTo(null);
+          setReviewedUrgentCloseout(false);
+          setEnding(true);
+        }}
+      />
     </Page>
   );
 }

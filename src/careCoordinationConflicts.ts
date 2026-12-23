@@ -4,6 +4,7 @@ import type {
   CaregiverAvailability,
 } from "./careSchedule";
 import { intervalsOverlap } from "./careScheduleHelpers.ts";
+import { friendlyDateTime, friendlyDay, inSentence, lengthOfTime } from "./friendlyDates.ts";
 
 export const coordinationConflictKinds = [
   "shift_overlap",
@@ -39,12 +40,12 @@ export const coordinationConflictKindLabels: Record<
   CoordinationConflictKind,
   string
 > = {
-  shift_overlap: "Overlapping shifts",
-  appointment_double_booking: "Double-booked appointments",
-  task_without_coverage: "Task without coverage",
-  follow_up_collision: "Follow-up collision",
-  long_scheduled_day: "Long scheduled day",
-  assigned_unavailable: "Assigned caregiver unavailable",
+  shift_overlap: "Two shifts at once",
+  appointment_double_booking: "Two visits at once",
+  task_without_coverage: "No one there for a task",
+  follow_up_collision: "Call close to a visit",
+  long_scheduled_day: "Very long day",
+  assigned_unavailable: "Caregiver is not free",
 };
 
 function ms(value: string) {
@@ -149,8 +150,8 @@ export function detectCoordinationConflicts(input: {
         id: `shift_overlap:${[a.id, b.id].sort().join(":")}:${a.startsAt}:${a.endsAt}:${b.startsAt}:${b.endsAt}`,
         kind: "shift_overlap",
         priority: "time_sensitive",
-        title: "One caregiver is scheduled in two overlapping shifts",
-        detail: `${a.label} and ${b.label} overlap by ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+        title: "Someone has two shifts at the same time",
+        detail: `${a.label} and ${b.label} overlap by ${lengthOfTime(minutes)}.`,
         startsAt: ms(a.startsAt) <= ms(b.startsAt) ? a.startsAt : b.startsAt,
         relatedIds: [a.id, b.id],
         caregiverId: a.caregiverId,
@@ -192,10 +193,8 @@ export function detectCoordinationConflicts(input: {
           .join(":")}:${a.iso}`,
         kind: "appointment_double_booking",
         priority: "time_sensitive",
-        title: "Two appointments share the same recorded time",
-        detail: `${a.appointment.title} and ${b.appointment.title} are both recorded for ${new Date(
-          a.iso,
-        ).toLocaleString()}.`,
+        title: "Two doctor visits at the same time",
+        detail: `${a.appointment.title} and ${b.appointment.title} are both ${inSentence(friendlyDateTime(a.iso))}.`,
         startsAt: a.iso,
         relatedIds: [a.appointment.id, b.appointment.id],
         caregiverId: null,
@@ -221,10 +220,10 @@ export function detectCoordinationConflicts(input: {
       id: `task_without_coverage:${task.id}:${task.dueAt}`,
       kind: "task_without_coverage",
       priority: due <= now.getTime() + 24 * 60 * 60_000 ? "time_sensitive" : "review",
-      title: "Care task has no matching scheduled caregiver coverage",
-      detail: `${task.title} is due ${new Date(task.dueAt).toLocaleString()}${
-        task.assignedTo ? " and requires its assigned caregiver." : "."
-      }`,
+      title: "No one is there to do a task",
+      detail: `${task.title} is due ${inSentence(friendlyDateTime(task.dueAt))}, but ${
+        task.assignedTo ? "the person doing it has" : "no one has"
+      } a shift then.`,
       startsAt: task.dueAt,
       relatedIds: [task.id],
       caregiverId: task.assignedTo,
@@ -252,8 +251,8 @@ export function detectCoordinationConflicts(input: {
       id: `assigned_unavailable:${task.id}:${task.dueAt}:${unavailable.id}:${unavailable.startsAt}:${unavailable.endsAt}`,
       kind: "assigned_unavailable",
       priority: due <= now.getTime() + 24 * 60 * 60_000 ? "time_sensitive" : "review",
-      title: "A task is due while its assigned caregiver is unavailable",
-      detail: `${task.title} falls inside an Unavailable window for the assigned caregiver.`,
+      title: "Someone has a task when they are not free",
+      detail: `${task.title} is due when the person doing it said they cannot help.`,
       startsAt: task.dueAt,
       relatedIds: [task.id, unavailable.id],
       caregiverId: task.assignedTo,
@@ -280,8 +279,8 @@ export function detectCoordinationConflicts(input: {
         id: `follow_up_collision:${followUp.id}:${followUp.followUpAt}:${item.appointment.id}:${item.iso}`,
         kind: "follow_up_collision",
         priority: "review",
-        title: "A follow-up sits close to an appointment",
-        detail: `${followUp.summary} is within 60 minutes of ${item.appointment.title}. Check whether one needs to move.`,
+        title: "A call back is close to a doctor visit",
+        detail: `${followUp.summary} is within an hour of ${item.appointment.title}. You may want to move one.`,
         startsAt:
           followUpTime <= ms(item.iso) ? followUp.followUpAt : item.iso,
         relatedIds: [followUp.id, item.appointment.id],
@@ -325,8 +324,8 @@ export function detectCoordinationConflicts(input: {
       id: `long_scheduled_day:${key}`,
       kind: "long_scheduled_day",
       priority: "review",
-      title: "Caregiver has a long scheduled day",
-      detail: `EnVizion counts ${Math.floor(scheduledMinutes / 60)}h ${scheduledMinutes % 60}m of scheduled care on ${dayStart.toLocaleDateString()}. The planning flag is set above 12 hours.`,
+      title: "Someone has a very long day",
+      detail: `${lengthOfTime(scheduledMinutes)} of shifts on ${inSentence(friendlyDay(localDayKey(dayStart.toISOString())))}. They may need a break.`,
       startsAt: dayStart.toISOString(),
       relatedIds: shifts.map((shift) => shift.id),
       caregiverId,

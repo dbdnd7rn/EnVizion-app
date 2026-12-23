@@ -1,7 +1,5 @@
-import { themeForeground, themeSurface } from "../themeColors";
-import { themeBackground } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import {
   loadCareCoverageRequestCommandCenter,
   loadCareCoverageRequests,
@@ -14,11 +12,6 @@ import {
   type CareCoverageRequirementOccurrence,
 } from "../careCoverageRequirements";
 import { coverageBackupFitLabel } from "../careCoverageMatchingHelpers";
-import {
-  coverageEscalationLabel,
-  coverageEscalationStage,
-  coverageWindowCountdownLabel,
-} from "../careCoverageRequestHelpers";
 import {
   loadCareSchedule,
   type CareShift,
@@ -56,21 +49,38 @@ import {
   weeklyCoverageControlSummary,
   weeklyCoverageDraftSlots,
   weeklyCoverageNeeds,
-  weeklyCoverageResponseCounts,
   weeklyCoverageWindow,
 } from "../weeklyCoveragePlanHelpers";
+import { confirmAction } from "../confirmAction";
 import {
-  Button,
-  C,
-  Card,
-  Field,
-  Heading,
-  Icon,
-  Page,
-  S,
-  Section,
-  Txt,
-} from "../ui";
+  friendlyDateTime,
+  friendlyDay,
+  friendlyRange,
+  inSentence,
+  localDay,
+} from "../friendlyDates";
+import {
+  Actions,
+  Choices,
+  DayField,
+  Empty,
+  FormPart,
+  GroupTitle,
+  Initial,
+  LinkButton,
+  List,
+  ListRow,
+  Loading,
+  MoreOptions,
+  RowIcon,
+  Segments,
+  Side,
+  Summary,
+  Tag,
+  TimeField,
+  YesNo,
+} from "../components/CareKit";
+import { Button, C, Field, Page, S, Txt } from "../ui";
 import { useNav } from "./MainScreens";
 
 function slotKey(input: {
@@ -88,42 +98,17 @@ function slotKey(input: {
   ].join("|");
 }
 
-function planStatusLabel(status: CareWeeklyCoveragePlan["status"]) {
-  if (status === "draft") return "Draft";
-  if (status === "published") return "Waiting on responses";
-  if (status === "closed") return "Coverage resolved";
-  return "Cancelled";
-}
-
-function planStatusBackground(status: CareWeeklyCoveragePlan["status"]) {
-  if (status === "closed") return "#EAF4EF";
-  if (status === "published") return "#FFF1E5";
-  if (status === "cancelled") return C.redBg;
-  return C.lavender;
-}
-
-function slotStatusLabel(status: CareWeeklyCoverageSlot["status"]) {
-  if (status === "proposed") return "Draft";
-  if (status === "pending") return "Awaiting response";
-  if (status === "accepted") return "Accepted";
-  if (status === "declined") return "Declined · Open Coverage";
-  if (status === "open_coverage") return "Open Coverage";
-  return "Cancelled";
-}
-
-function slotStatusBackground(status: CareWeeklyCoverageSlot["status"]) {
-  if (status === "accepted") return "#EAF4EF";
-  if (status === "pending" || status === "open_coverage") return "#FFF1E5";
-  if (status === "declined" || status === "cancelled") return C.redBg;
-  return C.lavender;
-}
-
-function slotStatusColor(status: CareWeeklyCoverageSlot["status"]) {
-  if (status === "accepted") return "#2D7656";
-  if (status === "declined" || status === "cancelled") return C.rose;
-  if (status === "pending" || status === "open_coverage") return "#A65F20";
-  return C.deep;
-}
+const slotStatus: Record<
+  CareWeeklyCoverageSlot["status"],
+  { text: string; tone: "plain" | "good" | "warn" | "late" }
+> = {
+  proposed: { text: "Not sent", tone: "plain" },
+  pending: { text: "Waiting", tone: "warn" },
+  accepted: { text: "Said yes", tone: "good" },
+  declined: { text: "Said no", tone: "late" },
+  open_coverage: { text: "Needs someone", tone: "late" },
+  cancelled: { text: "Cancelled", tone: "plain" },
+};
 
 function planForWeek(
   plans: CareWeeklyCoveragePlan[],
@@ -172,20 +157,17 @@ export function WeeklyCoveragePlanScreen() {
   const [deadlineDate, setDeadlineDate] = useState("");
   const [deadlineTime, setDeadlineTime] = useState("");
   const [responseNotes, setResponseNotes] = useState<Record<string, string>>({});
-  const [pendingDeclineId, setPendingDeclineId] = useState<string | null>(null);
   const [reassignSlotId, setReassignSlotId] = useState<string | null>(null);
   const [reassignCandidates, setReassignCandidates] = useState<
     WeeklyCoverageReassignmentCandidate[]
   >([]);
   const [reassignLoading, setReassignLoading] = useState(false);
-  const [pendingReassignKey, setPendingReassignKey] = useState<string | null>(
-    null,
-  );
   const [pendingReleaseId, setPendingReleaseId] = useState<string | null>(null);
   const [releaseNotes, setReleaseNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
   const [clockMs, setClockMs] = useState(() => Date.now());
 
   const currentMonday = useMemo(() => localMondayDate(new Date()), []);
@@ -453,17 +435,15 @@ export function WeeklyCoveragePlanScreen() {
     [roster],
   );
 
+  function nameOf(userId: string | null) {
+    const member = userId ? memberMap.get(userId) : null;
+    if (!member) return "No one yet";
+    return member.isCurrentUser ? "Me" : member.displayName || "Caregiver";
+  }
+
   const requestMap = useMemo(
     () => new Map(requests.map((request) => [request.id, request])),
     [requests],
-  );
-
-  const responseCounts = useMemo(
-    () =>
-      weeklyCoverageResponseCounts(
-        selectedPlanSlots.map((slot) => slot.status),
-      ),
-    [selectedPlanSlots],
   );
 
   const controlSummary = useMemo(
@@ -503,8 +483,7 @@ export function WeeklyCoveragePlanScreen() {
     if (!value) {
       return {
         value: null as string | null,
-        error:
-          "Add a valid caregiver response deadline using YYYY-MM-DD and HH:MM.",
+        error:"Choose the day and time people must answer by.",
       };
     }
 
@@ -513,7 +492,7 @@ export function WeeklyCoveragePlanScreen() {
     if (!Number.isFinite(deadlineMs) || deadlineMs <= nowMs) {
       return {
         value: null as string | null,
-        error: "Caregiver response deadline must be in the future.",
+        error: "The time to answer by has already passed. Choose a later one.",
       };
     }
 
@@ -536,8 +515,7 @@ export function WeeklyCoveragePlanScreen() {
     ) {
       return {
         value: null as string | null,
-        error:
-          "Set the approval deadline before the earliest assigned coverage window needs resolution.",
+        error:"People must answer before the first shift starts. Choose an earlier time.",
       };
     }
 
@@ -570,13 +548,13 @@ export function WeeklyCoveragePlanScreen() {
       });
       await refresh();
       setMessage(
-        "Weekly draft saved. Review the assignments, then publish when the family is ready.",
+        "Saved. No one has been told yet.",
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not save the weekly coverage draft.",
+          : "We could not save the plan.",
       );
     } finally {
       setBusy(null);
@@ -587,8 +565,8 @@ export function WeeklyCoveragePlanScreen() {
     if (
       !careRecipientId ||
       !owner ||
-      !selectedPlan ||
-      selectedPlan.status !== "draft" ||
+      !planningNeeds.length ||
+      (selectedPlan && selectedPlan.status !== "draft") ||
       busy
     ) {
       return;
@@ -604,6 +582,16 @@ export function WeeklyCoveragePlanScreen() {
       return;
     }
 
+    const confirmed = await confirmAction({
+      title: "Send this plan?",
+      message: unassignedCount
+        ? `The people you chose will be asked to say yes or no. The care team will be asked for help with the ${unassignedCount === 1 ? "time" : `${unassignedCount} times`} without a person.`
+        : "The people you chose will be asked to say yes or no.",
+      confirmLabel: "Yes, send it",
+      cancelLabel: "Not yet",
+    });
+    if (!confirmed) return;
+
     setBusy("publish");
     setMessage("");
     try {
@@ -618,13 +606,13 @@ export function WeeklyCoveragePlanScreen() {
       await publishWeeklyCoveragePlan(planId);
       await refresh();
       setMessage(
-        "Weekly plan published. Pending caregivers will get automatic 6-hour and 1-hour reminders before unanswered slots move to Open Coverage.",
+        "Plan sent. The app will remind anyone who has not answered.",
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not publish the weekly coverage plan.",
+          : "We could not send the plan.",
       );
     } finally {
       setBusy(null);
@@ -637,13 +625,11 @@ export function WeeklyCoveragePlanScreen() {
     if (reassignSlotId === slot.id) {
       setReassignSlotId(null);
       setReassignCandidates([]);
-      setPendingReassignKey(null);
       return;
     }
 
     setReassignSlotId(slot.id);
     setReassignCandidates([]);
-    setPendingReassignKey(null);
     setReassignLoading(true);
     setMessage("");
 
@@ -654,7 +640,7 @@ export function WeeklyCoveragePlanScreen() {
       setReassignCandidates(candidates);
       if (!candidates.length) {
         setMessage(
-          "No other caregiver currently has recorded availability for this entire slot.",
+          "No one else has said they are free for this whole time.",
         );
       }
     } catch (error) {
@@ -662,7 +648,7 @@ export function WeeklyCoveragePlanScreen() {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not load safe reassignment options.",
+          : "We could not check who else is free.",
       );
     } finally {
       setReassignLoading(false);
@@ -675,16 +661,13 @@ export function WeeklyCoveragePlanScreen() {
   ) {
     if (!owner || busy || slot.status !== "pending") return;
 
-    const key = slot.id + ":" + candidate.userId;
-    if (pendingReassignKey !== key) {
-      setPendingReassignKey(key);
-      setMessage(
-        "Tap Confirm reassignment to move this pending approval to " +
-          candidate.displayName +
-          ".",
-      );
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: `Ask ${candidate.displayName} instead?`,
+      message: `${nameOf(slot.caregiverId)} will no longer be asked for this shift. ${candidate.displayName} must answer by the same time.`,
+      confirmLabel: `Yes, ask ${candidate.displayName}`,
+      cancelLabel: "Go back",
+    });
+    if (!confirmed) return;
 
     setBusy("reassign:" + slot.id);
     setMessage("");
@@ -696,16 +679,15 @@ export function WeeklyCoveragePlanScreen() {
       });
       setReassignSlotId(null);
       setReassignCandidates([]);
-      setPendingReassignKey(null);
       await refresh();
       setMessage(
-        "Coverage reassigned. The previous caregiver was released and the new caregiver was notified with the same deadline.",
+        `${candidate.displayName} has been asked.`,
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not reassign this weekly coverage slot.",
+          : "We could not change the person.",
       );
     } finally {
       setBusy(null);
@@ -719,10 +701,6 @@ export function WeeklyCoveragePlanScreen() {
       setPendingReleaseId(slot.id);
       setReassignSlotId(null);
       setReassignCandidates([]);
-      setPendingReassignKey(null);
-      setMessage(
-        "Review the emergency release note, then tap Confirm release to backups. This stops waiting for the assigned caregiver immediately.",
-      );
       return;
     }
 
@@ -742,13 +720,13 @@ export function WeeklyCoveragePlanScreen() {
       });
       await refresh();
       setMessage(
-        "Coverage released to backups. The pending caregiver was released, Open Coverage was activated, and backup escalation was checked immediately.",
+        "The care team has been asked for help with this shift.",
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not release this weekly coverage slot to backups.",
+          : "We could not ask the care team.",
       );
     } finally {
       setBusy(null);
@@ -761,12 +739,14 @@ export function WeeklyCoveragePlanScreen() {
   ) {
     if (busy || slot.caregiverId !== currentUserId) return;
 
-    if (response === "declined" && pendingDeclineId !== slot.id) {
-      setPendingDeclineId(slot.id);
-      setMessage(
-        "Tap Confirm decline on this slot to move it into Open Coverage.",
-      );
-      return;
+    if (response === "declined") {
+      const confirmed = await confirmAction({
+        title: "Say no to this shift?",
+        message: "The rest of the care team will be asked to take it.",
+        confirmLabel: "Yes, I can’t do it",
+        cancelLabel: "Go back",
+      });
+      if (!confirmed) return;
     }
 
     setBusy("response:" + slot.id);
@@ -777,18 +757,17 @@ export function WeeklyCoveragePlanScreen() {
         response,
         note: responseNotes[slot.id] ?? "",
       });
-      setPendingDeclineId(null);
       await refresh();
       setMessage(
         response === "accepted"
-          ? "Coverage accepted. The caregiver shift is now scheduled."
-          : "Coverage declined. The exact slot is now in Open Coverage.",
+          ? "Thank you. The shift is yours and it is on the schedule."
+          : "Okay. The care team will be asked to take it.",
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not save that coverage response.",
+          : "We could not save your answer.",
       );
     } finally {
       setBusy(null);
@@ -798,10 +777,9 @@ export function WeeklyCoveragePlanScreen() {
   if (!careRecipientId) {
     return (
       <Page>
-        <Heading
-          eyebrow="WEEKLY COVERAGE APPROVAL"
-          title="Choose a care profile first."
-          body="Weekly coverage plans belong to one shared care profile."
+        <Summary
+          title="Choose who you care for first"
+          detail="The weekly plan belongs to the person you are caring for."
         />
       </Page>
     );
@@ -817,986 +795,395 @@ export function WeeklyCoveragePlanScreen() {
     );
   }
 
+  const sent = selectedPlan && selectedPlan.status !== "draft" ? selectedPlan : null;
+  const when = (item: { startsAt: string; endsAt: string }) =>
+    `${friendlyDay(localDay(new Date(item.startsAt)))}, ${friendlyRange(item.startsAt, item.endsAt)}`;
+  const needsHelp = controlSummary.declined + controlSummary.openCoverage;
+
+  function slotRow(slot: CareWeeklyCoverageSlot) {
+    const mine =
+      slot.status === "pending" && slot.caregiverId === currentUserId && !viewer;
+    const request = slot.coverageRequestId
+      ? requestMap.get(slot.coverageRequestId) ?? null
+      : null;
+    const asked = slot.coverageRequestId
+      ? commandCenterByRequest[slot.coverageRequestId] ?? []
+      : [];
+    const status =
+      request?.status === "filled"
+        ? ({ text: "Has someone", tone: "good" } as const)
+        : slotStatus[slot.status];
+    const releasing = pendingReleaseId === slot.id;
+    const choosing = reassignSlotId === slot.id;
+    const deadlineOver =
+      approvalNudgeState?.stage === "expired" ||
+      Boolean(sent?.approvalDeadlineProcessedAt);
+    const reminder = slot.approvalNudge1hAt ?? slot.approvalNudge6hAt;
+
+    return (
+      <ListRow
+        key={slot.id}
+        left={<Initial name={nameOf(slot.caregiverId)} />}
+        title={when(slot)}
+        detail={[nameOf(slot.caregiverId), slot.label].filter(Boolean).join(" · ")}
+        right={<Tag tone={status.tone}>{status.text}</Tag>}
+        expanded={mine || openId === slot.id}
+        onPress={() => {
+          setPendingReleaseId(null);
+          setReassignSlotId(null);
+          setOpenId(openId === slot.id ? null : slot.id);
+        }}
+      >
+        {mine && (
+          <>
+            <Text style={S.h3}>Can you take this shift?</Text>
+            {sent?.approvalDeadlineAt && (
+              <Txt>
+                Please answer by {inSentence(friendlyDateTime(sent.approvalDeadlineAt))}. After
+                that, the care team is asked instead.
+              </Txt>
+            )}
+            <Field
+              label="Add a note if you want to"
+              value={responseNotes[slot.id] ?? ""}
+              onChange={(value) =>
+                setResponseNotes((current) => ({
+                  ...current,
+                  [slot.id]: value.slice(0, 2000),
+                }))
+              }
+              multiline
+            />
+            <YesNo
+              yes={busy === "response:" + slot.id ? "Saving…" : "Yes, I will"}
+              no="I can’t"
+              disabled={Boolean(busy)}
+              onYes={() => void respond(slot, "accepted")}
+              onNo={() => void respond(slot, "declined")}
+            />
+          </>
+        )}
+
+        {Boolean(slot.responseNote) && !slot.ownerReleasedAt && (
+          <Text style={[S.body, { color: C.ink }]}>“{slot.responseNote}”</Text>
+        )}
+        {slot.ownerReleasedAt && (
+          <Txt>
+            You asked the care team {inSentence(friendlyDateTime(slot.ownerReleasedAt))}.
+            {slot.ownerReleaseNote ? ` “${slot.ownerReleaseNote}”` : ""}
+          </Txt>
+        )}
+        {slot.timedOutAt && (
+          <Txt>No answer in time ({inSentence(friendlyDateTime(slot.timedOutAt))}).</Txt>
+        )}
+
+        {owner && slot.status === "pending" && (
+          releasing ? (
+            <>
+              <Text style={S.h3}>Ask the whole care team now?</Text>
+              <Txt>{nameOf(slot.caregiverId)} will no longer be asked for this shift.</Txt>
+              <Field
+                label="Add a note if you want to"
+                value={releaseNotes[slot.id] ?? ""}
+                onChange={(value) =>
+                  setReleaseNotes((current) => ({
+                    ...current,
+                    [slot.id]: value.slice(0, 500),
+                  }))
+                }
+                multiline
+              />
+              <Button
+                title={busy === "release:" + slot.id ? "Asking…" : "Yes, ask everyone"}
+                disabled={Boolean(busy)}
+                onPress={() => void releaseToBackups(slot)}
+              />
+              <LinkButton
+                title="Go back"
+                disabled={Boolean(busy)}
+                onPress={() => setPendingReleaseId(null)}
+              />
+            </>
+          ) : (
+            <>
+              <Txt>
+                {reminder
+                  ? `Reminded ${inSentence(friendlyDateTime(reminder))}.`
+                  : "The app sends a reminder 6 hours and 1 hour before the time to answer."}
+              </Txt>
+              {choosing &&
+                (reassignLoading ? (
+                  <Txt>Checking who is free…</Txt>
+                ) : (
+                  reassignCandidates.length > 0 && (
+                    <FormPart title="Who should be asked instead?">
+                      <Actions>
+                        {reassignCandidates.map((candidate) => (
+                          <LinkButton
+                            key={candidate.userId}
+                            title={candidate.displayName}
+                            disabled={Boolean(busy)}
+                            onPress={() => void reassign(slot, candidate)}
+                          />
+                        ))}
+                      </Actions>
+                    </FormPart>
+                  )
+                ))}
+              <Actions>
+                {!choosing && (
+                  <LinkButton
+                    title="Ask someone else"
+                    icon="swap-horizontal-outline"
+                    disabled={Boolean(busy) || reassignLoading}
+                    onPress={() => void openReassignment(slot)}
+                  />
+                )}
+                <LinkButton
+                  title="Ask everyone now"
+                  icon="megaphone-outline"
+                  disabled={Boolean(busy) || deadlineOver}
+                  onPress={() => void releaseToBackups(slot)}
+                />
+              </Actions>
+            </>
+          )
+        )}
+
+        {owner && request && asked.length > 0 && (
+          <FormPart title="Who was asked">
+            {asked.map((person) => (
+              <View key={person.userId} style={{ gap: 3 }}>
+                <View style={[S.row, { gap: 10 }]}>
+                  <Initial name={person.displayName} size={34} />
+                  <Text style={[S.h3, { flex: 1 }]}>{person.displayName}</Text>
+                  <Tag
+                    tone={
+                      person.isClaimed || person.response === "accepted"
+                        ? "good"
+                        : person.response === "declined"
+                          ? "late"
+                          : "plain"
+                    }
+                  >
+                    {person.isClaimed
+                      ? "Took it"
+                      : person.response === "accepted"
+                        ? "Said yes"
+                        : person.response === "declined"
+                          ? "Said no"
+                          : "No answer yet"}
+                  </Tag>
+                </View>
+                {(person.claimedAt || person.respondedAt || person.firstNotifiedAt) && (
+                  <Txt>
+                    {person.claimedAt || person.respondedAt
+                      ? `Answered ${inSentence(friendlyDateTime((person.claimedAt || person.respondedAt)!))}`
+                      : `Asked ${inSentence(friendlyDateTime(person.firstNotifiedAt!))}${
+                          person.notificationCount > 1
+                            ? `, ${person.notificationCount} messages sent`
+                            : ""
+                        }`}
+                  </Txt>
+                )}
+                {Boolean(person.responseNote) && <Txt>“{person.responseNote}”</Txt>}
+              </View>
+            ))}
+          </FormPart>
+        )}
+
+        {(slot.status === "declined" || slot.status === "open_coverage") && (
+          <Actions>
+            <LinkButton
+              title="See the request"
+              icon="megaphone-outline"
+              onPress={() => n.navigate("CareCoverageRequests")}
+            />
+          </Actions>
+        )}
+      </ListRow>
+    );
+  }
+
+  function needRow(need: SmartCoverageNeed) {
+    const selectedId = Object.prototype.hasOwnProperty.call(selected, need.id)
+      ? selected[need.id]
+      : need.recommendedUserId;
+    const free = need.candidates.filter((item) => item.assignable).slice(0, 6);
+    const names = free.map((item) => ({
+      value: item.userId,
+      label: `${item.isCurrentUser ? "Me" : item.displayName}${item.fit === "preferred" ? " (best time)" : ""}`,
+    }));
+
+    return (
+      <View key={need.id} style={{ padding: 16, gap: 10 }}>
+        <View style={{ gap: 2 }}>
+          <Text style={S.h3}>{when(need)}</Text>
+          <Txt>{need.label}</Txt>
+          {Boolean(need.note) && <Txt>{need.note}</Txt>}
+        </View>
+        {owner ? (
+          <Choices
+            options={[...names, { value: "", label: free.length ? "Ask everyone" : "No one is free, ask everyone" }]}
+            value={selectedId ?? ""}
+            disabled={Boolean(busy)}
+            onChange={(id) =>
+              setSelected((current) => ({ ...current, [need.id]: id || null }))
+            }
+          />
+        ) : (
+          <Txt>
+            {free.length
+              ? `Free at this time: ${names.map((item) => item.label).join(", ")}`
+              : "No one has said they are free at this time."}
+          </Txt>
+        )}
+      </View>
+    );
+  }
+
   return (
     <Page notice={message} onDismissNotice={() => setMessage("")}>
-      <Heading
-        eyebrow="WEEKLY COVERAGE APPROVAL"
-        title="Review the whole care week before assignments become shifts."
-        body="Build one weekly plan from real coverage gaps, publish it once, and let each assigned caregiver accept or decline their own slots."
+      <Summary
+        title={
+          loading && !roster
+            ? "Weekly plan"
+            : sent
+              ? controlSummary.pending
+                ? `Waiting for ${controlSummary.pending} ${controlSummary.pending === 1 ? "answer" : "answers"}`
+                : sent.status === "cancelled"
+                  ? "This plan was cancelled"
+                  : needsHelp && sent.status !== "closed"
+                    ? `${needsHelp} ${needsHelp === 1 ? "shift needs" : "shifts need"} someone`
+                    : "This week is sorted"
+              : planningNeeds.length
+                ? `${planningNeeds.length} ${planningNeeds.length === 1 ? "time needs" : "times need"} someone`
+                : nothingSetUp
+                  ? "Nothing to plan yet"
+                  : "This week is sorted"
+        }
+        detail={`${friendlyDay(weekStart)} to ${inSentence(friendlyDay(addLocalDateDays(weekStart, 6)))}`}
       />
 
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1 }}>
-          <Button
-            title="This week"
-            secondary={weekOffset !== 0}
-            onPress={() => setWeekOffset(0)}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button
-            title="Next week"
-            secondary={weekOffset !== 1}
-            onPress={() => setWeekOffset(1)}
-          />
-        </View>
-      </View>
-
-      {owner && (
-        <Button
-          title="Coverage insights"
-          secondary
-          icon="analytics-outline"
-          onPress={() => n.navigate("CoverageInsights")}
-        />
-      )}
-
-      <Card style={{ backgroundColor: C.deep, borderWidth: 0 }}>
-        <Text style={[S.eyebrow, { color: themeForeground("#E0C6E8") }]}>CARE WEEK</Text>
-        <Text style={[S.h2, { color: C.white }]}>
-          {weekStart} → {addLocalDateDays(weekStart, 6)}
-        </Text>
-        <Txt style={{ color: themeForeground("#E9DDED") }}>
-          {timezone} · Only real recurring-care gaps and open coverage windows
-          are included. Uncovered task due-times stay in task coordination.
-        </Txt>
-      </Card>
+      <Segments
+        options={[
+          { value: "0", label: "This week" },
+          { value: "1", label: "Next week" },
+        ]}
+        value={weekOffset === 1 ? "1" : "0"}
+        onChange={(value) => setWeekOffset(Number(value))}
+      />
 
       {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
-      {viewer && (
-        <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-          <Icon name="eye-outline" />
-          <Text style={S.h3}>Viewer access is read-only.</Text>
-          <Txt>
-            You can review published weekly coverage, but cannot create,
-            publish, accept, or decline assignments.
-          </Txt>
-        </Card>
+      {!owner && (
+        <Txt>
+          {viewer
+            ? "You can see the plan here. The caregivers make the changes."
+            : "The main caregiver makes the plan. You will be asked here when a shift is for you."}
+        </Txt>
       )}
 
-      <View style={{ gap: 9 }}>
-        <Button
-          title="Smart Coverage Planner"
-          secondary
-          icon="sparkles-outline"
-          onPress={() => n.navigate("SmartCoveragePlanner")}
-        />
-        <Button
-          title="Recurring care requirements"
-          secondary
-          icon="time-outline"
-          onPress={() => n.navigate("CareCoverageRequirements")}
-        />
-        <Button
-          title="Caregiver availability & schedule"
-          secondary
-          icon="calendar-outline"
-          onPress={() => n.navigate("CareSchedule")}
-        />
-      </View>
-
-      {loading ? (
-        <Card>
-          <ActivityIndicator color={C.purple} />
-          <Txt>Preparing this care week…</Txt>
-        </Card>
-      ) : selectedPlan && selectedPlan.status !== "draft" ? (
+      {loading && !roster ? (
+        <Loading>Getting this week ready…</Loading>
+      ) : sent ? (
         <>
-          <Section title="Published weekly plan" />
-          <Card style={{ backgroundColor: themeSurface(planStatusBackground(selectedPlan.status)) }}>
-            <View style={S.between}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={S.h2}>{planStatusLabel(selectedPlan.status)}</Text>
-                <Txt style={S.small}>
-                  {responseCounts.accepted} accepted · {responseCounts.pending} pending ·{" "}
-                  {responseCounts.openCoverage + responseCounts.declined} in Open Coverage
-                </Txt>
-              </View>
-              <Icon
-                name={
-                  selectedPlan.status === "closed"
-                    ? "shield-checkmark-outline"
-                    : "people-outline"
-                }
-                color={selectedPlan.status === "closed" ? "#2D7656" : C.purple}
-              />
-            </View>
-            {Boolean(selectedPlan.note) && <Txt>{selectedPlan.note}</Txt>}
-            {selectedPlan.approvalDeadlineAt && (
-              <Txt style={S.small}>
-                Response deadline ·{" "}
-                {new Date(selectedPlan.approvalDeadlineAt).toLocaleString()}
-                {selectedPlan.approvalDeadlineProcessedAt
-                  ? " · timeout check completed"
-                  : ""}
-              </Txt>
-            )}
-            {selectedPlan.status === "published" && approvalNudgeState && (
-              <View style={[S.row, { alignItems: "center" }]}>
-                <Icon
-                  name={
-                    approvalNudgeState.stage === "one_hour"
-                      ? "alarm-outline"
-                      : "notifications-outline"
-                  }
-                  color={
-                    approvalNudgeState.stage === "one_hour"
-                      ? C.rose
-                      : C.purple
-                  }
-                  size={18}
-                />
-                <Txt style={S.small}>{approvalNudgeState.label}</Txt>
-              </View>
-            )}
-          </Card>
-
-          {owner && selectedPlan.status === "published" && (
-            <>
-              <Section title="Owner approval control center" />
-              <Card style={{ backgroundColor: C.deep, borderWidth: 0 }}>
-                <View style={S.between}>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={[S.eyebrow, { color: themeForeground("#E0C6E8") }]}>
-                      APPROVAL RISK
-                    </Text>
-                    <Text style={[S.h2, { color: C.white }]}>
-                      {controlSummary.pending === 0
-                        ? "No approvals are waiting"
-                        : approvalNudgeState?.stage === "one_hour"
-                          ? "Final response window"
-                          : approvalNudgeState?.stage === "six_hours"
-                            ? "Reminder window active"
-                            : "Approvals in progress"}
-                    </Text>
-                    <Txt style={{ color: themeForeground("#E9DDED") }}>
-                      {controlSummary.pending} pending ·{" "}
-                      {controlSummary.timedOut} timed out ·{" "}
-                      {controlSummary.releasedEarly} released early ·{" "}
-                      {controlSummary.declined + controlSummary.openCoverage}{" "}
-                      moved to backup coverage
-                    </Txt>
-                  </View>
-                  <Icon
-                    name={
-                      approvalNudgeState?.stage === "one_hour"
-                        ? "warning-outline"
-                        : "shield-checkmark-outline"
-                    }
-                    color={
-                      approvalNudgeState?.stage === "one_hour"
-                        ? "#F6D3D3"
-                        : "#E0C6E8"
-                    }
-                    size={26}
-                  />
-                </View>
-              </Card>
-
-              <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-                <Card style={{ flex: 1, minWidth: 105 }}>
-                  <Text style={S.eyebrow}>ACCEPTED</Text>
-                  <Text style={S.h2}>{controlSummary.accepted}</Text>
-                  <Txt style={S.small}>Confirmed shifts</Txt>
-                </Card>
-                <Card style={{ flex: 1, minWidth: 105 }}>
-                  <Text style={S.eyebrow}>PENDING</Text>
-                  <Text style={S.h2}>{controlSummary.pending}</Text>
-                  <Txt style={S.small}>Need response</Txt>
-                </Card>
-                <Card style={{ flex: 1, minWidth: 105 }}>
-                  <Text style={S.eyebrow}>BACKUP</Text>
-                  <Text style={S.h2}>
-                    {controlSummary.declined + controlSummary.openCoverage}
-                  </Text>
-                  <Txt style={S.small}>Open Coverage</Txt>
-                </Card>
-                <Card style={{ flex: 1, minWidth: 105 }}>
-                  <Text style={S.eyebrow}>TIMED OUT</Text>
-                  <Text style={S.h2}>{controlSummary.timedOut}</Text>
-                  <Txt style={S.small}>Auto-released</Txt>
-                </Card>
-                <Card style={{ flex: 1, minWidth: 105 }}>
-                  <Text style={S.eyebrow}>RELEASED EARLY</Text>
-                  <Text style={S.h2}>{controlSummary.releasedEarly}</Text>
-                  <Txt style={S.small}>Owner override</Txt>
-                </Card>
-              </View>
-            </>
+          {Boolean(sent.note) && (
+            <Text style={[S.body, { color: C.ink }]}>{sent.note}</Text>
           )}
-
-          {selectedPlanSlots.map((slot) => {
-            const assigned = slot.caregiverId
-              ? memberMap.get(slot.caregiverId)
-              : null;
-            const mine =
-              slot.status === "pending" &&
-              slot.caregiverId === currentUserId &&
-              !viewer;
-            const backupRequest = slot.coverageRequestId
-              ? requestMap.get(slot.coverageRequestId) ?? null
-              : null;
-            const commandParticipants = slot.coverageRequestId
-              ? commandCenterByRequest[slot.coverageRequestId] ?? []
-              : [];
-            const currentEscalationStage = backupRequest
-              ? coverageEscalationStage(
-                  backupRequest,
-                  new Date(clockMs),
-                )
-              : 0;
-
-            return (
-              <Card key={slot.id}>
-                <View style={S.between}>
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Text style={S.eyebrow}>
-                      {slot.sourceType === "coverage_requirement"
-                        ? "RECURRING CARE"
-                        : "OPEN COVERAGE"}
-                    </Text>
-                    <Text style={S.h2}>{slot.label}</Text>
-                  </View>
-                  <View
-                    style={[
-                      S.pill,
-                      { backgroundColor: themeSurface(slotStatusBackground(slot.status)) },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        S.small,
-                        { color: slotStatusColor(slot.status) },
-                      ]}
-                    >
-                      {slotStatusLabel(slot.status)}
-                    </Text>
-                  </View>
-                </View>
-
-                <Txt style={S.small}>
-                  {new Date(slot.startsAt).toLocaleString()} →{" "}
-                  {new Date(slot.endsAt).toLocaleString()}
-                </Txt>
-                <Txt>
-                  {assigned
-                    ? "Assigned to " +
-                      (assigned.isCurrentUser
-                        ? (assigned.displayName || "Me") + " (me)"
-                        : assigned.displayName || "Caregiver")
-                    : "No caregiver assigned"}
-                </Txt>
-
-                {Boolean(slot.responseNote) && !slot.ownerReleasedAt && (
-                  <Txt style={S.small}>Response note · {slot.responseNote}</Txt>
-                )}
-                {slot.ownerReleasedAt && (
-                  <Card style={{ backgroundColor: C.redBg }}>
-                    <View style={S.row}>
-                      <Icon name="flash-outline" color={C.rose} size={18} />
-                      <Text style={[S.h3, { color: C.rose }]}>
-                        Owner released this slot to backups early
-                      </Text>
-                    </View>
-                    <Txt style={S.small}>
-                      Released · {new Date(slot.ownerReleasedAt).toLocaleString()}
-                    </Txt>
-                    {Boolean(slot.ownerReleaseNote) && (
-                      <Txt style={S.small}>
-                        Owner note · {slot.ownerReleaseNote}
-                      </Txt>
-                    )}
-                  </Card>
-                )}
-                {slot.timedOutAt && (
-                  <Txt style={S.small}>
-                    Approval timed out ·{" "}
-                    {new Date(slot.timedOutAt).toLocaleString()}
-                  </Txt>
-                )}
-
-                {owner && slot.status === "pending" && (
-                  <Card style={{ backgroundColor: themeBackground("#F7F1F8") }}>
-                    <View style={S.between}>
-                      <View style={{ flex: 1, gap: 3 }}>
-                        <Text style={S.h3}>Owner approval controls</Text>
-                        <Txt style={S.small}>
-                          6h reminder ·{" "}
-                          {slot.approvalNudge6hAt
-                            ? "sent " +
-                              new Date(
-                                slot.approvalNudge6hAt,
-                              ).toLocaleString()
-                            : "not sent yet"}
-                        </Txt>
-                        <Txt style={S.small}>
-                          1h reminder ·{" "}
-                          {slot.approvalNudge1hAt
-                            ? "sent " +
-                              new Date(
-                                slot.approvalNudge1hAt,
-                              ).toLocaleString()
-                            : "not sent yet"}
-                        </Txt>
-                      </View>
-                      <Icon name="options-outline" color={C.purple} />
-                    </View>
-
-                    <Button
-                      title={
-                        reassignLoading && reassignSlotId === slot.id
-                          ? "Checking safe caregivers…"
-                          : reassignSlotId === slot.id
-                            ? "Close reassignment"
-                            : "Reassign before deadline"
-                      }
-                      secondary
-                      disabled={Boolean(busy) || reassignLoading}
-                      icon="swap-horizontal-outline"
-                      onPress={() => void openReassignment(slot)}
-                    />
-
-                    {reassignSlotId === slot.id &&
-                      !reassignLoading &&
-                      reassignCandidates.map((candidate) => {
-                        const key = slot.id + ":" + candidate.userId;
-                        const confirming = pendingReassignKey === key;
-
-                        return (
-                          <Card
-                            key={candidate.userId}
-                            style={{ backgroundColor: themeBackground(C.white) }}
-                          >
-                            <View style={S.between}>
-                              <View style={{ flex: 1, gap: 2 }}>
-                                <Text style={S.h3}>
-                                  {candidate.displayName}
-                                </Text>
-                                <Txt style={S.small}>
-                                  {coverageBackupFitLabel(candidate.fit)}
-                                </Txt>
-                              </View>
-                              <Icon
-                                name={
-                                  candidate.fit === "preferred"
-                                    ? "star-outline"
-                                    : "checkmark-circle-outline"
-                                }
-                                color={C.purple}
-                              />
-                            </View>
-                            <Button
-                              title={
-                                busy === "reassign:" + slot.id
-                                  ? "Reassigning…"
-                                  : confirming
-                                    ? "Confirm reassignment"
-                                    : "Reassign to " + candidate.displayName
-                              }
-                              disabled={Boolean(busy)}
-                              onPress={() => void reassign(slot, candidate)}
-                            />
-                          </Card>
-                        );
-                      })}
-
-                    <Card style={{ backgroundColor: C.redBg }}>
-                      <View style={S.row}>
-                        <Icon name="flash-outline" color={C.rose} />
-                        <View style={{ flex: 1, gap: 2 }}>
-                          <Text style={[S.h3, { color: C.rose }]}>
-                            Emergency owner override
-                          </Text>
-                          <Txt style={S.small}>
-                            Stop waiting on this caregiver and open this exact
-                            slot to backup caregivers immediately. The action
-                            is recorded in the care audit trail.
-                          </Txt>
-                        </View>
-                      </View>
-
-                      {pendingReleaseId === slot.id && (
-                        <>
-                          <Field
-                            label="Owner release note · optional"
-                            value={releaseNotes[slot.id] ?? ""}
-                            onChange={(value) =>
-                              setReleaseNotes((current) => ({
-                                ...current,
-                                [slot.id]: value.slice(0, 500),
-                              }))
-                            }
-                            multiline
-                          />
-                          <Txt style={S.small}>
-                            This releases the current caregiver from this
-                            pending approval and suppresses them from the new
-                            backup request.
-                          </Txt>
-                        </>
-                      )}
-
-                      <Button
-                        title={
-                          busy === "release:" + slot.id
-                            ? "Opening backup coverage…"
-                            : pendingReleaseId === slot.id
-                              ? "Confirm release to backups"
-                              : "Release to backups now"
-                        }
-                        secondary
-                        disabled={
-                          Boolean(busy) ||
-                          approvalNudgeState?.stage === "expired" ||
-                          Boolean(selectedPlan.approvalDeadlineProcessedAt)
-                        }
-                        icon="megaphone-outline"
-                        onPress={() => void releaseToBackups(slot)}
-                      />
-
-                      {pendingReleaseId === slot.id && !busy && (
-                        <Button
-                          title="Cancel emergency release"
-                          secondary
-                          onPress={() => {
-                            setPendingReleaseId(null);
-                            setMessage("");
-                          }}
-                        />
-                      )}
-                    </Card>
-                  </Card>
-                )}
-
-                {mine && (
-                  <Card style={{ backgroundColor: themeBackground("#F7F1F8") }}>
-                    <Text style={S.h3}>Your response</Text>
-                    <Txt>
-                      Accept only if you can take this entire coverage window.
-                      Declining moves the slot into Open Coverage automatically.
-                    </Txt>
-                    {selectedPlan.approvalDeadlineAt && (
-                      <>
-                        <Txt style={S.small}>
-                          Respond by{" "}
-                          {new Date(
-                            selectedPlan.approvalDeadlineAt,
-                          ).toLocaleString()}. If no response arrives by then,
-                          this reservation is released to backup caregivers.
-                        </Txt>
-                        <Txt style={S.small}>
-                          Automatic reminders are sent while this slot is still
-                          pending at 6 hours and 1 hour before the cutoff.
-                        </Txt>
-                      </>
-                    )}
-                    <Field
-                      label="Optional response note"
-                      value={responseNotes[slot.id] ?? ""}
-                      onChange={(value) =>
-                        setResponseNotes((current) => ({
-                          ...current,
-                          [slot.id]: value.slice(0, 2000),
-                        }))
-                      }
-                      multiline
-                    />
-                    <Button
-                      title={
-                        busy === "response:" + slot.id
-                          ? "Saving response…"
-                          : "Accept coverage"
-                      }
-                      disabled={Boolean(busy)}
-                      icon="checkmark-circle-outline"
-                      onPress={() => void respond(slot, "accepted")}
-                    />
-                    <Button
-                      title={
-                        pendingDeclineId === slot.id
-                          ? "Confirm decline"
-                          : "Decline coverage"
-                      }
-                      secondary
-                      disabled={Boolean(busy)}
-                      onPress={() => void respond(slot, "declined")}
-                    />
-                  </Card>
-                )}
-
-                {owner && backupRequest && (
-                  <Card
-                    style={{
-                      backgroundColor: themeSurface(backupRequest.status === "filled" ? "#EAF4EF" : "#F7F1F8"),
-                    }}
-                  >
-                    <View style={S.between}>
-                      <View style={{ flex: 1, gap: 3 }}>
-                        <Text style={S.eyebrow}>
-                          BACKUP RESPONSE COMMAND CENTER
-                        </Text>
-                        <Text style={S.h3}>
-                          {backupRequest.status === "filled"
-                            ? "Coverage secured"
-                            : backupRequest.status === "cancelled"
-                              ? "Backup request closed"
-                              : coverageEscalationLabel(
-                                  currentEscalationStage,
-                                )}
-                        </Text>
-                        <Txt style={S.small}>
-                          {coverageWindowCountdownLabel(
-                            backupRequest,
-                            new Date(clockMs),
-                          )}
-                        </Txt>
-                      </View>
-                      <Icon
-                        name={
-                          backupRequest.status === "filled"
-                            ? "shield-checkmark-outline"
-                            : currentEscalationStage === 3
-                              ? "alarm-outline"
-                              : "radio-outline"
-                        }
-                        color={
-                          backupRequest.status === "filled"
-                            ? C.green
-                            : currentEscalationStage === 3
-                              ? C.rose
-                              : C.purple
-                        }
-                      />
-                    </View>
-
-                    <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-                      <View style={[S.pill, { backgroundColor: themeBackground(C.white) }]}>
-                        <Txt style={S.small}>
-                          {commandParticipants.filter(
-                            (item) => item.firstNotifiedAt,
-                          ).length} notified
-                        </Txt>
-                      </View>
-                      <View style={[S.pill, { backgroundColor: themeBackground(C.white) }]}>
-                        <Txt style={S.small}>
-                          {commandParticipants.filter(
-                            (item) => item.response === "declined",
-                          ).length} declined
-                        </Txt>
-                      </View>
-                      <View style={[S.pill, { backgroundColor: themeBackground(C.white) }]}>
-                        <Txt style={S.small}>
-                          {commandParticipants.filter(
-                            (item) => item.isClaimed,
-                          ).length} secured
-                        </Txt>
-                      </View>
-                    </View>
-
-                    {!commandParticipants.length ? (
-                      <Txt style={S.small}>
-                        No backup caregiver activity has been recorded yet.
-                        The live escalation engine will add contacts here as
-                        notifications are sent.
-                      </Txt>
-                    ) : (
-                      commandParticipants.map((participant) => (
-                        <Card
-                          key={participant.userId}
-                          style={{ backgroundColor: themeBackground(C.white) }}
-                        >
-                          <View style={S.between}>
-                            <View style={{ flex: 1, gap: 2 }}>
-                              <Text style={S.h3}>
-                                {participant.displayName}
-                              </Text>
-                              <Txt style={S.small}>
-                                {participant.isClaimed
-                                  ? "Secured coverage"
-                                  : participant.response === "declined"
-                                    ? "Declined"
-                                    : participant.response === "accepted"
-                                      ? "Accepted"
-                                      : participant.firstNotifiedAt
-                                        ? "Notified · awaiting response"
-                                        : "Backup activity recorded"}
-                              </Txt>
-                            </View>
-                            <Icon
-                              name={
-                                participant.isClaimed
-                                  ? "checkmark-circle-outline"
-                                  : participant.response === "declined"
-                                    ? "close-circle-outline"
-                                    : "notifications-outline"
-                              }
-                              color={
-                                participant.isClaimed
-                                  ? C.green
-                                  : participant.response === "declined"
-                                    ? C.rose
-                                    : C.purple
-                              }
-                            />
-                          </View>
-
-                          {participant.firstNotifiedAt && (
-                            <Txt style={S.small}>
-                              First notified ·{" "}
-                              {new Date(
-                                participant.firstNotifiedAt,
-                              ).toLocaleString()}
-                              {participant.notificationCount > 1
-                                ? " · " +
-                                  participant.notificationCount +
-                                  " notifications"
-                                : ""}
-                            </Txt>
-                          )}
-
-                          {participant.highestEscalationStage && (
-                            <Txt style={S.small}>
-                              Highest escalation reached · Stage{" "}
-                              {participant.highestEscalationStage}
-                            </Txt>
-                          )}
-
-                          {participant.respondedAt && (
-                            <Txt style={S.small}>
-                              Responded ·{" "}
-                              {new Date(
-                                participant.respondedAt,
-                              ).toLocaleString()}
-                            </Txt>
-                          )}
-
-                          {participant.isClaimed &&
-                            participant.claimedAt && (
-                              <Txt style={S.small}>
-                                Coverage secured ·{" "}
-                                {new Date(
-                                  participant.claimedAt,
-                                ).toLocaleString()}
-                              </Txt>
-                            )}
-
-                          {Boolean(participant.responseNote) && (
-                            <Txt style={S.small}>
-                              Response note · {participant.responseNote}
-                            </Txt>
-                          )}
-                        </Card>
-                      ))
-                    )}
-                  </Card>
-                )}
-
-                {(slot.status === "declined" ||
-                  slot.status === "open_coverage") && (
-                  <Button
-                    title="Open Coverage board"
-                    secondary
-                    icon="megaphone-outline"
-                    onPress={() => n.navigate("CareCoverageRequests")}
-                  />
-                )}
-              </Card>
-            );
-          })}
+          {sent.status === "published" && sent.approvalDeadlineAt && controlSummary.pending > 0 && (
+            <Txt>
+              {approvalNudgeState?.stage === "expired"
+                ? "The time to answer has passed."
+                : `People have until ${inSentence(friendlyDateTime(sent.approvalDeadlineAt))} to answer.`}
+            </Txt>
+          )}
+          <List>{selectedPlanSlots.map(slotRow)}</List>
+          <Txt>
+            {[
+              `${controlSummary.accepted} said yes`,
+              needsHelp ? `${needsHelp} went to the care team` : "",
+              controlSummary.timedOut ? `${controlSummary.timedOut} had no answer in time` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Txt>
         </>
+      ) : nothingSetUp ? (
+        <>
+          <Empty
+            title="Tell the app when someone must be there."
+            detail="Then you can choose a person for each time of the week."
+          />
+          {!viewer && (
+            <Button
+              title="Add a time"
+              icon="add"
+              onPress={() => n.navigate("CareCoverageRequirements")}
+            />
+          )}
+        </>
+      ) : !planningNeeds.length ? (
+        <Empty
+          title="Someone is planned for every time."
+          detail="There is nothing to send for this week."
+        />
       ) : (
         <>
-          <Section title={owner ? "Owner review" : "Coverage preview"} />
-
-          {nothingSetUp ? (
-            <Card>
-              <Icon name="calendar-outline" />
-              <Text style={S.h3}>No care times are set up for this week.</Text>
-              <Txt>
-                Add the times when someone needs to be there. You can then plan
-                who covers each one.
-              </Txt>
-              {!viewer && (
-                <Button
-                  title="Add care times"
-                  onPress={() => n.navigate("CareCoverageRequirements")}
-                />
-              )}
-            </Card>
-          ) : !planningNeeds.length ? (
-            <Card style={{ backgroundColor: themeBackground("#EAF4EF") }}>
-              <Icon name="shield-checkmark-outline" color={themeForeground("#2D7656")} />
-              <Text style={S.h3}>No weekly coverage gaps need approval.</Text>
-              <Txt>
-                Recurring required-care windows and open coverage needs are
-                already covered for this week.
-              </Txt>
-            </Card>
-          ) : (
+          {owner && <GroupTitle>Who should come?</GroupTitle>}
+          <List>{planningNeeds.map(needRow)}</List>
+          {owner && (
             <>
-              <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-                <Card style={{ flex: 1, minWidth: 105 }}>
-                  <Text style={S.eyebrow}>SLOTS</Text>
-                  <Text style={S.h2}>{planningNeeds.length}</Text>
-                  <Txt style={S.small}>Need review</Txt>
-                </Card>
-                <Card style={{ flex: 1, minWidth: 105 }}>
-                  <Text style={S.eyebrow}>ASSIGNED</Text>
-                  <Text style={S.h2}>{readyCount}</Text>
-                  <Txt style={S.small}>Recorded match</Txt>
-                </Card>
-                <Card style={{ flex: 1, minWidth: 105 }}>
-                  <Text style={S.eyebrow}>OPEN</Text>
-                  <Text style={S.h2}>{unassignedCount}</Text>
-                  <Txt style={S.small}>Will need backup</Txt>
-                </Card>
-              </View>
-
-              {owner && (
-                <>
-                  <Field
-                    label="Weekly plan note · optional"
-                    value={planNote}
-                    onChange={(value) => setPlanNote(value.slice(0, 2000))}
-                    multiline
-                  />
-                  <Card style={{ backgroundColor: themeBackground("#F7F1F8") }}>
-                    <Icon name="timer-outline" />
-                    <Text style={S.h3}>Caregiver response deadline</Text>
-                    <Txt>
-                      Pending caregiver reservations automatically leave the
-                      reserved state at this cutoff, move into Open Coverage,
-                      notify backups, and join the existing escalation engine.
-                    </Txt>
-                    <View style={{ flexDirection: "row", gap: 10 }}>
-                      <View style={{ flex: 1 }}>
-                        <Field
-                          label="Deadline date · YYYY-MM-DD"
-                          value={deadlineDate}
-                          onChange={(value) =>
-                            setDeadlineDate(value.slice(0, 10))
-                          }
-                        />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Field
-                          label="Time · HH:MM"
-                          value={deadlineTime}
-                          onChange={(value) =>
-                            setDeadlineTime(value.slice(0, 5))
-                          }
-                        />
-                      </View>
-                    </View>
-                    <Txt style={S.small}>
-                      The suggested cutoff leaves time for backup coverage
-                      before the earliest assigned slot whenever possible.
-                      Caregivers who are still pending receive automatic
-                      reminders at 6 hours and 1 hour before the cutoff.
-                    </Txt>
-                  </Card>
-                </>
+              {readyCount > 0 && (
+                <FormPart title="Answer by">
+                  <Side>
+                    <DayField value={deadlineDate} onChange={setDeadlineDate} />
+                    <TimeField value={deadlineTime} onChange={setDeadlineTime} />
+                  </Side>
+                  <Txt>If someone does not answer by then, the care team is asked instead.</Txt>
+                </FormPart>
               )}
-
-              {planningNeeds.map((need: SmartCoverageNeed) => {
-                const selectedId = Object.prototype.hasOwnProperty.call(
-                  selected,
-                  need.id,
-                )
-                  ? selected[need.id]
-                  : need.recommendedUserId;
-
-                return (
-                  <Card key={need.id}>
-                    <Text style={S.eyebrow}>
-                      {need.source === "coverage_requirement"
-                        ? "RECURRING CARE GAP"
-                        : "OPEN COVERAGE WINDOW"}
-                    </Text>
-                    <Text style={S.h2}>{need.label}</Text>
-                    <Txt style={S.small}>
-                      {new Date(need.startsAt).toLocaleString()} →{" "}
-                      {new Date(need.endsAt).toLocaleString()}
-                    </Txt>
-                    {Boolean(need.note) && <Txt>{need.note}</Txt>}
-
-                    <Text style={S.h3}>Planned caregiver</Text>
-
-                    {owner && (
-                      <Pressable
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: selectedId === null }}
-                        onPress={() =>
-                          setSelected((current) => ({
-                            ...current,
-                            [need.id]: null,
-                          }))
-                        }
-                        style={[
-                          S.card,
-                          {
-                            padding: 12,
-                            borderColor:
-                              selectedId === null ? C.purple : C.line,
-                            backgroundColor: themeSurface(selectedId === null ? "#F7F1F8" : C.white),
-                          },
-                        ]}
-                      >
-                        <View style={S.row}>
-                          <Icon
-                            name={
-                              selectedId === null
-                                ? "checkmark-circle"
-                                : "ellipse-outline"
-                            }
-                            color={selectedId === null ? C.purple : C.muted}
-                            size={19}
-                          />
-                          <View style={{ flex: 1 }}>
-                            <Text style={S.h3}>Leave unassigned</Text>
-                            <Txt style={S.small}>
-                              Publishing will move this exact slot to Open
-                              Coverage.
-                            </Txt>
-                          </View>
-                        </View>
-                      </Pressable>
-                    )}
-
-                    {need.candidates
-                      .filter((candidate) => candidate.assignable)
-                      .slice(0, 6)
-                      .map((candidate) => {
-                        const chosen = selectedId === candidate.userId;
-                        return (
-                          <Pressable
-                            key={candidate.userId}
-                            accessibilityRole={owner ? "radio" : undefined}
-                            accessibilityState={
-                              owner ? { selected: chosen } : undefined
-                            }
-                            disabled={!owner}
-                            onPress={() =>
-                              setSelected((current) => ({
-                                ...current,
-                                [need.id]: candidate.userId,
-                              }))
-                            }
-                            style={[
-                              S.card,
-                              {
-                                padding: 12,
-                                borderColor: chosen ? C.purple : C.line,
-                                backgroundColor: themeSurface(chosen ? "#F7F1F8" : C.white),
-                              },
-                            ]}
-                          >
-                            <View style={S.between}>
-                              <View style={[S.row, { flex: 1 }]}>
-                                {owner && (
-                                  <Icon
-                                    name={
-                                      chosen
-                                        ? "checkmark-circle"
-                                        : "ellipse-outline"
-                                    }
-                                    color={chosen ? C.purple : C.muted}
-                                    size={19}
-                                  />
-                                )}
-                                <Text style={S.h3}>
-                                  {candidate.displayName}
-                                  {candidate.isCurrentUser ? " (me)" : ""}
-                                </Text>
-                              </View>
-                              <View
-                                style={[
-                                  S.pill,
-                                  {
-                                    backgroundColor: themeSurface(candidate.fit === "preferred" ? "#EAF4EF" : C.lavender),
-                                  },
-                                ]}
-                              >
-                                <Text style={S.small}>
-                                  {coverageBackupFitLabel(candidate.fit)}
-                                </Text>
-                              </View>
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-
-                    {!need.candidates.some(
-                      (candidate) => candidate.assignable,
-                    ) && (
-                      <Card style={{ backgroundColor: themeBackground("#FFF1E5") }}>
-                        <Txt>
-                          No caregiver has recorded Preferred or Available time
-                          for this entire slot. It can still be published to
-                          Open Coverage.
-                        </Txt>
-                      </Card>
-                    )}
-                  </Card>
-                );
-              })}
-
-              {owner && (
-                <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-                  <Text style={S.h3}>
-                    {selectedPlan?.status === "draft"
-                      ? "Draft saved"
-                      : "Draft not saved yet"}
-                  </Text>
-                  <Txt>
-                    Saving does not notify caregivers. Publishing sends the
-                    approval requests and moves unassigned slots into Open
-                    Coverage. Any unanswered assigned slot is automatically
-                    released at the response deadline.
-                  </Txt>
-                  <Button
-                    title={
-                      busy === "save"
-                        ? "Saving weekly draft…"
-                        : selectedPlan?.status === "draft"
-                          ? "Update weekly draft"
-                          : "Save weekly draft"
-                    }
-                    disabled={Boolean(busy)}
-                    icon="save-outline"
-                    onPress={() => void saveDraft()}
-                  />
-                  {selectedPlan?.status === "draft" && (
-                    <Button
-                      title={
-                        busy === "publish"
-                          ? "Publishing week…"
-                          : "Publish weekly coverage plan"
-                      }
-                      disabled={Boolean(busy)}
-                      icon="send-outline"
-                      onPress={() => void publishPlan()}
-                    />
-                  )}
-                </Card>
-              )}
+              <MoreOptions title="Add a note" open={Boolean(selectedPlan?.note)}>
+                <Field
+                  label="Note for everyone"
+                  value={planNote}
+                  onChange={(value) => setPlanNote(value.slice(0, 2000))}
+                  multiline
+                />
+              </MoreOptions>
+              <Button
+                title={busy === "publish" ? "Sending…" : "Send the plan"}
+                icon="send-outline"
+                disabled={Boolean(busy)}
+                onPress={() => void publishPlan()}
+              />
+              <LinkButton
+                title={
+                  busy === "save"
+                    ? "Saving…"
+                    : selectedPlan
+                      ? "Save changes, send later"
+                      : "Save it and send later"
+                }
+                disabled={Boolean(busy)}
+                onPress={() => void saveDraft()}
+              />
             </>
           )}
         </>
       )}
 
-      <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-        <Icon name="information-circle-outline" />
-        <Text style={S.h3}>Family coordination, not emergency monitoring.</Text>
-        <Txt>
-          A published plan records intended caregiver coverage. Caregivers
-          still need to accept their assigned slots. Unanswered approvals are
-          released to Open Coverage at the configured deadline, but EnVizion
-          cannot verify physical presence until the normal shift check-in
-          workflow is used.
-        </Txt>
-      </Card>
+      <List>
+        <ListRow left={<RowIcon name="calendar-outline" />} title="See the schedule" onPress={() => n.navigate("CareSchedule")} />
+        <ListRow left={<RowIcon name="repeat-outline" />} title="Times that need someone" onPress={() => n.navigate("CareCoverageRequirements")} />
+        <ListRow left={<RowIcon name="sparkles-outline" />} title="Find someone for a gap" onPress={() => n.navigate("SmartCoveragePlanner")} />
+        {owner && (
+          <ListRow left={<RowIcon name="bar-chart-outline" />} title="How well shifts were filled" onPress={() => n.navigate("CoverageInsights")} />
+        )}
+      </List>
+      <Txt style={S.small}>
+        This is a plan. It cannot tell you for certain that someone is there.
+      </Txt>
     </Page>
   );
 }

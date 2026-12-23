@@ -89,7 +89,7 @@ test("coverage request duration stays caregiver friendly", () => {
   );
 
   assert.equal(coverageRequestDurationMinutes(item), 165);
-  assert.equal(coverageRequestDurationLabel(165), "2h 45m");
+  assert.equal(coverageRequestDurationLabel(165), "2 hours 45 min");
   assert.equal(coverageRequestDurationLabel(45), "45 min");
 });
 
@@ -199,7 +199,7 @@ test("coverage countdown explains upcoming and active backup windows", () => {
       request("upcoming", "open", "2026-09-23T11:30:00.000Z", "2026-09-23T13:00:00.000Z"),
       now,
     ),
-    "Starts in 1h 30m",
+    "Starts in 1 hour 30 min",
   );
 
   assert.equal(
@@ -207,6 +207,6 @@ test("coverage countdown explains upcoming and active backup windows", () => {
       request("active", "open", "2026-09-23T09:00:00.000Z", "2026-09-23T11:15:00.000Z"),
       now,
     ),
-    "Coverage active · 1h 15m remaining",
+    "Coverage active · 1 hour 15 min remaining",
   );
 });
