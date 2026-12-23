@@ -417,7 +417,7 @@ function SignedInNavigation() {
           <Stack.Screen
             name="CareTasks"
             component={themedScreen(CareTasksScreen)}
-            options={{ title: "Care tasks & shared care plan" }}
+            options={{ title: "Care tasks" }}
           />
           <Stack.Screen
             name="CareShiftBoard"
@@ -432,7 +432,7 @@ function SignedInNavigation() {
           <Stack.Screen
             name="CareSchedule"
             component={themedScreen(CareScheduleScreen)}
-            options={{ title: "Caregiver availability & schedule" }}
+            options={{ title: "Schedule" }}
           />
           <Stack.Screen
             name="CareAnalytics"
