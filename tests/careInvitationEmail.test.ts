@@ -32,6 +32,6 @@ test("reminders and re-invitations request email without falsely claiming delive
   assert.match(reinvite, /emailRequested \}/);
   assert.match(backend, /return true; \/\/ Request accepted, inbox delivery not independently verified/);
   assert.match(client, /emailRequested: boolean/);
-  assert.match(ui, /but we could not send an email/);
-  assert.match(ui, /They need to sign in and accept within 14 days/);
+  assert.match(ui, /but email was unavailable/);
+  assert.match(ui, /They must still accept the care invitation/);
 });
