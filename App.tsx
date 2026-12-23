@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   AccessibilityInfo,
-  Image,
   Platform,
   Pressable,
   Text,
@@ -24,6 +23,7 @@ import {
 import { Lora_500Medium } from "@expo-google-fonts/lora";
 import { AuthProvider, AuthScreen, PasswordRecoveryScreen, useAuth } from "./src/auth";
 import { withStartupTimeout } from "./src/startupTimeout";
+import { StartupMark } from "./src/WorkspaceCover";
 import { CareProvider, useCare } from "./src/store";
 import { ProfileAvatarProvider } from "./src/profileAvatar";
 import { ProfileDashboardScreen } from "./src/screens/ProfileDashboardScreen";
@@ -304,29 +304,6 @@ function useReducedMotion(): boolean | null {
   return reduced;
 }
 
-function LoadingState({ message = "Preparing your care companion…" }: { message?: string }) {
-  return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: C.paper,
-      }}
-    >
-      <Image
-        source={require("./assets/envizion-original.png")}
-        resizeMode="contain"
-        accessibilityLabel="EnVizion Life"
-        style={{ width: 220, height: 140, maxWidth: "80%" }}
-      />
-      <Text accessibilityLiveRegion="polite" style={{ marginTop: 16, color: C.deep, fontSize: 14, textAlign: "center" }}>
-        {message}
-      </Text>
-    </View>
-  );
-}
-
 function SignedInApp() {
   return (
     <NotificationsProvider>
@@ -342,9 +319,22 @@ function SignedInApp() {
 function SignedInNavigation() {
   const reducedMotion = React.useContext(ReducedMotion);
   const { dark } = useAppearance();
-  const { state } = useCare();
+  const { state, initialInvite, openHandover, syncStatus, refresh } = useCare();
+  const workspace = state.careRecipientId
+    ? state.careRecipientId + "/" + state.accessRole
+    : initialInvite?.careRecipientId ?? "onboarding";
   return (
-    <NavigationContainer
+    <>
+      {syncStatus === "stale" && (
+        <Pressable accessibilityRole="button" onPress={() => void refresh()}
+          style={{ padding: 12, backgroundColor: C.lavender }}>
+          <Text accessibilityLiveRegion="polite" style={{ color: C.deep, textAlign: "center" }}>
+            Showing the last synced records. Tap to retry.
+          </Text>
+        </Pressable>
+      )}
+      <NavigationContainer key={workspace}
+        initialState={openHandover ? { index: 1, routes: [{ name: "Main" }, { name: "AdvocateHandover" }] } : undefined}
         theme={{
           ...(dark ? DarkTheme : DefaultTheme),
           colors: {
@@ -359,7 +349,7 @@ function SignedInNavigation() {
       >
         <Stack.Navigator
           {...stackMotion}
-          initialRouteName="Onboarding"
+          initialRouteName={state.hydrated ? "Main" : "Onboarding"}
           screenOptions={{
             headerStyle: { backgroundColor: C.paper },
             headerShadowVisible: false,
@@ -688,7 +678,8 @@ function SignedInNavigation() {
             </>
           )}
         </Stack.Navigator>
-      </NavigationContainer>
+        </NavigationContainer>
+    </>
   );
 }
 
@@ -856,7 +847,7 @@ function StaffSignedInApp() {
 function AuthGate() {
   const { session, loading, recoveryMode, startupError, retryStartup, signOut } = useAuth();
   const [staff, setStaff] = useState<StaffMembership | null>(null);
-  const [checkingStaff, setCheckingStaff] = useState(true);
+  const [verifiedAccount, setVerifiedAccount] = useState<string | null>(null);
   const [staffError, setStaffError] = useState("");
   const [staffRetry, setStaffRetry] = useState(0);
 
@@ -866,13 +857,13 @@ function AuthGate() {
     if (!session) {
       setStaff(null);
       setStaffError("");
-      setCheckingStaff(false);
+      setVerifiedAccount(null);
       return () => {
         active = false;
       };
     }
 
-    setCheckingStaff(true);
+    setVerifiedAccount(null);
     setStaffError("");
 
     withStartupTimeout(
@@ -894,7 +885,7 @@ function AuthGate() {
         );
       })
       .finally(() => {
-        if (active) setCheckingStaff(false);
+        if (active) setVerifiedAccount(session.user.id);
       });
 
     return () => {
@@ -902,7 +893,7 @@ function AuthGate() {
     };
   }, [session?.user.id, staffRetry]);
 
-  if (loading) return <LoadingState message="Checking your account…" />;
+  if (loading) return <StartupMark />;
 
   if (startupError) {
     return (
@@ -945,7 +936,7 @@ function AuthGate() {
 
   if (session && recoveryMode) return <PasswordRecoveryScreen />;
   if (!session) return <AuthScreen />;
-  if (checkingStaff) return <LoadingState message="Checking workspace access…" />;
+  if (verifiedAccount !== session.user.id) return <StartupMark />;
 
   if (staffError) {
     return (
@@ -1008,10 +999,10 @@ function AuthGate() {
     );
   }
 
-  if (staff) return <StaffSignedInApp />;
+  if (staff) return <StaffSignedInApp key={session.user.id} />;
 
   return (
-    <ProfileAvatarProvider>
+    <ProfileAvatarProvider key={session.user.id}>
       <PilotConsentGate>
         <SignedInApp />
       </PilotConsentGate>
@@ -1038,7 +1029,7 @@ function AppShell() {
 
   const fontsReady = loaded || Boolean(error) || fontsTimedOut;
 
-  if (!fontsReady || !ready) return <LoadingState message="Loading app resources…" />;
+  if (!fontsReady || !ready) return <StartupMark />;
 
   return (
     <SafeAreaProvider>
@@ -1059,9 +1050,7 @@ function AppShell() {
         >
           <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
             <ReducedMotion.Provider value={reducedMotion ?? true}>
-              <AuthProvider>
-                <AuthGate />
-              </AuthProvider>
+              <AuthGate />
             </ReducedMotion.Provider>
           </SafeAreaView>
         </View>
@@ -1071,5 +1060,5 @@ function AppShell() {
 }
 
 export default function App() {
-  return <AppearanceProvider><AppShell /></AppearanceProvider>;
+  return <AppearanceProvider><AuthProvider><AppShell /></AuthProvider></AppearanceProvider>;
 }

@@ -33,7 +33,12 @@ test("care provider exposes reconnect-aware sync state", () => {
   const store = source("src/store.tsx");
   assert.match(store, /syncStatus/);
   assert.match(store, /lastSyncedAt/);
-  assert.match(store, /AppState\.addEventListener/);
+  const gate = source("src/PilotConsentGate.tsx");
+  assert.match(gate, /AppState\.addEventListener/);
+  assert.match(gate, /if \(next === "active"\) void refresh\(\)/);
+  assert.match(store, /useConsentRevision\(\)/);
+  assert.match(store, /if \(consent !== null\) void load\(/);
+  assert.doesNotMatch(store, /AppState\.addEventListener/);
 });
 
 test("privacy center exposes session revocation and minimized diagnostics", () => {

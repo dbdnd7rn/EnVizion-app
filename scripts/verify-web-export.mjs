@@ -55,6 +55,18 @@ if (!manifest.icons?.some((icon) => icon.src === "/icons/envizion-app-icon.png")
 }
 
 const files = walk(dist);
+const servingConfig = path.join(dist, "serve.json");
+if (!fs.existsSync(servingConfig) ||
+    fs.readFileSync(servingConfig, "utf8") !== fs.readFileSync(path.join(root, "serve.json"), "utf8")) {
+  fail("The web export is missing the current cache policy.");
+}
+for (const file of files) {
+  const relative = path.relative(dist, file).split(path.sep).join("/");
+  if (/^(_expo\/static\/js\/web\/.*-.*\.js|assets\/.*\..*\.(png|ttf))$/.test(relative) &&
+      !/[.-][a-f0-9]{32}(?:@[0-9]+x)?\.(js|ttf|png)$/.test(relative)) {
+    fail("An immutable asset is missing its content hash: " + relative);
+  }
+}
 const jsFiles = files.filter((file) => file.endsWith(".js"));
 if (!jsFiles.length) fail("No production JavaScript bundles were exported.");
 

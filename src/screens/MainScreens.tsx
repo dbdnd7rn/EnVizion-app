@@ -13,7 +13,6 @@ import { HomeGlassOrb, HomeGlassSheen } from "../components/HomeGlassMotion";
 import {
   loadCareAccessRecertificationAttention,
   loadCareInvitationAttention,
-  loadCareSpaces,
   setActiveCareRecipient,
   type CareAccessRecertificationAttention,
   type CareInvitationAttention,
@@ -109,7 +108,7 @@ function HomeFloat({
 export function HomeScreen() {
   const n = useNav();
   const { state, refresh: refreshCare } = useCare();
-  const [careSpaces, setCareSpaces] = useState<CareSpace[]>([]);
+  const { careSpaces } = state;
   const [invitationAttention, setInvitationAttention] =
     useState<CareInvitationAttention | null>(null);
   const [recertificationAttention, setRecertificationAttention] =
@@ -130,22 +129,6 @@ export function HomeScreen() {
   const coordinationCount = Number(!state.careRecipientId);
   const fullName = state.name.trim() || "Caregiver";
   const displayName = fullName.split(/\s+/)[0];
-
-  useEffect(() => {
-    let active = true;
-
-    loadCareSpaces()
-      .then((spaces) => {
-        if (active) setCareSpaces(spaces);
-      })
-      .catch(() => {
-        if (active) setCareSpaces([]);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [state.careRecipientId]);
 
   useEffect(() => {
     let active = true;
@@ -193,8 +176,6 @@ export function HomeScreen() {
     try {
       await setActiveCareRecipient(space.careRecipientId);
       await refreshCare();
-      const spaces = await loadCareSpaces();
-      setCareSpaces(spaces);
       setSwitcherOpen(false);
     } finally {
       setSwitchingCareId(null);

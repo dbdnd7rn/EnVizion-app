@@ -1,8 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useReducer, useState } from "react";
-import { AppState } from "react-native";
+import React, { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from "react";
+import { useAuth } from "./auth";
+import { useConsentRevision } from "./PilotConsentGate";
+import { CareAccessDenied, readCareSession, type CareScope } from "./careSession";
+import { StartupMark, WorkspaceCover } from "./WorkspaceCover";
+import { Brand, Button, Heading, Page } from "./ui";
 import type { Appointment, Entry } from "./domain";
-import { loadCareData, type CareMode, type CareSnapshot } from "./backend";
-import type { CareRole } from "./careTeam";
+import { loadCareData, loadCareProfile, type CareMode, type CareSnapshot } from "./backend";
+import { loadPendingCareInvitations, type CareInvitation, type CareRole, type CareSpace } from "./careTeam";
 import type { CareSyncStatus } from "./careResilience";
 import {
   conversationReducer,
@@ -23,6 +27,7 @@ type State = {
   careRecipientId: string | null;
   careRecipientName: string;
   accessRole: CareRole;
+  careSpaces: CareSpace[];
   careMode: CareMode;
   entries: Entry[];
   medications: Medication[];
@@ -93,6 +98,7 @@ const initial: State = {
   careRecipientId: null,
   careRecipientName: "",
   accessRole: "viewer",
+  careSpaces: [],
   careMode: "advocate",
   entries: [],
   medications: [],
@@ -117,7 +123,8 @@ function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "hydrate-care":
       return {
-        ...state,
+        ...(state.careRecipientId === action.snapshot.careRecipientId &&
+          state.accessRole === action.snapshot.accessRole ? state : initial),
         ...action.snapshot,
         meds: Object.fromEntries(
           action.snapshot.medications.map((m) => [
@@ -239,7 +246,10 @@ function reducer(state: State, action: Action): State {
 const Context = createContext<{
   state: State;
   dispatch: React.Dispatch<Action>;
-  refresh: () => Promise<void>;
+  refresh: (handoverRecipient?: string) => Promise<void>;
+  openHandover: boolean;
+  reopen: () => Promise<void>;
+  initialInvite: CareInvitation | null;
   loading: boolean;
   syncStatus: CareSyncStatus;
   lastSyncedAt: string | null;
@@ -247,62 +257,123 @@ const Context = createContext<{
 } | null>(null);
 
 export function CareProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, initial);
+  const [state, apply] = useReducer(reducer, initial);
+  const edits = useRef(0);
+  const dispatch = useCallback((action: Action) => {
+    edits.current++;
+    apply(action);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [syncStatus, setSyncStatus] = useState<CareSyncStatus>("loading");
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [syncError, setSyncError] = useState("");
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setSyncStatus((current) => (current === "synced" ? current : "loading"));
+  const { user, signOut } = useAuth();
+  const userId = user?.id;
+  const fallbackName = String(user?.user_metadata?.full_name ?? "");
+  const consent = useConsentRevision();
+  const [verified, setVerified] = useState<number | null>(null);
+  const [initialInvite, setInitialInvite] = useState<CareInvitation | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const [openHandover, setOpenHandover] = useState(false);
+  const revision = useRef<number | null>(null);
+  const loadedAccess = useRef<CareScope | null>(null);
+  const serial = useRef(0);
+
+  const load = useCallback(async (checkInvitations: boolean, handoverRecipient?: string) => {
+    const checked = revision.current;
+    if (!userId || checked === null) return;
+    const request = ++serial.current;
+    const editVersion = edits.current;
+    const latest = () => request === serial.current;
+    let sameAccess = false;
+    setBlocked(false);
+    if (!loadedAccess.current) setLoading(true);
     try {
-      const snapshot = await loadCareData();
+      const result = await readCareSession({
+        previous: loadedAccess.current,
+        profile: () => loadCareProfile(userId, fallbackName),
+        invitations: checkInvitations ? loadPendingCareInvitations : undefined,
+        records: (profile) => loadCareData(userId, profile),
+        isCurrent: latest,
+        onAccess(same) {
+          sameAccess = same;
+          if (same) setVerified(checked);
+          else if (loadedAccess.current) setVerified(null);
+        },
+      });
+      if (!latest() || !result) return;
+
+      const { snapshot, invite } = result;
+      // A save made while the refresh was in flight is newer than the
+      // snapshot. Keep it visible until the next refresh.
+      if (sameAccess && editVersion !== edits.current) return;
+
+      setOpenHandover(Boolean(snapshot && snapshot.careRecipientId === handoverRecipient &&
+        (snapshot.accessRole === "owner" || snapshot.accessRole === "caregiver")));
       if (snapshot) {
-        dispatch({ type: "hydrate-care", snapshot });
+        loadedAccess.current = { careRecipientId: snapshot.careRecipientId, accessRole: snapshot.accessRole };
+        apply({ type: "hydrate-care", snapshot });
+        setLastSyncedAt(new Date().toISOString());
+      } else {
+        loadedAccess.current = null;
+        apply({ type: "reset" });
+        setLastSyncedAt(null);
       }
-      setLastSyncedAt(new Date().toISOString());
+      setInitialInvite(invite);
+      setVerified(checked);
       setSyncError("");
       setSyncStatus("synced");
     } catch (error) {
-      setSyncError(
-        error instanceof Error
-          ? error.message
-          : "Live care data could not be refreshed.",
-      );
+      if (!latest()) return;
+      setSyncError(error instanceof Error ? error.message : "Live care data could not be refreshed.");
       setSyncStatus("stale");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (nextState) => {
-      if (nextState === "active") {
-        void refresh();
+      if (!sameAccess || error instanceof CareAccessDenied) {
+        loadedAccess.current = null;
+        apply({ type: "reset" });
+        setVerified(null);
+        setInitialInvite(null);
+        setLastSyncedAt(null);
+        setBlocked(true);
       }
-    });
-    return () => subscription.remove();
-  }, [refresh]);
+    } finally {
+      if (latest()) setLoading(false);
+    }
+  }, [userId, fallbackName]);
+
+  const refresh = useCallback((handoverRecipient?: string) => load(false, handoverRecipient), [load]);
+  const reopen = useCallback(() => load(true), [load]);
+
+  useEffect(() => {
+    revision.current = consent;
+    if (consent !== null) void load(!loadedAccess.current);
+    return () => {
+      revision.current = null;
+      serial.current++;
+    };
+  }, [consent, load]);
+
+  if (blocked) {
+    return (
+      <Page>
+        <Brand />
+        <Heading title="We couldn't open your care profile."
+          body="Check your connection or confirm your access, then try again." />
+        <Button title="Try again" onPress={() => void reopen()} />
+        <Button title="Sign out" secondary onPress={() => void signOut()} />
+      </Page>
+    );
+  }
+  if (verified === null && !state.hydrated) return <StartupMark />;
 
   return (
-    <Context.Provider
-      value={{
-        state,
-        dispatch,
-        refresh,
-        loading,
-        syncStatus,
-        lastSyncedAt,
-        syncError,
-      }}
-    >
-      {children}
-    </Context.Provider>
+    <WorkspaceCover checking={consent === null || verified !== consent}>
+      <Context.Provider value={{
+        state, dispatch, refresh, reopen, openHandover, initialInvite, loading, syncStatus, lastSyncedAt, syncError,
+      }}>
+        {children}
+      </Context.Provider>
+    </WorkspaceCover>
   );
 }
 export function useCare() {

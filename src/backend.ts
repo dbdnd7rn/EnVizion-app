@@ -1,10 +1,12 @@
 import { supabase } from "./supabase";
+import { CareAccessDenied } from "./careSession";
 import type { Appointment, Entry, TrackerKind } from "./domain";
 import type { Medication, MedicationRecord } from "./medications";
 import {
   loadAccessibleCareContexts,
   recordCareWorkspaceOpen,
   type CareRole,
+  type CareSpace,
 } from "./careTeam";
 
 export type CareMode = "advocate" | "self";
@@ -20,15 +22,16 @@ export type SavedOnboarding = {
 };
 
 async function resolveCareContextForUser(userId: string) {
-  const [{ data: preferences }, contexts] = await Promise.all([
+  const [{ data: preferences, error }, contexts] = await Promise.all([
     supabase
       .from("user_preferences")
-      .select("active_care_recipient_id, care_mode")
+      .select("active_care_recipient_id, faith_encouragement")
       .eq("user_id", userId)
       .maybeSingle(),
     loadAccessibleCareContexts(userId),
   ]);
 
+  if (error) throw error;
   if (!contexts.length) return null;
 
   const preferredId = preferences?.active_care_recipient_id ?? null;
@@ -38,6 +41,11 @@ async function resolveCareContextForUser(userId: string) {
     contexts[0];
 
   return {
+    faith: Boolean(preferences?.faith_encouragement),
+    careSpaces: contexts.map(({ careRecipientId, careRecipientName, relationship, role }) => ({
+      careRecipientId, careRecipientName, relationship, role,
+      active: careRecipientId === selected.careRecipientId,
+    })),
     careRecipientId: selected.careRecipientId,
     careRecipientName: selected.careRecipientName,
     relationship: selected.relationship,
@@ -50,33 +58,18 @@ async function resolveCareContextForUser(userId: string) {
   };
 }
 
-export async function loadSavedOnboarding(): Promise<SavedOnboarding | null> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return null;
-
-  const [{ data: profile }, { data: preferences }, context] = await Promise.all([
-    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
-    supabase
-      .from("user_preferences")
-      .select("faith_encouragement")
-      .eq("user_id", user.id)
-      .maybeSingle(),
-    resolveCareContextForUser(user.id),
+// The signed-in provider already has the verified account. Reuse the same
+// membership result for routing, the profile switcher and the records query.
+export async function loadCareProfile(userId: string, fallbackName: string): Promise<CareProfile | null> {
+  const [{ data: profile, error }, context] = await Promise.all([
+    supabase.from("profiles").select("full_name").eq("id", userId).maybeSingle(),
+    resolveCareContextForUser(userId),
   ]);
-
+  if (error) throw error;
   if (!context) return null;
-
   return {
-    name: profile?.full_name || user.user_metadata?.full_name || "",
-    careName: context.careRecipientName,
-    relationship: context.relationship,
-    faith: preferences?.faith_encouragement ?? false,
-    careMode: context.careMode,
-    careRecipientId: context.careRecipientId,
-    accessRole: context.accessRole,
+    ...context,
+    name: (profile?.full_name || fallbackName).trim() || "Caregiver",
   };
 }
 
@@ -309,12 +302,18 @@ export async function sendSupportMessage(requestId: string, body: string) {
 }
 
 
-export type CareSnapshot = {
+export type CareProfile = {
+  name: string;
+  faith: boolean;
+  careSpaces: CareSpace[];
   careRecipientId: string;
   careRecipientName: string;
   accessRole: CareRole;
   relationship: string;
   careMode: CareMode;
+};
+
+export type CareSnapshot = CareProfile & {
   entries: Entry[];
   medications: Medication[];
   medicationRecords: MedicationRecord[];
@@ -409,24 +408,12 @@ function appointmentFromRow(
   };
 }
 
-export async function loadCareData(): Promise<CareSnapshot | null> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return null;
-
-  const context = await resolveCareContextForUser(user.id);
-  if (!context) return null;
-
-  const {
-    careRecipientId,
-    careRecipientName,
-    accessRole,
-    relationship,
-    careMode,
-  } = context;
-  void recordCareWorkspaceOpen(careRecipientId);
+export async function loadCareData(
+  userId: string,
+  profile: CareProfile,
+): Promise<CareSnapshot> {
+  const { careRecipientId } = profile;
+  void recordCareWorkspaceOpen(careRecipientId, userId);
 
   const [
     observationsResult,
@@ -469,19 +456,19 @@ export async function loadCareData(): Promise<CareSnapshot | null> {
     supabase
       .from("saved_resources")
       .select("resource_id")
-      .eq("user_id", user.id),
+      .eq("user_id", userId),
   ]);
 
-  const errors = [
-    observationsResult.error,
-    medicationsResult.error,
-    medicationRecordsResult.error,
-    appointmentResult.error,
-    transitionResult.error,
-    savedResult.error,
-  ].filter(Boolean);
-
-  if (errors.length) throw errors[0];
+  const results = [
+    observationsResult, medicationsResult, medicationRecordsResult,
+    appointmentResult, transitionResult, savedResult,
+  ];
+  if (results.some(({ status }) => status === 401 || status === 403)) {
+    throw new CareAccessDenied("Please check your access and try again.");
+  }
+  for (const result of results) {
+    if (result.error) throw result.error;
+  }
 
   const medications: Medication[] = (medicationsResult.data ?? []).map((row) => ({
     id: row.id,
@@ -533,7 +520,7 @@ export async function loadCareData(): Promise<CareSnapshot | null> {
   let questionIds: string[] = [];
 
   if (appointmentId) {
-    const { data, error } = await supabase
+    const { data, error, status } = await supabase
       .from("appointment_questions")
       .select("id, question")
       .eq("appointment_id", appointmentId)
@@ -541,17 +528,14 @@ export async function loadCareData(): Promise<CareSnapshot | null> {
       .order("position", { ascending: true })
       .order("created_at", { ascending: true });
 
+    if (status === 401 || status === 403) throw new CareAccessDenied("Please check your access and try again.");
     if (error) throw error;
     questions = (data ?? []).map((row) => row.question);
     questionIds = (data ?? []).map((row) => row.id);
   }
 
   return {
-    careRecipientId,
-    careRecipientName,
-    accessRole,
-    relationship,
-    careMode,
+    ...profile,
     entries,
     medications,
     medicationRecords,
