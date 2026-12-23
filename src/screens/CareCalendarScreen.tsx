@@ -44,6 +44,8 @@ import {
   type AgendaView,
 } from "../careAgendaHelpers";
 import { loadCareTeam, type CareTeamRoster } from "../careTeam";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
+import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
 import {
   Button,
@@ -56,6 +58,7 @@ import {
   S,
   Section,
   Txt,
+  ScrollIntoView,
 } from "../ui";
 import { useNav } from "./MainScreens";
 
@@ -335,12 +338,19 @@ function ReminderCard({
           title="Delete reminder"
           secondary
           disabled={busy}
-          onPress={() =>
-            void run(
+          onPress={async () => {
+            const confirmed = await confirmAction({
+              title: "Delete this reminder?",
+              message: `“${reminder.title}” will be removed for everyone on the care team. This cannot be undone.`,
+              confirmLabel: "Yes, delete it",
+              cancelLabel: "Keep it",
+            });
+            if (!confirmed) return;
+            await run(
               () => deleteCareReminder(reminder.id),
               "Reminder deleted.",
-            )
-          }
+            );
+          }}
         />
       )}
 
@@ -604,6 +614,10 @@ export function CareCalendarScreen() {
     [agendaOffset, agendaView],
   );
 
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId && `${careRecipientId}:${range.startIso}`,
+  );
+
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
       setItems([]);
@@ -636,8 +650,8 @@ export function CareCalendarScreen() {
       setOfflineEvents([]);
       setUsingOfflineCache(false);
       setOfflineCachedAt(null);
-      setMessage("");
-    } catch (error) {
+      markLoaded();
+    } catch {
       const cached = await loadCareCalendarOfflineSnapshot({
         careRecipientId,
         rangeStartIso: range.startIso,
@@ -649,20 +663,14 @@ export function CareCalendarScreen() {
         setOfflineEvents(cached.events);
         setUsingOfflineCache(true);
         setOfflineCachedAt(cached.cachedAt);
-        setMessage(
-          "You appear to be offline. Showing the last securely cached care calendar for this view.",
-        );
+        markLoaded();
       } else {
-        setMessage(
-          error instanceof Error
-            ? error.message
-            : "We could not load the care calendar.",
-        );
+        markFailed();
       }
     } finally {
       setLoading(false);
     }
-  }, [agendaView, careRecipientId, range.endIso, range.startIso]);
+  }, [agendaView, careRecipientId, range.endIso, range.startIso, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -1015,8 +1023,19 @@ const categoryCounts = useMemo(
     { category: "reminder", label: "Reminders", icon: "notifications-outline" },
   ];
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the care calendar"
+        busy={loading}
+        onRetry={() => void refresh()}
+        onBack={() => n.goBack()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Pressable
           accessibilityRole="button"
@@ -1571,6 +1590,7 @@ const categoryCounts = useMemo(
       </View>
 
       {showForm && !readOnly && (
+        <ScrollIntoView when={`${editingId ?? "new"}:${type}`}>
         <Card
           style={{
             borderRadius: 28,
@@ -1649,6 +1669,7 @@ const categoryCounts = useMemo(
             onPress={() => void save()}
           />
         </Card>
+        </ScrollIntoView>
       )}
 
       <View style={{ gap: 12 }}>
@@ -1729,13 +1750,7 @@ const categoryCounts = useMemo(
         </Card>
       )}
 
-      {Boolean(message) && (
-        <Card style={{ borderRadius: 24 }}>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       {state.medications.length > 0 && !readOnly && (
         <Card style={{ borderRadius: 26 }}>

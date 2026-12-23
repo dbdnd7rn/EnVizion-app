@@ -80,8 +80,11 @@ test("accessibility redesign reads real system preferences", () => {
 
 test("profile-linked UI retains accessible labels, keyboard insets and reduced motion", () => {
   const screen = load("ProfileLinkedUI.tsx");
-  assert.match(screen, /automaticallyAdjustKeyboardInsets/);
-  assert.match(screen, /keyboardShouldPersistTaps="handled"/);
+  // These pages scroll inside the shared Page, which owns the keyboard behaviour.
+  assert.match(screen, /<BasePage/);
+  const sharedPage = readFileSync(new URL("../src/ui.tsx", import.meta.url), "utf8");
+  assert.match(sharedPage, /automaticallyAdjustKeyboardInsets/);
+  assert.match(sharedPage, /keyboardShouldPersistTaps="handled"/);
   assert.match(screen, /isReduceMotionEnabled/);
   assert.match(screen, /accessibilityRole="header"/);
   assert.match(screen, /accessibilityRole="button"/);

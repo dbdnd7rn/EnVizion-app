@@ -82,6 +82,7 @@ import {
   attendanceForShift,
 } from "../shiftAttendanceHelpers";
 import { supabase } from "../supabase";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { useCare } from "../store";
 import { useCarePresence } from "../CarePresenceProvider";
 import {
@@ -95,6 +96,7 @@ import {
   S,
   Section,
   Txt,
+  ScrollIntoView,
 } from "../ui";
 import { useNav } from "./MainScreens";
 
@@ -458,6 +460,10 @@ export function CareShiftBoardScreen() {
   const [showCoverageDetails, setShowCoverageDetails] = useState(false);
   const [expandedHandoffId, setExpandedHandoffId] = useState<string | null>(null);
 
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
+
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
       setTasks([]);
@@ -532,16 +538,13 @@ export function CareShiftBoardScreen() {
       setCommunications(communicationRows);
       setHandoffMedicationRecords(medicationRows);
       setWorkflow(workflowRows);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not load the caregiver shift board.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId]);
+  }, [careRecipientId, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -1051,6 +1054,7 @@ export function CareShiftBoardScreen() {
   const hasCoordinationIssue =
     actionableCoordination.length > 0 || counts.overdue > 0;
   const allClear = !hasCoverageIssue && !hasCoordinationIssue;
+  const nothingPlanned = allClear && !openTasks.length && !shifts.length;
 
   if (!careRecipientId) {
     return (
@@ -1080,8 +1084,19 @@ export function CareShiftBoardScreen() {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the shift board"
+        busy={loading}
+        onRetry={() => void refresh()}
+        onBack={() => n.goBack()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <View style={{ gap: 18 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Pressable
@@ -1399,24 +1414,7 @@ export function CareShiftBoardScreen() {
           </View>
         </ShiftReveal>
 
-        {Boolean(message) && (
-          <ShiftReveal>
-            <View
-              style={{
-                borderRadius: 20,
-                paddingHorizontal: 15,
-                paddingVertical: 12,
-                backgroundColor: themeBackground("#F6F1FA"),
-                borderWidth: 1,
-                borderColor: themeBorder("#E8DDF0"),
-              }}
-            >
-              <Text accessibilityRole="alert" style={[S.body, { fontSize: 12.5 }]}>
-                {message}
-              </Text>
-            </View>
-          </ShiftReveal>
-        )}
+        {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
         {readOnly && (
           <View
@@ -1607,6 +1605,7 @@ export function CareShiftBoardScreen() {
         </ShiftReveal>
 
         {handoffOpen && !readOnly && (
+          <ScrollIntoView>
           <ShiftReveal>
             <View
               style={{
@@ -1711,6 +1710,7 @@ export function CareShiftBoardScreen() {
               />
             </View>
           </ShiftReveal>
+          </ScrollIntoView>
         )}
 
         <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 9, borderRadius: 25, backgroundColor: themeBackground("#F4F1F6") }}>
@@ -1782,7 +1782,7 @@ export function CareShiftBoardScreen() {
                     </View>
                     <Text style={[S.h3, { fontSize: 15.5 }]}>No open care tasks</Text>
                     <Txt style={[S.small, { fontSize: 11.5 }]}>
-                      The shared care plan is clear right now.
+                      {tasks.length ? "The shared care plan is clear right now." : "Tasks you add will show here."}
                     </Txt>
                   </View>
                   <ShiftMiniGraphic kind="tasks" />
@@ -2019,9 +2019,9 @@ export function CareShiftBoardScreen() {
                   minHeight: 128,
                   borderRadius: 25,
                   padding: 17,
-                  backgroundColor: themeBackground(allClear ? "#EAF8EE" : "#FFF6E9"),
+                  backgroundColor: themeBackground(nothingPlanned ? "#F6F1FA" : allClear ? "#EAF8EE" : "#FFF6E9"),
                   borderWidth: 1,
-                  borderColor: themeBorder(allClear ? "#D8EEDD" : "#F2E0C1"),
+                  borderColor: themeBorder(nothingPlanned ? "#E8DDF0" : allClear ? "#D8EEDD" : "#F2E0C1"),
                   flexDirection: "row",
                   alignItems: "center",
                   overflow: "hidden",
@@ -2033,22 +2033,24 @@ export function CareShiftBoardScreen() {
                       width: 46,
                       height: 46,
                       borderRadius: 23,
-                      backgroundColor: themeIconSurface(allClear ? "#D7F2E0" : "#FFE8C8"),
+                      backgroundColor: themeIconSurface(nothingPlanned ? "#EBDDF6" : allClear ? "#D7F2E0" : "#FFE8C8"),
                       alignItems: "center",
                       justifyContent: "center",
                     }}
                   >
                     <Icon
-                      name={allClear ? "shield-checkmark-outline" : "warning-outline"}
+                      name={nothingPlanned ? "calendar-outline" : allClear ? "shield-checkmark-outline" : "warning-outline"}
                       size={25}
-                      color={allClear ? "#17995A" : "#B66C1F"}
+                      color={nothingPlanned ? "#7936A7" : allClear ? "#17995A" : "#B66C1F"}
                     />
                   </View>
                   <Text style={[S.h3, { fontSize: 16 }]}>
-                    {allClear ? "All clear right now" : "A few things need attention"}
+                    {nothingPlanned ? "Nothing is planned yet" : allClear ? "All clear right now" : "A few things need attention"}
                   </Text>
                   <Txt style={[S.small, { fontSize: 11.5 }]}>
-                    {allClear
+                    {nothingPlanned
+                      ? "Add care tasks and shifts, and this will tell you if something needs attention."
+                      : allClear
                       ? "No coordination alerts need your attention."
                       : `${counts.overdue} overdue · ${actualCoverage.missingCheckIn.length} missing check-in · ${actionableCoordination.length} coordination alert${actionableCoordination.length === 1 ? "" : "s"}.`}
                   </Txt>
@@ -2061,14 +2063,14 @@ export function CareShiftBoardScreen() {
                       style={{
                         fontFamily: "DMSans_600SemiBold",
                         fontSize: 11.5,
-                        color: allClear ? "#16834F" : "#9A5C1C",
+                        color: nothingPlanned ? "#7936A7" : allClear ? "#16834F" : "#9A5C1C",
                       }}
                     >
                       {showCoverageDetails ? "Hide coverage details" : "View coverage details"}
                     </Text>
                   </Pressable>
                 </View>
-                <ShiftMiniGraphic kind="clear" />
+                {allClear && !nothingPlanned && <ShiftMiniGraphic kind="clear" />}
               </View>
             </ShiftReveal>
 

@@ -28,6 +28,7 @@ import {
   type CareTeamRoster,
 } from "../careTeam";
 import { supabase } from "../supabase";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { useCare } from "../store";
 import {
   Button,
@@ -109,6 +110,10 @@ export function CareContinuityScreen() {
   const [message, setMessage] = useState("");
   const [clock, setClock] = useState(() => Date.now());
 
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
+
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
       setData(emptyData);
@@ -118,7 +123,6 @@ export function CareContinuityScreen() {
     }
 
     setLoading(true);
-    setMessage("");
     try {
       const [continuity, team] = await Promise.all([
         loadCareContinuityData(careRecipientId),
@@ -126,16 +130,13 @@ export function CareContinuityScreen() {
       ]);
       setData(continuity);
       setRoster(team);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not load care continuity.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId]);
+  }, [careRecipientId, markFailed, markLoaded]);
 
   useEffect(() => {
     setActivity({
@@ -292,21 +293,25 @@ export function CareContinuityScreen() {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the care team"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Heading
         eyebrow="LIVE CARE TEAM & CONTINUITY"
         title="See who has care now, who comes next, and what changed between shifts."
         body="Live workspace presence sits alongside durable handoffs, real check-ins, scheduled coverage, and the shift-to-shift continuity timeline."
       />
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       <Section
         title="In EnVizion now"

@@ -799,7 +799,7 @@ export function CareAnalyticsScreen() {
   ];
 
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Entrance reducedMotion={reducedMotion}>
         <View
           style={{
@@ -1009,24 +1009,6 @@ export function CareAnalyticsScreen() {
             <Icon name="eye-outline" size={21} color={themeForeground("#73359A")} />
             <Text style={[S.small, { flex: 1, color: themeForeground("#6E6780") }]}>
               View-only access. PDF export is available to Owner and Caregiver roles.
-            </Text>
-          </View>
-        </Entrance>
-      )}
-
-      {Boolean(message) && (
-        <Entrance delay={90} reducedMotion={reducedMotion}>
-          <View
-            style={{
-              minHeight: 58,
-              borderRadius: 20,
-              backgroundColor: themeBackground("#F4ECFA"),
-              paddingHorizontal: 15,
-              justifyContent: "center",
-            }}
-          >
-            <Text accessibilityRole="alert" style={[S.small, { color: themeForeground("#5F3B70") }]}>
-              {message}
             </Text>
           </View>
         </Entrance>

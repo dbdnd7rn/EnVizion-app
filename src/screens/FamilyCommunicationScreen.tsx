@@ -24,6 +24,8 @@ import {
 } from "../familyCommunicationHelpers";
 import { loadCareTeam, type CareTeamRoster } from "../careTeam";
 import { supabase } from "../supabase";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
+import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
 import {
   Button,
@@ -36,6 +38,7 @@ import {
   S,
   Section,
   Txt,
+  ScrollIntoView,
 } from "../ui";
 import { useNav } from "./MainScreens";
 import { FamilyHelpReviewSection } from "./FamilyHelpReviewSection";
@@ -120,6 +123,10 @@ export function FamilyCommunicationScreen() {
     "all" | "important" | "acknowledgement"
   >("all");
 
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
+
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
       setUpdates([]);
@@ -140,16 +147,13 @@ export function FamilyCommunicationScreen() {
       setAcknowledgements(center.acknowledgements);
       setRoster(team);
       setCurrentUserId(userId);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not load family communication.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId]);
+  }, [careRecipientId, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -310,8 +314,18 @@ export function FamilyCommunicationScreen() {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the family updates"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Heading
         eyebrow="FAMILY COMMUNICATION CENTER"
         title="One calm feed for the whole care team."
@@ -338,13 +352,7 @@ export function FamilyCommunicationScreen() {
 
       <FamilyCareReportPublisher />
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       {viewer && (
         <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
@@ -370,6 +378,7 @@ export function FamilyCommunicationScreen() {
       )}
 
       {formOpen && !viewer && (
+        <ScrollIntoView when={editingId ?? "new"}>
         <Card>
           <Text style={S.h3}>
             {editingId ? "Edit family update" : "New family update"}
@@ -464,6 +473,7 @@ export function FamilyCommunicationScreen() {
             }}
           />
         </Card>
+        </ScrollIntoView>
       )}
 
       <Section title="Shared Care Feed" />
@@ -627,7 +637,15 @@ export function FamilyCommunicationScreen() {
                       secondary
                       disabled={busyId !== null}
                       onPress={async () => {
+                        const confirmed = await confirmAction({
+                          title: "Delete this update?",
+                          message: `“${update.title}” will be removed for the whole care team. This cannot be undone.`,
+                          confirmLabel: "Yes, delete it",
+                          cancelLabel: "Keep it",
+                        });
+                        if (!confirmed) return;
                         setBusyId("delete-" + update.id);
+                        setMessage("");
                         try {
                           await deleteFamilyUpdate(
                             careRecipientId,

@@ -42,6 +42,8 @@ import {
   reminderLocalParts,
 } from "../reminders";
 import { supabase } from "../supabase";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
+import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
 import {
   Button,
@@ -54,6 +56,7 @@ import {
   S,
   Section,
   Txt,
+  ScrollIntoView,
 } from "../ui";
 import { useNav } from "./MainScreens";
 
@@ -176,7 +179,10 @@ export function CareCoverageRequestsScreen({ route }: Props) {
   const [draft, setDraft] = useState<Draft>(() =>
     blankDraft(initialStart, initialEnd),
   );
-  const [pendingCancelId, setPendingCancelId] = useState<string | null>(null);
+
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
 
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
@@ -191,7 +197,6 @@ export function CareCoverageRequestsScreen({ route }: Props) {
     }
 
     setLoading(true);
-    setMessage("");
     try {
       const [coverage, team, userId, schedule] = await Promise.all([
         loadCareCoverageRequests(careRecipientId),
@@ -206,16 +211,13 @@ export function CareCoverageRequestsScreen({ route }: Props) {
       setRecurringAvailability(schedule.recurringAvailability);
       setShifts(schedule.shifts);
       setCurrentUserId(userId);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not load open caregiver coverage.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId]);
+  }, [careRecipientId, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -398,17 +400,18 @@ export function CareCoverageRequestsScreen({ route }: Props) {
   async function cancel(request: CareCoverageRequest) {
     if (viewer || busy) return;
 
-    if (pendingCancelId !== request.id) {
-      setPendingCancelId(request.id);
-      setMessage("Tap cancel again to confirm this coverage request.");
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: "Cancel this request for help?",
+      message: `Caregivers will no longer be able to offer to cover “${request.label}”.`,
+      confirmLabel: "Yes, cancel the request",
+      cancelLabel: "Keep the request",
+    });
+    if (!confirmed) return;
 
     setBusy(`cancel:${request.id}`);
     setMessage("");
     try {
       await cancelCareCoverageRequest(request.id);
-      setPendingCancelId(null);
       await refresh();
       setMessage("Coverage request cancelled.");
     } catch (error) {
@@ -434,8 +437,18 @@ export function CareCoverageRequestsScreen({ route }: Props) {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the coverage requests"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Heading
         eyebrow="OPEN SHIFT / COVERAGE REQUEST"
         title="Turn uncovered care time into a clear request for help."
@@ -469,13 +482,7 @@ export function CareCoverageRequestsScreen({ route }: Props) {
         />
       )}
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       {viewer && (
         <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
@@ -501,7 +508,7 @@ export function CareCoverageRequestsScreen({ route }: Props) {
       )}
 
       {!viewer && formOpen && (
-        <>
+        <ScrollIntoView>
           <Section title="Coverage needed" />
           <Card>
             <Field
@@ -590,7 +597,7 @@ export function CareCoverageRequestsScreen({ route }: Props) {
               onPress={() => setFormOpen(false)}
             />
           </Card>
-        </>
+        </ScrollIntoView>
       )}
 
       <Section
@@ -934,11 +941,7 @@ export function CareCoverageRequestsScreen({ route }: Props) {
 
               {canCancel && (
                 <Button
-                  title={
-                    pendingCancelId === request.id
-                      ? "Confirm cancellation"
-                      : "Cancel coverage request"
-                  }
+                  title="Cancel coverage request"
                   secondary
                   disabled={Boolean(busy)}
                   icon="close-circle-outline"

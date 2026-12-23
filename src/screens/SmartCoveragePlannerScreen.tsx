@@ -27,7 +27,10 @@ import {
   type SmartCoverageCandidate,
   type SmartCoverageNeed,
 } from "../smartCoveragePlannerHelpers";
+import { uncoveredUpcomingTasks } from "../careScheduleHelpers";
 import { supabase } from "../supabase";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
+import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
 import {
   Button,
@@ -111,6 +114,10 @@ export function SmartCoveragePlannerScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
 
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
+
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
       setRequests([]);
@@ -126,7 +133,6 @@ export function SmartCoveragePlannerScreen() {
     }
 
     setLoading(true);
-    setMessage("");
     try {
       const occurrenceStart = new Date();
       const occurrenceEnd = new Date(
@@ -153,16 +159,13 @@ export function SmartCoveragePlannerScreen() {
       setAvailability(schedule.availability);
       setRecurringAvailability(schedule.recurringAvailability);
       setShifts(schedule.shifts);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not build the coverage plan.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId]);
+  }, [careRecipientId, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -237,6 +240,10 @@ export function SmartCoveragePlannerScreen() {
   );
 
   const counts = useMemo(() => smartCoveragePlanCounts(plan), [plan]);
+  const nothingToCover =
+    !requirementOccurrences.length &&
+    !requests.some((request) => new Date(request.endsAt).getTime() > clock) &&
+    !uncoveredUpcomingTasks(tasks, [], new Date(clock)).length;
 
   useEffect(() => {
     setSelected((previous) => {
@@ -279,6 +286,14 @@ export function SmartCoveragePlannerScreen() {
       );
       return;
     }
+
+    const confirmed = await confirmAction({
+      title: `Schedule ${candidate.displayName} for this time?`,
+      message: `${candidate.displayName} will be put on the schedule from ${new Date(need.startsAt).toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" })} to ${new Date(need.endsAt).toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" })}.`,
+      confirmLabel: `Yes, schedule ${candidate.displayName}`,
+      cancelLabel: "Not now",
+    });
+    if (!confirmed) return;
 
     setBusy(need.id);
     setMessage("");
@@ -330,8 +345,18 @@ export function SmartCoveragePlannerScreen() {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the coverage plan"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Heading
         eyebrow="SMART COVERAGE PLANNER"
         title="See the next seven days before a care gap becomes urgent."
@@ -368,13 +393,7 @@ export function SmartCoveragePlannerScreen() {
         </Txt>
       </Card>
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       {!owner && (
         <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
@@ -431,6 +450,21 @@ export function SmartCoveragePlannerScreen() {
         <Card>
           <ActivityIndicator color={C.purple} />
           <Txt>Building coverage suggestions…</Txt>
+        </Card>
+      ) : nothingToCover ? (
+        <Card>
+          <Icon name="calendar-outline" />
+          <Text style={S.h3}>Nothing is set up to check yet.</Text>
+          <Txt>
+            Add the times when someone needs to be there. EnVizion will then show
+            which times nobody is covering.
+          </Txt>
+          {!viewer && (
+            <Button
+              title="Add care times"
+              onPress={() => n.navigate("CareCoverageRequirements")}
+            />
+          )}
         </Card>
       ) : !plan.length ? (
         <Card style={{ backgroundColor: themeBackground("#EAF4EF") }}>
