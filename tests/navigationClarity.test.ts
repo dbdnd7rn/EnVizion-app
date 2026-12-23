@@ -80,6 +80,14 @@ test("Support no longer duplicates clinical care tools", () => {
   assert.match(support, /n\.navigate\("Wellness"\)/);
 });
 
+test("Support check-in leads to real destinations and makes no live-availability claim", () => {
+  for (const route of ["Handoff", "CareTeamChat", "TeamConversation"]) {
+    assert.ok(support.includes(`n.navigate("${route}")`), `${route} is reachable from Support`);
+  }
+  assert.equal((support.match(/n\.navigate\("Assistant"\)/g) ?? []).length, 1);
+  assert.doesNotMatch(support, /online now/i);
+});
+
 test("Home has contextual shortcuts without re-listing care and support", () => {
   assert.doesNotMatch(home, /n\.navigate\("Assistant"\)/);
   assert.doesNotMatch(home, /n\.navigate\("DoctorVisitCompanion"\)/);
