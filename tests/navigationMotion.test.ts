@@ -41,7 +41,9 @@ test("both stacks and all three tab bars use their respective transitions", () =
 });
 
 test("inline tab controls and panels use the same movement and fade helpers", () => {
-  for (const name of ["CareShiftBoardScreen", "FamilyExperience", "StaffScreens"]) {
+  assert.match(source("src/components/CareKit.tsx"), /<TabIndicator/);
+  assert.match(source("src/screens/CareShiftBoardScreen.tsx"), /<Segments/);
+  for (const name of ["FamilyExperience", "StaffScreens"]) {
     const screen = source("src/screens/" + name + ".tsx");
     assert.match(screen, /<TabIndicator /, name);
     assert.match(screen, /<TabPanel value=/, name);

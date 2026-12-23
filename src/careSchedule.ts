@@ -8,9 +8,9 @@ export const availabilityStatuses = [
 export type AvailabilityStatus = (typeof availabilityStatuses)[number];
 
 export const availabilityStatusLabels: Record<AvailabilityStatus, string> = {
-  available: "Available",
-  preferred: "Preferred",
-  unavailable: "Unavailable",
+  available: "Can help",
+  preferred: "Best time",
+  unavailable: "Cannot help",
 };
 
 export type CaregiverAvailability = {

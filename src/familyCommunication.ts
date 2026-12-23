@@ -13,11 +13,11 @@ export type FamilyUpdateType = (typeof familyUpdateTypes)[number];
 
 export const familyUpdateTypeLabels: Record<FamilyUpdateType, string> = {
   general: "General update",
-  care_change: "Care change",
-  appointment: "Appointment",
-  medication: "Medication",
-  transition: "Hospital / transition",
-  coverage: "Caregiver coverage",
+  care_change: "Change in care",
+  appointment: "Doctor visit",
+  medication: "Medicine",
+  transition: "Hospital",
+  coverage: "Who is helping",
 };
 
 export const familyUpdatePriorities = [

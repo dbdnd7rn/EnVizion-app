@@ -1,18 +1,6 @@
-import { themeBackground, themeForeground, themeSurface } from "../themeColors";
-import { themeAction } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Linking, Text, View } from "react-native";
 import {
-  ActivityIndicator,
-  Linking,
-  Pressable,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import {
-  careCommunicationPriorities,
-  careCommunicationPriorityLabels,
   careCommunicationSearchText,
   careCommunicationTypes,
   careCommunicationTypeLabels,
@@ -34,19 +22,27 @@ import {
 } from "../careContacts";
 import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { useCare } from "../store";
+import { confirmAction } from "../confirmAction";
+import { addDays, friendlyDateTime, inSentence, localDay } from "../friendlyDates";
 import {
-  Button,
-  C,
-  Card,
-  Field,
-  Heading,
-  Icon,
-  Page,
-  S,
-  Section,
-  Txt,
-  ScrollIntoView,
-} from "../ui";
+  Choices,
+  DayField,
+  Empty,
+  FormPart,
+  FormTitle,
+  GroupTitle,
+  LinkButton,
+  List,
+  ListRow,
+  Loading,
+  MoreOptions,
+  PeopleChoices,
+  RowIcon,
+  Side,
+  Summary,
+  TimeField,
+} from "../components/CareKit";
+import { Button, C, Field, Page, S, Txt } from "../ui";
 
 type Draft = {
   communicationType: CareCommunicationType;
@@ -63,6 +59,18 @@ type Draft = {
   notes: string;
   priority: CareCommunicationPriority;
   tag: string;
+};
+
+const typeIcons: Record<CareCommunicationType, string> = {
+  phone_call: "call-outline",
+  email: "mail-outline",
+  message_portal: "chatbubble-outline",
+  in_person: "people-outline",
+  insurance: "shield-outline",
+  pharmacy: "medkit-outline",
+  hospital: "business-outline",
+  home_health: "home-outline",
+  other: "ellipsis-horizontal",
 };
 
 function todayInputs() {
@@ -89,98 +97,6 @@ function blankDraft(): Draft {
   };
 }
 
-function Picker<T extends string>({
-  values,
-  value,
-  labels,
-  disabled,
-  onChange,
-}: {
-  values: readonly T[];
-  value: T;
-  labels: Record<T, string>;
-  disabled?: boolean;
-  onChange: (next: T) => void;
-}) {
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      {values.map((option) => {
-        const selected = option === value;
-        return (
-          <Pressable
-            key={option}
-            accessibilityRole="radio"
-            accessibilityState={{ selected, disabled }}
-            disabled={disabled}
-            onPress={() => onChange(option)}
-            style={[
-              S.pill,
-              {
-                minHeight: 42,
-                justifyContent: "center",
-                paddingHorizontal: 14,
-                backgroundColor: selected ? themeAction(C.purple) : C.lavender,
-                opacity: disabled ? 0.55 : 1,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                S.h3,
-                {
-                  fontSize: 12,
-                  color: selected ? C.white : C.deep,
-                },
-              ]}
-            >
-              {labels[option]}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-function SmallAction({
-  title,
-  icon,
-  onPress,
-}: {
-  title: string;
-  icon: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 42,
-        borderRadius: 13,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 7,
-        backgroundColor: themeSurface(C.lavender),
-        opacity: pressed ? 0.72 : 1,
-      })}
-    >
-      <Icon name={icon} size={17} />
-      <Text style={[S.h3, { fontSize: 12, color: C.deep }]}>{title}</Text>
-    </Pressable>
-  );
-}
-
-function priorityBackground(priority: CareCommunicationPriority) {
-  if (priority === "important") return "#FFF1E5";
-  if (priority === "follow_up") return "#F1EAF5";
-  return "#EEF3F1";
-}
-
 export function CareCommunicationLogScreen() {
   const { state } = useCare();
   const careRecipientId = state.careRecipientId;
@@ -190,13 +106,12 @@ export function CareCommunicationLogScreen() {
   const [contacts, setContacts] = useState<CareContact[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | CareCommunicationType>("all");
-  const [followUpOnly, setFollowUpOnly] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(blankDraft());
 
   const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
@@ -254,16 +169,14 @@ export function CareCommunicationLogScreen() {
 
       return (
         (filter === "all" || communication.communicationType === filter) &&
-        (!followUpOnly || communication.followUpNeeded) &&
         (!needle ||
           careCommunicationSearchText(communication, linkedText).includes(needle))
       );
     });
-  }, [communications, contactsById, filter, followUpOnly, query]);
+  }, [communications, contactsById, filter, query]);
 
   function openAdd() {
     setEditingId(null);
-    setPendingDeleteId(null);
     setDraft(blankDraft());
     setFormOpen(true);
     setMessage("");
@@ -276,7 +189,6 @@ export function CareCommunicationLogScreen() {
       : { date: "", time: "09:00" };
 
     setEditingId(item.id);
-    setPendingDeleteId(null);
     setDraft({
       communicationType: item.communicationType,
       date: occurred.date,
@@ -300,14 +212,13 @@ export function CareCommunicationLogScreen() {
   function closeForm() {
     setFormOpen(false);
     setEditingId(null);
-    setPendingDeleteId(null);
     setDraft(blankDraft());
   }
 
   async function save() {
     if (!careRecipientId || viewer || busy) return;
     if (!draft.summary.trim()) {
-      setMessage("Add a short summary of the communication first.");
+      setMessage("Write what you talked about first.");
       return;
     }
 
@@ -343,12 +254,12 @@ export function CareCommunicationLogScreen() {
 
       closeForm();
       await refresh();
-      setMessage(editingId ? "Communication updated." : "Communication saved.");
+      setMessage(editingId ? "Your changes are saved." : "Saved. The care team can see it.");
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not save this communication.",
+          : "We could not save this.",
       );
     } finally {
       setBusy(false);
@@ -357,6 +268,13 @@ export function CareCommunicationLogScreen() {
 
   async function remove(communicationId: string) {
     if (!careRecipientId || viewer || busy) return;
+    const confirmed = await confirmAction({
+      title: "Delete this record?",
+      message: "It will be gone for the whole care team. This cannot be undone.",
+      confirmLabel: "Yes, delete it",
+      cancelLabel: "Keep it",
+    });
+    if (!confirmed) return;
 
     setBusy(true);
     setMessage("");
@@ -364,12 +282,43 @@ export function CareCommunicationLogScreen() {
       await deleteCareCommunication(careRecipientId, communicationId);
       closeForm();
       await refresh();
-      setMessage("Communication removed.");
+      setMessage("The record was deleted.");
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not remove this communication.",
+          : "We could not delete this record.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function finishFollowUp(item: CareCommunication) {
+    if (!careRecipientId || viewer || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await updateCareCommunication(careRecipientId, item.id, {
+        contactId: item.contactId,
+        communicationType: item.communicationType,
+        occurredAt: item.occurredAt,
+        personSpokenTo: item.personSpokenTo,
+        organizationName: item.organizationName,
+        summary: item.summary,
+        outcome: item.outcome,
+        followUpNeeded: false,
+        followUpAt: null,
+        notes: item.notes,
+        priority: item.priority === "follow_up" ? "routine" : item.priority,
+        tag: item.tag,
+      });
+      setOpenId(null);
+      await refresh();
+      setMessage("Done. Nothing more to follow up here.");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "We could not save this change.",
       );
     } finally {
       setBusy(false);
@@ -396,10 +345,9 @@ export function CareCommunicationLogScreen() {
   if (!careRecipientId) {
     return (
       <Page>
-        <Heading
-          eyebrow="CARE NOTES"
-          title="Choose a care profile first."
-          body="Communication history belongs to a specific care profile."
+        <Summary
+          title="Choose who you care for first"
+          detail="Calls and messages belong to the person you are caring for."
         />
       </Page>
     );
@@ -408,596 +356,353 @@ export function CareCommunicationLogScreen() {
   if (blocked) {
     return (
       <LoadFailed
-        what="the communication log"
+        what="your calls and messages"
         busy={loading}
         onRetry={() => void refresh()}
       />
     );
   }
 
+  if (formOpen && !viewer) {
+    const change = (next: Partial<Draft>) =>
+      setDraft((current) => ({ ...current, ...next }));
+    return (
+      <Page
+        resetKey={editingId ?? "new"}
+        notice={message}
+        onDismissNotice={() => setMessage("")}
+      >
+        <FormTitle
+          title={editingId ? "Change this record" : "Write down a call"}
+          onClose={closeForm}
+        />
+        <FormPart title="How did you talk?">
+          <Choices
+            options={careCommunicationTypes.map((value) => ({
+              value,
+              label: careCommunicationTypeLabels[value],
+            }))}
+            value={draft.communicationType}
+            disabled={busy}
+            onChange={(communicationType) => change({ communicationType })}
+          />
+        </FormPart>
+        {contacts.length > 0 && (
+          <FormPart title="Who with?">
+            <PeopleChoices
+              people={contacts.map((contact) => ({
+                id: contact.id,
+                name: contact.providerName,
+              }))}
+              value={draft.contactId}
+              anyone="Someone else"
+              disabled={busy}
+              onChange={(contactId) => {
+                // Replace a name only when it was filled in from the last choice.
+                const before = draft.contactId ? contactsById.get(draft.contactId) : null;
+                const contact = contactId ? contactsById.get(contactId) : null;
+                const typedPerson =
+                  draft.personSpokenTo !== (before?.providerName ?? "");
+                const typedPlace =
+                  draft.organizationName !== (before?.organizationName ?? "");
+                change({
+                  contactId,
+                  personSpokenTo: typedPerson
+                    ? draft.personSpokenTo
+                    : contact?.providerName ?? "",
+                  organizationName: typedPlace
+                    ? draft.organizationName
+                    : contact?.organizationName ?? "",
+                });
+              }}
+            />
+          </FormPart>
+        )}
+        {!draft.contactId && (
+          <Field
+            label="Who did you talk to?"
+            value={draft.personSpokenTo}
+            onChange={(personSpokenTo) => change({ personSpokenTo })}
+          />
+        )}
+        <Field
+          label="What did you talk about?"
+          value={draft.summary}
+          onChange={(summary) => change({ summary })}
+          multiline
+        />
+        <Field
+          label="What did they say? (you can skip this)"
+          value={draft.outcome}
+          onChange={(outcome) => change({ outcome })}
+          multiline
+        />
+        <FormPart title="When was it?">
+          <Side>
+            <DayField value={draft.date} onChange={(date) => change({ date })} />
+            <TimeField value={draft.time} onChange={(time) => change({ time })} />
+          </Side>
+        </FormPart>
+        <FormPart title="Does someone need to call back?">
+          <Choices
+            options={[
+              { value: "no", label: "No" },
+              { value: "yes", label: "Yes" },
+            ]}
+            value={draft.followUpNeeded ? "yes" : "no"}
+            disabled={busy}
+            onChange={(answer) =>
+              change({
+                followUpNeeded: answer === "yes",
+                followUpDate:
+                  draft.followUpDate || addDays(localDay(new Date()), 1),
+                priority:
+                  draft.priority === "important"
+                    ? "important"
+                    : answer === "yes"
+                      ? "follow_up"
+                      : "routine",
+              })
+            }
+          />
+          {draft.followUpNeeded && (
+            <Side>
+              <DayField
+                label="Call back on"
+                value={draft.followUpDate}
+                onChange={(followUpDate) => change({ followUpDate })}
+              />
+              <TimeField
+                value={draft.followUpTime}
+                onChange={(followUpTime) => change({ followUpTime })}
+              />
+            </Side>
+          )}
+        </FormPart>
+        <MoreOptions>
+          <FormPart title="Is it important?">
+            <Choices
+              options={[
+                { value: "no", label: "No" },
+                { value: "yes", label: "Yes, important" },
+              ]}
+              value={draft.priority === "important" ? "yes" : "no"}
+              disabled={busy}
+              onChange={(answer) =>
+                change({
+                  priority:
+                    answer === "yes"
+                      ? "important"
+                      : draft.followUpNeeded
+                        ? "follow_up"
+                        : "routine",
+                })
+              }
+            />
+          </FormPart>
+          {Boolean(draft.contactId) && (
+            <Field
+              label="Who did you talk to?"
+              value={draft.personSpokenTo}
+              onChange={(personSpokenTo) => change({ personSpokenTo })}
+            />
+          )}
+          <Field
+            label="Clinic, pharmacy or company"
+            value={draft.organizationName}
+            onChange={(organizationName) => change({ organizationName })}
+          />
+          <Field
+            label="Other notes"
+            value={draft.notes}
+            onChange={(notes) => change({ notes })}
+            multiline
+          />
+          <Field
+            label="Short label, to find it later"
+            value={draft.tag}
+            onChange={(tag) => change({ tag })}
+          />
+        </MoreOptions>
+        <Button
+          title={busy ? "Saving…" : "Save"}
+          disabled={busy || !draft.summary.trim()}
+          onPress={() => void save()}
+        />
+        {editingId && (
+          <LinkButton
+            title="Delete this record"
+            tone="late"
+            icon="trash-outline"
+            disabled={busy}
+            onPress={() => void remove(editingId)}
+          />
+        )}
+      </Page>
+    );
+  }
+
+  const now = Date.now();
+  const callBacks = filtered
+    .filter((item) => item.followUpNeeded)
+    .sort((a, b) => (a.followUpAt ?? "9").localeCompare(b.followUpAt ?? "9"));
+  const others = filtered.filter((item) => !item.followUpNeeded);
+  const waiting = communications.filter((item) => item.followUpNeeded).length;
+  const isLate = (item: CareCommunication) =>
+    item.followUpNeeded &&
+    Boolean(item.followUpAt) &&
+    new Date(item.followUpAt as string).getTime() < now;
+  const lateCount = communications.filter(isLate).length;
+
+  function row(item: CareCommunication) {
+    const linked = item.contactId ? contactsById.get(item.contactId) : null;
+    const expanded = openId === item.id;
+    const people = [
+      ...new Set(
+        [item.personSpokenTo || linked?.providerName, item.organizationName].filter(Boolean),
+      ),
+    ].join(", ");
+    const callBack = item.followUpAt
+      ? inSentence(friendlyDateTime(item.followUpAt))
+      : "";
+    return (
+      <ListRow
+        key={item.id}
+        left={<RowIcon name={typeIcons[item.communicationType]} />}
+        title={item.summary}
+        detail={[
+          people,
+          item.followUpNeeded && callBack && !isLate(item)
+            ? `Call back ${callBack}`
+            : friendlyDateTime(item.occurredAt),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        alert={
+          isLate(item)
+            ? `Call back was due ${callBack}`
+            : item.priority === "important"
+              ? "Important"
+              : undefined
+        }
+        expanded={expanded}
+        onPress={() => setOpenId(expanded ? null : item.id)}
+      >
+        {Boolean(item.outcome) && (
+          <Text style={[S.body, { color: C.ink }]}>They said: {item.outcome}</Text>
+        )}
+        {Boolean(item.notes) && <Txt>{item.notes}</Txt>}
+        <Txt>
+          {[careCommunicationTypeLabels[item.communicationType], friendlyDateTime(item.occurredAt), item.tag]
+            .filter(Boolean)
+            .join(" · ")}
+        </Txt>
+        {item.followUpNeeded && !viewer && (
+          <Button
+            title={busy ? "Saving…" : "I called back"}
+            icon="checkmark"
+            disabled={busy}
+            onPress={() => void finishFollowUp(item)}
+          />
+        )}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {Boolean(linked?.phone) && (
+            <LinkButton
+              title="Call"
+              icon="call-outline"
+              onPress={() => void call(linked!.phone)}
+            />
+          )}
+          {Boolean(linked?.email) && (
+            <LinkButton
+              title="Email"
+              icon="mail-outline"
+              onPress={() => void email(linked!.email)}
+            />
+          )}
+          {!viewer && (
+            <LinkButton
+              title="Change"
+              icon="create-outline"
+              onPress={() => openEdit(item)}
+            />
+          )}
+        </View>
+      </ListRow>
+    );
+  }
+
   return (
     <Page notice={message} onDismissNotice={() => setMessage("")}>
-      <Heading
-        eyebrow="CARE NOTES + COMMUNICATION LOG"
-        title="Remember what was said, what changed, and what comes next."
-        body="Keep calls, messages, hospital updates, pharmacy conversations, insurance discussions, and provider follow-ups together."
+      <Summary
+        title={
+          waiting
+            ? `${waiting} ${waiting === 1 ? "person" : "people"} to call back`
+            : "Calls and messages"
+        }
+        alert={
+          lateCount
+            ? `${lateCount} ${lateCount === 1 ? "is" : "are"} late`
+            : undefined
+        }
+        detail="Write down what doctors, pharmacies and insurance tell you."
       />
-
-      <Card style={{ backgroundColor: themeAction(C.deep), borderWidth: 0 }}>
-        <Text style={[S.eyebrow, { color: themeForeground("#E7CFEF") }]}>ACTIVE CARE PROFILE</Text>
-        <Text style={[S.h2, { color: C.white }]}>
-          {state.careRecipientName || "Care profile"}
-        </Text>
-        <Txt style={{ color: themeForeground("#E9DDED") }}>
-          {state.accessRole === "owner"
-            ? "Owner"
-            : state.accessRole === "caregiver"
-              ? "Caregiver"
-              : "Viewer"}{" "}
-          access · {communications.length} communication
-          {communications.length === 1 ? "" : "s"}
-        </Txt>
-      </Card>
 
       {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
-      {viewer && (
-        <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-          <Icon name="eye-outline" />
-          <Text style={S.h3}>Viewer access is read-only.</Text>
-          <Txt>
-            You can review the shared communication history, but only the Owner
-            or a Caregiver can add, edit, or delete entries.
-          </Txt>
-        </Card>
-      )}
-
-      {!viewer && !formOpen && (
-        <Button
-          title="Log a communication"
-          icon="chatbubbles-outline"
-          onPress={openAdd}
-        />
-      )}
-
-      {formOpen && !viewer && (
-        <ScrollIntoView when={editingId ?? "new"}>
-          <Section title={editingId ? "Edit communication" : "Log communication"} />
-          <Card>
-            <Text style={S.h3}>Communication type</Text>
-            <Picker
-              values={careCommunicationTypes}
-              value={draft.communicationType}
-              labels={careCommunicationTypeLabels}
-              disabled={busy}
-              onChange={(communicationType) =>
-                setDraft((current) => ({ ...current, communicationType }))
-              }
-            />
-
-            <Field
-              label="Date (YYYY-MM-DD)"
-              value={draft.date}
-              onChange={(date) => setDraft((current) => ({ ...current, date }))}
-            />
-            <Field
-              label="Time (HH:MM, 24-hour)"
-              value={draft.time}
-              onChange={(time) => setDraft((current) => ({ ...current, time }))}
-            />
-
-            <Text style={S.h3}>Linked provider or care contact (optional)</Text>
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ selected: draft.contactId === null }}
-              disabled={busy}
-              onPress={() =>
-                setDraft((current) => ({ ...current, contactId: null }))
-              }
-              style={[
-                S.card,
-                {
-                  padding: 14,
-                  borderColor: draft.contactId === null ? C.purple : C.line,
-                  backgroundColor:
-                    draft.contactId === null ? "#F6F0F8" : C.white,
-                },
-              ]}
-            >
-              <View style={S.row}>
-                <Icon
-                  name={
-                    draft.contactId === null
-                      ? "checkmark-circle"
-                      : "ellipse-outline"
-                  }
-                />
-                <Text style={S.h3}>No linked provider</Text>
-              </View>
-            </Pressable>
-
-            {contacts.map((contact) => {
-              const selected = draft.contactId === contact.id;
-              return (
-                <Pressable
-                  key={contact.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  disabled={busy}
-                  onPress={() =>
-                    setDraft((current) => ({
-                      ...current,
-                      contactId: contact.id,
-                      organizationName:
-                        current.organizationName || contact.organizationName,
-                      personSpokenTo:
-                        current.personSpokenTo || contact.providerName,
-                    }))
-                  }
-                  style={[
-                    S.card,
-                    {
-                      padding: 14,
-                      borderColor: selected ? C.purple : C.line,
-                      backgroundColor: themeBackground(selected ? "#F6F0F8" : C.white),
-                    },
-                  ]}
-                >
-                  <View style={S.row}>
-                    <Icon
-                      name={selected ? "checkmark-circle" : "ellipse-outline"}
-                    />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={S.h3}>{contact.providerName}</Text>
-                      <Text style={S.small}>
-                        {careContactCategoryLabels[contact.category]}
-                        {contact.specialty ? ` · ${contact.specialty}` : ""}
-                        {contact.organizationName
-                          ? ` · ${contact.organizationName}`
-                          : ""}
-                      </Text>
-                    </View>
-                  </View>
-                </Pressable>
-              );
-            })}
-
-            <Field
-              label="Person spoken to"
-              value={draft.personSpokenTo}
-              onChange={(personSpokenTo) =>
-                setDraft((current) => ({ ...current, personSpokenTo }))
-              }
-            />
-            <Field
-              label="Organization or department"
-              value={draft.organizationName}
-              onChange={(organizationName) =>
-                setDraft((current) => ({ ...current, organizationName }))
-              }
-            />
-            <Field
-              label="What was discussed?"
-              value={draft.summary}
-              onChange={(summary) =>
-                setDraft((current) => ({ ...current, summary }))
-              }
-              multiline
-            />
-            <Field
-              label="Outcome or decision"
-              value={draft.outcome}
-              onChange={(outcome) =>
-                setDraft((current) => ({ ...current, outcome }))
-              }
-              multiline
-            />
-
-            <Text style={S.h3}>Priority / status</Text>
-            <Picker
-              values={careCommunicationPriorities}
-              value={draft.priority}
-              labels={careCommunicationPriorityLabels}
-              disabled={busy}
-              onChange={(priority) =>
-                setDraft((current) => ({ ...current, priority }))
-              }
-            />
-
-            <Field
-              label="Tag (optional)"
-              value={draft.tag}
-              onChange={(tag) => setDraft((current) => ({ ...current, tag }))}
-            />
-
-            <View style={S.between}>
-              <View style={{ flex: 1, gap: 3, paddingRight: 12 }}>
-                <Text style={S.h3}>Follow-up needed</Text>
-                <Txt style={S.small}>
-                  Add a date when someone needs to call, message, or check back.
-                </Txt>
-              </View>
-              <Switch
-                accessibilityLabel="Follow-up needed"
-                value={draft.followUpNeeded}
-                disabled={busy}
-                onValueChange={(followUpNeeded) =>
-                  setDraft((current) => ({
-                    ...current,
-                    followUpNeeded,
-                    priority: followUpNeeded ? "follow_up" : current.priority,
-                  }))
-                }
-                trackColor={{ true: C.purple }}
-              />
-            </View>
-
-            {draft.followUpNeeded && (
-              <>
-                <Field
-                  label="Follow-up date (YYYY-MM-DD)"
-                  value={draft.followUpDate}
-                  onChange={(followUpDate) =>
-                    setDraft((current) => ({ ...current, followUpDate }))
-                  }
-                />
-                <Field
-                  label="Follow-up time (HH:MM, 24-hour)"
-                  value={draft.followUpTime}
-                  onChange={(followUpTime) =>
-                    setDraft((current) => ({ ...current, followUpTime }))
-                  }
-                />
-              </>
-            )}
-
-            <Field
-              label="Additional caregiver notes"
-              value={draft.notes}
-              onChange={(notes) =>
-                setDraft((current) => ({ ...current, notes }))
-              }
-              multiline
-            />
-
-            <Button
-              title={editingId ? "Save communication" : "Add to communication log"}
-              icon="checkmark-circle-outline"
-              disabled={busy}
-              onPress={() => void save()}
-            />
-            <Button
-              title="Cancel"
-              secondary
-              disabled={busy}
-              onPress={closeForm}
-            />
-
-            {editingId && (
-              <>
-                <Button
-                  title={
-                    pendingDeleteId === editingId
-                      ? "Cancel delete"
-                      : "Delete this communication"
-                  }
-                  secondary
-                  disabled={busy}
-                  onPress={() =>
-                    setPendingDeleteId((current) =>
-                      current === editingId ? null : editingId,
-                    )
-                  }
-                />
-                {pendingDeleteId === editingId && (
-                  <Card style={{ backgroundColor: C.redBg }}>
-                    <Text style={[S.h3, { color: C.rose }]}>
-                      Delete this communication entry?
-                    </Text>
-                    <Txt>
-                      This removes the caregiver log entry from the shared care
-                      profile. It does not contact or notify the provider.
-                    </Txt>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={busy}
-                      onPress={() => void remove(editingId)}
-                      style={({ pressed }) => ({
-                        minHeight: 48,
-                        borderRadius: 14,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: C.rose,
-                        opacity: busy ? 0.5 : pressed ? 0.75 : 1,
-                      })}
-                    >
-                      <Text style={[S.h3, { fontSize: 13, color: C.white }]}>
-                        Delete permanently
-                      </Text>
-                    </Pressable>
-                  </Card>
-                )}
-              </>
-            )}
-          </Card>
-        </ScrollIntoView>
-      )}
-
-      <Section
-        title="Communication timeline"
-        action="Refresh"
-        onPress={() => void refresh()}
-      />
-
-      <View style={[S.input, S.row]}>
-        <Icon name="search-outline" size={20} />
-        <TextInput
-          accessibilityLabel="Search communication log"
-          placeholder="Search provider, outcome, insurance, notes…"
-          placeholderTextColor={themeForeground("#AAA0AF")}
-          value={query}
-          onChangeText={setQuery}
-          style={{
-            flex: 1,
-            fontFamily: "DMSans_400Regular",
-            fontSize: 14,
-            color: C.ink,
-          }}
-        />
-      </View>
-
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Pressable
-          accessibilityRole="radio"
-          accessibilityState={{ selected: filter === "all" }}
-          onPress={() => setFilter("all")}
-          style={[
-            S.pill,
-            {
-              minHeight: 40,
-              justifyContent: "center",
-              backgroundColor: filter === "all" ? themeAction(C.purple) : C.lavender,
-            },
-          ]}
-        >
-          <Text
-            style={[
-              S.h3,
-              { fontSize: 11, color: filter === "all" ? C.white : C.deep },
-            ]}
-          >
-            All
-          </Text>
-        </Pressable>
-
-        {careCommunicationTypes.map((type) => (
-          <Pressable
-            key={type}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: filter === type }}
-            onPress={() => setFilter(type)}
-            style={[
-              S.pill,
-              {
-                minHeight: 40,
-                justifyContent: "center",
-                backgroundColor: filter === type ? themeAction(C.purple) : C.lavender,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                S.h3,
-                { fontSize: 11, color: filter === type ? C.white : C.deep },
-              ]}
-            >
-              {careCommunicationTypeLabels[type]}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: followUpOnly }}
-        onPress={() => setFollowUpOnly((current) => !current)}
-        style={[
-          S.card,
-          S.row,
-          {
-            padding: 15,
-            borderColor: followUpOnly ? C.purple : C.line,
-            backgroundColor: themeBackground(followUpOnly ? "#F6F0F8" : C.white),
-          },
-        ]}
-      >
-        <Icon
-          name={followUpOnly ? "checkmark-circle" : "ellipse-outline"}
-          color={followUpOnly ? C.purple : C.muted}
-        />
-        <Text style={S.h3}>Show follow-ups only</Text>
-      </Pressable>
-
-      {loading ? (
-        <Card>
-          <ActivityIndicator color={C.purple} />
-          <Txt>Loading communication history…</Txt>
-        </Card>
-      ) : filtered.length ? (
-        filtered.map((item) => {
-          const linked = item.contactId ? contactsById.get(item.contactId) : null;
-          const followUpLabel =
-            item.followUpNeeded && item.followUpAt
-              ? new Date(item.followUpAt).toLocaleString()
-              : "";
-
-          return (
-            <Card key={item.id}>
-              <View style={S.between}>
-                <View style={{ flex: 1, gap: 5 }}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      flexWrap: "wrap",
-                      gap: 7,
-                    }}
-                  >
-                    <View
-                      style={[
-                        S.pill,
-                        {
-                          alignSelf: "flex-start",
-                          backgroundColor: themeSurface(C.lavender),
-                        },
-                      ]}
-                    >
-                      <Text style={[S.small, { color: C.deep }]}>
-                        {careCommunicationTypeLabels[item.communicationType]}
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        S.pill,
-                        {
-                          alignSelf: "flex-start",
-                          backgroundColor: themeBackground(priorityBackground(item.priority)),
-                        },
-                      ]}
-                    >
-                      <Text style={[S.small, { color: C.deep }]}>
-                        {careCommunicationPriorityLabels[item.priority]}
-                      </Text>
-                    </View>
-                    {Boolean(item.tag) && (
-                      <View style={S.pill}>
-                        <Text style={S.small}>{item.tag}</Text>
-                      </View>
-                    )}
-                  </View>
-
-                  <Text style={S.h2}>{item.summary}</Text>
-                  <Text style={S.small}>
-                    {new Date(item.occurredAt).toLocaleString()}
-                  </Text>
-                </View>
-
-                {!viewer && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Edit communication"
-                    onPress={() => openEdit(item)}
-                    style={{
-                      minWidth: 44,
-                      minHeight: 44,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Icon name="create-outline" />
-                  </Pressable>
-                )}
-              </View>
-
-              {linked && (
-                <Card style={{ backgroundColor: themeBackground("#F8F4F9"), padding: 14 }}>
-                  <Text style={S.eyebrow}>LINKED CARE CONTACT</Text>
-                  <Text style={S.h3}>{linked.providerName}</Text>
-                  <Txt style={S.small}>
-                    {careContactCategoryLabels[linked.category]}
-                    {linked.specialty ? ` · ${linked.specialty}` : ""}
-                    {linked.organizationName
-                      ? ` · ${linked.organizationName}`
-                      : ""}
-                  </Txt>
-                </Card>
-              )}
-
-              {Boolean(item.personSpokenTo || item.organizationName) && (
-                <Txt>
-                  {[item.personSpokenTo, item.organizationName]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </Txt>
-              )}
-
-              {Boolean(item.outcome) && (
-                <View style={{ gap: 4 }}>
-                  <Text style={S.eyebrow}>OUTCOME</Text>
-                  <Txt>{item.outcome}</Txt>
-                </View>
-              )}
-
-              {item.followUpNeeded && (
-                <Card style={{ backgroundColor: themeBackground("#FFF7EC"), padding: 14 }}>
-                  <View style={S.row}>
-                    <Icon name="alarm-outline" />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={S.h3}>Follow-up needed</Text>
-                      <Txt style={S.small}>
-                        {followUpLabel || "No follow-up time recorded"}
-                      </Txt>
-                    </View>
-                  </View>
-                </Card>
-              )}
-
-              {Boolean(item.notes) && (
-                <View style={{ gap: 4 }}>
-                  <Text style={S.eyebrow}>CAREGIVER NOTES</Text>
-                  <Txt>{item.notes}</Txt>
-                </View>
-              )}
-
-              {linked && (linked.phone || linked.email) && (
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                  {Boolean(linked.phone) && (
-                    <SmallAction
-                      title="Call provider"
-                      icon="call-outline"
-                      onPress={() => void call(linked.phone)}
-                    />
-                  )}
-                  {Boolean(linked.email) && (
-                    <SmallAction
-                      title="Email provider"
-                      icon="mail-outline"
-                      onPress={() => void email(linked.email)}
-                    />
-                  )}
-                </View>
-              )}
-            </Card>
-          );
-        })
+      {viewer ? (
+        <Txt>You can read these. The caregivers add and change them.</Txt>
       ) : (
-        <Card>
-          <Icon name="chatbubbles-outline" size={30} />
-          <Text style={S.h3}>
-            {communications.length
-              ? "No communications match these filters."
-              : "No communication history yet."}
-          </Text>
-          <Txt>
-            {communications.length
-              ? "Try another search, type, or follow-up filter."
-              : viewer
-                ? "The Owner or a Caregiver can add provider and care-service conversations here."
-                : "Log important calls, messages, visits, hospital updates, pharmacy conversations, and insurance discussions as they happen."}
-          </Txt>
-          {!viewer && !communications.length && (
-            <Button title="Log first communication" onPress={openAdd} />
-          )}
-        </Card>
+        <Button title="Write down a call" icon="add" onPress={openAdd} />
       )}
 
-      <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-        <Text style={S.h3}>A caregiver communication record, not a clinical record.</Text>
-        <Txt>
-          Use this log to remember conversations and follow-ups. Verify medical
-          instructions with the healthcare team and use emergency services for
-          urgent or life-threatening concerns.
-        </Txt>
-      </Card>
+      {communications.length > 4 && (
+        <MoreOptions title="Search">
+          <Field label="Search for a name or word" value={query} onChange={setQuery} />
+          <Choices
+            options={[
+              { value: "all" as "all" | CareCommunicationType, label: "All" },
+              ...careCommunicationTypes.map((value) => ({
+                value: value as "all" | CareCommunicationType,
+                label: careCommunicationTypeLabels[value],
+              })),
+            ]}
+            value={filter}
+            onChange={setFilter}
+          />
+        </MoreOptions>
+      )}
+
+      {loading && !communications.length ? (
+        <Loading>Getting your calls and messages…</Loading>
+      ) : !communications.length ? (
+        <Empty
+          title="Nothing written down yet."
+          detail="After a call, write what was said so no one has to remember it."
+        />
+      ) : !filtered.length ? (
+        <Empty title="Nothing found." detail="Try another word, or choose All." />
+      ) : (
+        <>
+          {callBacks.length > 0 && (
+            <>
+              <GroupTitle>To call back</GroupTitle>
+              <List>{callBacks.map(row)}</List>
+            </>
+          )}
+          {others.length > 0 && (
+            <>
+              <GroupTitle>{callBacks.length ? "Everything else" : "Written down"}</GroupTitle>
+              <List>{others.map(row)}</List>
+            </>
+          )}
+        </>
+      )}
+
+      <Text style={S.small}>
+        These are your own notes, not a medical record. In an emergency, call your
+        local emergency number.
+      </Text>
     </Page>
   );
 }
