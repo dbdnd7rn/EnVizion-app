@@ -117,7 +117,7 @@ test("choosing a condition shows its own drawing and what to do next, without le
   assert.match(category, /<OrganPanel id=\{selected\.id\}[^>]* detailed/);
   assert.match(category, /n\.navigate\("Guide", \{ id: selected\.id, step: "Learn" \}\)/);
   assert.match(category, /n\.navigate\("Guide", \{ id: selected\.id, step: "Track" \}\)/);
-  assert.match(category, /n\.navigate\("CarePlan"\)/);
+  assert.doesNotMatch(category, /title="Plan"|"CarePlan"/);
   assert.match(category, /n\.navigate\("Specialist", \{ index: category\.specialistIndex \}\)/);
   const art = read("src/components/ConditionArtwork.tsx");
   for (const id of [...learnCategory("neuro")!.topicIds, "renal-failure", "dialysis"]) assert.ok(art.includes('detail === "' + id + '"'), id);
