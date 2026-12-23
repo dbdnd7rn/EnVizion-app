@@ -37,6 +37,7 @@ import { medicationReconciliationLabel } from "../medicationManagementHelpers";
 import { printHtmlResource } from "../printing";
 import { supabase } from "../supabase";
 import { useCare } from "../store";
+import { useWorkspaceCovered } from "../WorkspaceCover";
 import { useAuth } from "../auth";
 import { emergencyAccessWasDenied, emergencyScope, emergencySnapshotStaleness, isCurrentEmergencyRequest } from "../emergencyAccessSafety";
 import {
@@ -349,6 +350,7 @@ export function EmergencyCenterScreen() {
   const reducedMotion = React.useContext(ReducedMotion);
   const n = useNav();
   const { state } = useCare();
+  const covered = useWorkspaceCovered();
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const careRecipientId = state.careRecipientId;
@@ -782,6 +784,7 @@ export function EmergencyCenterScreen() {
     );
   }
 
+  if (covered) return null;
   if (!careRecipientId) {
     return (
       <Page>

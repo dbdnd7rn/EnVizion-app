@@ -37,7 +37,6 @@ import { useNav } from "./MainScreens";
 import { printResource } from "../printing";
 import { useAuth } from "../auth";
 import {
-  loadSavedOnboarding,
   saveOnboarding,
   submitCoachingRequest,
   updateFaithPreference,
@@ -129,59 +128,16 @@ function InvitationFamilyArtwork() {
 }
 
 export function OnboardingScreen() {
-  const n = useNav();
-  const { dispatch, refresh } = useCare();
+  const { initialInvite, refresh } = useCare();
   const [step, setStep] = useState(0);
   const [careMode, setCareMode] = useState<"advocate" | "self" | null>(null);
   const [name, setName] = useState("");
   const [careName, setCareName] = useState("");
   const [relationship, setRelationship] = useState("A parent");
   const [faith, setFaith] = useState(false);
-  const [checking, setChecking] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [pendingInvite, setPendingInvite] = useState<CareInvitation | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    Promise.all([
-      loadPendingCareInvitations(),
-      loadSavedOnboarding(),
-    ])
-      .then(async ([invitations, saved]) => {
-        if (!active) return;
-
-        const invitation = invitations[0] ?? null;
-        if (invitation) {
-          setPendingInvite(invitation);
-          setChecking(false);
-          return;
-        }
-
-        if (saved) {
-          dispatch({
-            type: "profile",
-            name: saved.name,
-            relationship: saved.relationship,
-            faith: saved.faith,
-            careMode: saved.careMode,
-          });
-          await refresh();
-          n.reset({ index: 0, routes: [{ name: "Main" }] });
-          return;
-        }
-
-        setChecking(false);
-      })
-      .catch(() => {
-        if (active) setChecking(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [dispatch, n, refresh]);
+  const [pendingInvite, setPendingInvite] = useState(initialInvite);
 
   async function respondToInvite(response: "accept" | "decline") {
     if (!pendingInvite) return;
@@ -192,53 +148,16 @@ export function OnboardingScreen() {
       await respondToCareInvitation(pendingInvite.careRecipientId, response);
 
       if (response === "decline") {
-        const [remainingInvitations, saved] = await Promise.all([
-          loadPendingCareInvitations(),
-          loadSavedOnboarding(),
-        ]);
-
-        const nextInvitation = remainingInvitations[0] ?? null;
+        const [nextInvitation] = await loadPendingCareInvitations();
         if (nextInvitation) {
           setPendingInvite(nextInvitation);
           setMessage("Invitation declined. Review the next invitation below.");
           return;
         }
-
         setPendingInvite(null);
-
-        if (saved) {
-          dispatch({
-            type: "profile",
-            name: saved.name,
-            relationship: saved.relationship,
-            faith: saved.faith,
-            careMode: saved.careMode,
-          });
-          await refresh();
-          n.reset({ index: 0, routes: [{ name: "Main" }] });
-          return;
-        }
-
-        setMessage(
-          "Invitation declined. You can create your own EnVizion Life care profile below.",
-        );
-        return;
+        setMessage("Invitation declined. You can create your own EnVizion Life care profile below.");
       }
-
-      const saved = await loadSavedOnboarding();
-      if (!saved) {
-        throw new Error("The shared care profile could not be opened.");
-      }
-
-      dispatch({
-        type: "profile",
-        name: saved.name,
-        relationship: saved.relationship,
-        faith: saved.faith,
-        careMode: saved.careMode,
-      });
       await refresh();
-      n.reset({ index: 0, routes: [{ name: "Main" }] });
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -286,7 +205,7 @@ export function OnboardingScreen() {
 
     setSaving(true);
     try {
-      const saved = await saveOnboarding({
+      await saveOnboarding({
         name,
         careName: resolvedCareName,
         relationship: resolvedRelationship,
@@ -294,15 +213,7 @@ export function OnboardingScreen() {
         careMode,
       });
 
-      dispatch({
-        type: "profile",
-        name: saved.name,
-        relationship: saved.relationship,
-        faith: saved.faith,
-        careMode: saved.careMode,
-      });
       await refresh();
-      n.reset({ index: 0, routes: [{ name: "Main" }] });
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -312,18 +223,6 @@ export function OnboardingScreen() {
     } finally {
       setSaving(false);
     }
-  }
-
-  if (checking) {
-    return (
-      <Page>
-        <Brand />
-        <View style={{ minHeight: 360, alignItems: "center", justifyContent: "center", gap: 12 }}>
-          <ActivityIndicator color={C.purple} />
-          <Txt>Loading your care profile…</Txt>
-        </View>
-      </Page>
-    );
   }
 
   if (pendingInvite) {

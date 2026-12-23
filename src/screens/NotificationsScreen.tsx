@@ -316,6 +316,12 @@ export function NotificationsScreen() {
 
       if (destination.activateCareRecipientId) {
         await setActiveCareRecipient(destination.activateCareRecipientId);
+        // Switching profiles remounts the navigator. Open the authorized
+        // handover on that new stack instead of navigating on the old one.
+        if (destination.activateCareRecipientId !== state.careRecipientId) {
+          await refreshCare(destination.activateCareRecipientId);
+          return;
+        }
         await refreshCare();
       }
 

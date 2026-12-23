@@ -45,7 +45,7 @@ export function PrivacyDataScreen() {
   const { user, requestPasswordReset } = useAuth();
   const {
     state,
-    refresh,
+    reopen,
     syncStatus,
     lastSyncedAt,
     syncError,
@@ -433,8 +433,7 @@ export function PrivacyDataScreen() {
                     confirmationName: careConfirmation,
                   });
                   setCareConfirmation("");
-                  await refresh();
-                  n.reset({ index: 0, routes: [{ name: "Onboarding" }] });
+                  await reopen();
                 })
               }
             />

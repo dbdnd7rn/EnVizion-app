@@ -650,16 +650,10 @@ export async function loadCareAuditTrail(
   }));
 }
 
-export async function recordCareWorkspaceOpen(careRecipientId: string) {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return;
-
+export async function recordCareWorkspaceOpen(careRecipientId: string, userId: string) {
   const { error } = await supabase.from("care_audit_events").insert({
     care_recipient_id: careRecipientId,
-    actor_user_id: user.id,
+    actor_user_id: userId,
     action: "workspace_opened",
     entity_type: "care_workspace",
     entity_id: careRecipientId,

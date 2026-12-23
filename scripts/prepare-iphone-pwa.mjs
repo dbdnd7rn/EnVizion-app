@@ -47,7 +47,18 @@ const manifest = {
 };
 fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 
+// Render runs serve with dist as its root. Keep the app shell fresh and
+// cache only the immutable, content-addressed files in the Expo export.
+fs.copyFileSync(path.join(root, "serve.json"), path.join(dist, "serve.json"));
+
+// Start the fonts used by AppShell while the JS bundle is downloading.
+const preloadFonts = fs.readdirSync(path.join(dist, "assets"), { recursive: true })
+  .filter((file) => /^(DMSans_400Regular|DMSans_600SemiBold|DMSans_700Bold|Lora_500Medium)\.[a-f0-9]{32}\.ttf$/.test(path.basename(file)))
+  .map((file) => '<link rel="preload" as="font" type="font/ttf" crossorigin href="/assets/' +
+    file.split(path.sep).join("/") + '" />');
+
 const webAppHead = [
+  ...preloadFonts,
   '<!-- EnVizion Life iPhone Home Screen web app -->',
   '<link rel="manifest" href="/manifest.webmanifest" />',
   '<link rel="apple-touch-icon" href="/icons/envizion-app-icon.png" />',

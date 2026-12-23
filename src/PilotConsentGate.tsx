@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Text, View } from "react-native";
+import { AppState, Text } from "react-native";
 import { useAuth } from "./auth";
+import { StartupMark, WorkspaceCover } from "./WorkspaceCover";
+import { withStartupTimeout } from "./startupTimeout";
 import {
   acceptProgramDocument,
   loadPilotConsentState,
@@ -20,12 +22,18 @@ function actionLabel(document: ProgramDocument) {
   return "Acknowledge and continue";
 }
 
+// Each successful check starts one new care-access check, even on a
+// fast background/foreground cycle batched into one React render.
+const ConsentRevision = React.createContext<number | null>(null);
+export const useConsentRevision = () => React.useContext(ConsentRevision);
+
 export function PilotConsentGate({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
+  const userId = user?.id;
   const [state, setState] = useState<PilotConsentState | null>(null);
   const [loading, setLoading] = useState(true);
   const [accepting, setAccepting] = useState(false);
@@ -37,7 +45,9 @@ export function PilotConsentGate({
     setLoading(true);
     setMessage("");
     try {
-      const next = await loadPilotConsentState();
+      const next = await withStartupTimeout(
+        loadPilotConsentState(userId), 10000, "Could not confirm consent in time. Please try again.",
+      );
       if (serial === requestSerialRef.current) setState(next);
     } catch (error) {
       if (serial !== requestSerialRef.current) return;
@@ -50,13 +60,16 @@ export function PilotConsentGate({
     } finally {
       if (serial === requestSerialRef.current) setLoading(false);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     void refresh();
     // A new required document may have been published while the app was away.
     // Recheck current consent before returning an existing pilot to clinical data.
+    let previous = AppState.currentState;
     const subscription = AppState.addEventListener("change", (next) => {
+      if (previous === next) return;
+      previous = next;
       if (next === "active") void refresh();
     });
     return () => {
@@ -65,24 +78,17 @@ export function PilotConsentGate({
     };
   }, [refresh]);
 
-  if (loading) {
+  if (state && pilotConsentMayProceed(state)) {
     return (
-      <Page>
-        <Brand />
-        <View
-          style={{
-            minHeight: 360,
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 12,
-          }}
-        >
-          <ActivityIndicator color={C.purple} />
-          <Txt>Checking pilot participation documents…</Txt>
-        </View>
-      </Page>
+      <WorkspaceCover checking={loading}>
+        <ConsentRevision.Provider value={loading ? null : requestSerialRef.current}>
+          {children}
+        </ConsentRevision.Provider>
+      </WorkspaceCover>
     );
   }
+
+  if (loading) return <StartupMark />;
 
   if (!state) {
     return (
@@ -105,7 +111,6 @@ export function PilotConsentGate({
   }
 
   const document = state.outstanding[0];
-  if (pilotConsentMayProceed(state)) return <>{children}</>;
   if (!document && state.missingRequiredTypes.length > 0) {
     return (
       <Page>

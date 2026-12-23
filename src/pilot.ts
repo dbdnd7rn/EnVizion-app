@@ -207,24 +207,25 @@ export async function claimInitialAdminIfAllowed(): Promise<StaffMembership | nu
   };
 }
 
-export async function loadPilotConsentState(): Promise<PilotConsentState> {
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  // A network failure or invalid session is NOT proof of non-enrollment.
-  // Fail closed so the pilot gate does not silently grant access.
+export async function loadPilotConsentState(expectedUserId?: string): Promise<PilotConsentState> {
+  // On resume we already know which account to check. Start both network
+  // reads together, but only use enrollment after the server confirms identity.
+  const enrollmentFor = (id: string) => supabase
+    .from("pilot_enrollments")
+    .select("status")
+    .eq("user_id", id)
+    .maybeSingle();
+  const [{ data: { user }, error: userError }, result] = await Promise.all([
+    supabase.auth.getUser(),
+    expectedUserId ? enrollmentFor(expectedUserId) : null,
+  ]);
   if (userError || !user) {
     throw userError ?? new Error("We could not verify your account. Sign in again.");
   }
-
-  const { data: enrollment, error: enrollmentError } = await supabase
-    .from("pilot_enrollments")
-    .select("status")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
+  if (expectedUserId && expectedUserId !== user.id) {
+    throw new Error("Your account changed. Please sign in again.");
+  }
+  const { data: enrollment, error: enrollmentError } = result ?? await enrollmentFor(user.id);
   if (enrollmentError) throw enrollmentError;
   if (!enrollment) {
     return { enrolled: false, status: null, outstanding: [], missingRequiredTypes: [] };

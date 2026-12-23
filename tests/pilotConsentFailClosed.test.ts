@@ -50,7 +50,13 @@ test("pilot loader never confuses a Supabase authentication failure with no enro
 
 test("consent gate does not silently open an enrolled pilot without documents and rechecks on foreground", () => {
   const source = readFileSync(new URL("../src/PilotConsentGate.tsx",import.meta.url),"utf8");
-  assert.match(source, /if \(pilotConsentMayProceed\(state\)\) return <>\{children\}<\/>;/);
+  assert.match(source, /if \(state && pilotConsentMayProceed\(state\)\) \{\s*return \(\s*<WorkspaceCover checking=\{loading\}>/);
+  assert.match(source, /value=\{loading \? null : requestSerialRef\.current\}/);
+  assert.equal(source.match(/\{children\}/g)?.length, 1);
+  const cover = readFileSync(new URL("../src/WorkspaceCover.tsx",import.meta.url),"utf8");
+  assert.match(cover, /display: hidden \? "none" : "flex"/);
+  assert.match(cover, /pointerEvents=\{hidden \? "none" : "auto"\}/);
+  assert.match(cover, /accessibilityElementsHidden=\{hidden\}/);
   assert.match(source, /if \(!document && state\.missingRequiredTypes\.length > 0\)/);
   assert.match(source, /Your pilot documents are not ready yet/);
   assert.match(source, /No consent has been assumed/);
