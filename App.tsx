@@ -9,7 +9,8 @@ import {
 } from "react-native";
 import { NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
 import { AppearanceProvider, themedScreen, useAppearance } from "./src/appearance";
-import { themeBackground, themeAction, themeForeground } from "./src/themeColors";
+import { themeAction, themeForeground } from "./src/themeColors";
+import { ReducedMotion, stackMotion, useTabMotion } from "./src/navigationMotion";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -124,10 +125,12 @@ const StaffStack = createNativeStackNavigator<RootStack>();
 const Tab = createBottomTabNavigator<Tabs>();
 
 function PatientTabs() {
+  const motion = useTabMotion();
   const { dark } = useAppearance();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
+        ...motion,
         headerShown: false,
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: dark ? "#D5B1ED" : "#70338F",
@@ -143,7 +146,6 @@ function PatientTabs() {
         tabBarLabelStyle: { fontFamily: "DMSans_600SemiBold", fontSize: 10.5, marginTop: 1 },
         tabBarIcon: ({ color, focused }) => <View style={{
           width: 40, height: 32, borderRadius: 17, justifyContent: "center", alignItems: "center",
-          backgroundColor: focused ? themeBackground("#F0E2F8") : "transparent",
         }}>
           <Icon
             name={({
@@ -165,8 +167,10 @@ function PatientTabs() {
 
 /** Same bottom navigation, fonts and theme as the main caregiver experience, with only family-authorized tools. */
 function FamilyTabs(){
+  const motion = useTabMotion();
   const {dark}=useAppearance();
   return <Tab.Navigator screenOptions={({route})=>({
+    ...motion,
     headerShown:false,
     tabBarHideOnKeyboard:true,
     tabBarActiveTintColor:C.purple,
@@ -198,6 +202,7 @@ function FamilyTabs(){
 }
 
 function MainTabs() {
+  const motion = useTabMotion();
   const { dark } = useAppearance();
   const { state } = useCare();
   if (state.accessRole === "patient") return <PatientTabs />;
@@ -205,6 +210,7 @@ function MainTabs() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
+        ...motion,
         headerShown: false,
         tabBarActiveTintColor: C.purple,
         tabBarInactiveTintColor: dark ? "#ACA3BB" : "#8A8494",
@@ -291,7 +297,7 @@ function useReducedMotion(): boolean | null {
 
     return () => {
       active = false;
-      subscription.remove();
+      subscription?.remove();
     };
   }, []);
 
@@ -321,19 +327,20 @@ function LoadingState({ message = "Preparing your care companion…" }: { messag
   );
 }
 
-function SignedInApp({ reducedMotion }: { reducedMotion: boolean }) {
+function SignedInApp() {
   return (
     <NotificationsProvider>
       <CareProvider>
         <CarePresenceProvider>
-          <SignedInNavigation reducedMotion={reducedMotion} />
+          <SignedInNavigation />
         </CarePresenceProvider>
       </CareProvider>
     </NotificationsProvider>
   );
 }
 
-function SignedInNavigation({ reducedMotion }: { reducedMotion: boolean }) {
+function SignedInNavigation() {
+  const reducedMotion = React.useContext(ReducedMotion);
   const { dark } = useAppearance();
   const { state } = useCare();
   return (
@@ -351,6 +358,7 @@ function SignedInNavigation({ reducedMotion }: { reducedMotion: boolean }) {
         }}
       >
         <Stack.Navigator
+          {...stackMotion}
           initialRouteName="Onboarding"
           screenOptions={{
             headerStyle: { backgroundColor: C.paper },
@@ -750,7 +758,8 @@ class StaffWorkspaceErrorBoundary extends React.Component<
   }
 }
 
-function StaffSignedInApp({ reducedMotion }: { reducedMotion: boolean }) {
+function StaffSignedInApp() {
+  const reducedMotion = React.useContext(ReducedMotion);
   const { dark } = useAppearance();
   const { signOut } = useAuth();
   return (
@@ -771,6 +780,7 @@ function StaffSignedInApp({ reducedMotion }: { reducedMotion: boolean }) {
       }}
     >
       <StaffStack.Navigator
+        {...stackMotion}
         initialRouteName="StaffWorkspace"
         screenOptions={{
           headerStyle: { backgroundColor: C.paper },
@@ -843,7 +853,7 @@ function StaffSignedInApp({ reducedMotion }: { reducedMotion: boolean }) {
   );
 }
 
-function AuthGate({ reducedMotion }: { reducedMotion: boolean }) {
+function AuthGate() {
   const { session, loading, recoveryMode, startupError, retryStartup, signOut } = useAuth();
   const [staff, setStaff] = useState<StaffMembership | null>(null);
   const [checkingStaff, setCheckingStaff] = useState(true);
@@ -998,12 +1008,12 @@ function AuthGate({ reducedMotion }: { reducedMotion: boolean }) {
     );
   }
 
-  if (staff) return <StaffSignedInApp reducedMotion={reducedMotion} />;
+  if (staff) return <StaffSignedInApp />;
 
   return (
     <ProfileAvatarProvider>
       <PilotConsentGate>
-        <SignedInApp reducedMotion={reducedMotion} />
+        <SignedInApp />
       </PilotConsentGate>
     </ProfileAvatarProvider>
   );
@@ -1048,9 +1058,11 @@ function AppShell() {
           }}
         >
           <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
-            <AuthProvider>
-              <AuthGate reducedMotion={reducedMotion ?? true} />
-            </AuthProvider>
+            <ReducedMotion.Provider value={reducedMotion ?? true}>
+              <AuthProvider>
+                <AuthGate />
+              </AuthProvider>
+            </ReducedMotion.Provider>
           </SafeAreaView>
         </View>
       </View>

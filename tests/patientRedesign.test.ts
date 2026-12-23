@@ -58,7 +58,9 @@ test("visual system respects EnVizion colors, dark mode and accessible controls"
   assert.match(patient, /themeForeground/);
   assert.match(patient, /themeBackground/);
   assert.match(patient, /themeBorder/);
-  assert.match(patient, /isReduceMotionEnabled\(\)/);
+  assert.match(patient, /FadeIn as PatientReveal/);
+  assert.match(app, /AccessibilityInfo\.isReduceMotionEnabled\(\)/);
+  assert.match(app, /<ReducedMotion\.Provider/);
   assert.match(patient, /accessibilityRole="header"/);
   assert.match(patient, /accessibilityRole="button"/);
   assert.match(patient, /"Lora_500Medium"/);

@@ -1,3 +1,4 @@
+import { TabIndicator, TabPanel } from "../navigationMotion";
 import { themeForeground, themeSurface } from "../themeColors";
 import { themeAction } from "../themeColors";
 import { useAppearance } from "../appearance";
@@ -666,10 +667,12 @@ export function StaffWorkspaceScreen() {
           </View>
         </View>
 
-        <View style={{
+        <View accessibilityRole="tablist" style={{
           flexDirection: "row", padding: 4, borderRadius: 999, gap: 4,
           backgroundColor: dark ? "#30233E" : "#F0E7F8",
         }}>
+          <TabIndicator index={showSupport ? 0 : 1} count={member.role === "support" ? 1 : 2} gap={4} inset={4}
+            style={{ top: 4, bottom: 4, borderRadius: 999, backgroundColor: dark ? "#8651A4" : "#71318D" }} />
           {([
             { key: "support" as const, label: `Support inbox (${support.length})`, icon: "chatbubble-outline" as const },
             ...(member.role !== "support" ? [{ key: "coaching" as const, label: `Coaching (${coaching.length})`, icon: "people-outline" as const }] : []),
@@ -683,7 +686,6 @@ export function StaffWorkspaceScreen() {
                 flex: 1, minHeight: 49, borderRadius: 999,
                 alignItems: "center", justifyContent: "center",
                 flexDirection: "row", gap: 8, paddingHorizontal: 5,
-                backgroundColor: section === option.key ? (dark ? "#8651A4" : "#71318D") : "transparent",
                 opacity: pressed ? 0.79 : 1,
               })}
             >
@@ -698,7 +700,7 @@ export function StaffWorkspaceScreen() {
           ))}
         </View>
 
-        <View style={{ gap: 14 }}>
+        <TabPanel value={section} style={{ gap: 14 }}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 11 }}>
             <Text style={{ fontFamily: "DMSans_700Bold", fontSize: narrow ? 23 : 26, color: ink }}>
               {showSupport ? "Support requests" : "Coaching requests"}
@@ -819,7 +821,7 @@ export function StaffWorkspaceScreen() {
               </StaffRequestCard>
             ))
           )}
-        </View>
+        </TabPanel>
 
         <Text style={{
           fontFamily: "DMSans_400Regular", fontSize: 11.5,

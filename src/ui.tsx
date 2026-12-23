@@ -1,10 +1,9 @@
 import { themeShadow, themeSurface } from "./themeColors";
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
+import { FadeIn } from "./navigationMotion";
 import { createPalette, themedStyles, themeBackground, themeForeground, themeBorder, themeAction, artworkColor, artworkBackdrop } from "./themeColors";
 import { useAppearance } from "./appearance";
 import {
-  AccessibilityInfo,
-  Animated,
   Image,
   Platform,
   Pressable,
@@ -493,48 +492,5 @@ export function HomeLandscape({ height = 180 }: { height?: number }) {
 }
 
 export function Fade({ children }: { children: React.ReactNode }) {
-  const opacity = useRef(new Animated.Value(1)).current;
-  const translateY = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    let alive = true;
-
-    AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      if (!alive || reduced) return;
-
-      opacity.setValue(0);
-      translateY.setValue(8);
-
-      Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: 320,
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: 320,
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]).start();
-    });
-
-    return () => {
-      alive = false;
-      opacity.stopAnimation();
-      translateY.stopAnimation();
-    };
-  }, [opacity, translateY]);
-
-  return (
-    <Animated.View
-      style={{
-        opacity,
-        transform: [{ translateY }],
-        gap: 22,
-      }}
-    >
-      {children}
-    </Animated.View>
-  );
+  return <FadeIn style={{ gap: 22 }}>{children}</FadeIn>;
 }

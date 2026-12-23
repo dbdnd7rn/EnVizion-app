@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
+import { FadeIn as PatientReveal } from "../navigationMotion";
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, Text, View,
+  ActivityIndicator, Image, Pressable, Text, View,
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
@@ -157,26 +158,6 @@ function PatientInfo({ icon, text }: { icon: string; text: string }) {
     <Icon name={icon} size={19} color={themeForeground(PURPLE)}/>
     <View style={{ flex: 1 }}><PatientText muted size={12.5}>{text}</PatientText></View>
   </View>;
-}
-function PatientReveal({ children }: { children: React.ReactNode }) {
-  const opacity = useRef(new Animated.Value(1)).current;
-  const slide = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    let active = true;
-    let animation: Animated.CompositeAnimation | null = null;
-    AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      if (!active || reduced) return;
-      opacity.setValue(0);
-      slide.setValue(11);
-      animation = Animated.parallel([
-        Animated.timing(opacity, { toValue: 1, duration: 350, useNativeDriver: Platform.OS !== "web" }),
-        Animated.timing(slide, { toValue: 0, duration: 350, useNativeDriver: Platform.OS !== "web" }),
-      ]);
-      animation.start();
-    }).catch(() => {});
-    return () => { active = false; animation?.stop(); };
-  }, [opacity, slide]);
-  return <Animated.View style={{ opacity, transform: [{ translateY: slide }] }}>{children}</Animated.View>;
 }
 function PatientHeroArt() {
   return <Svg width="100%" height={122} viewBox="0 0 330 122" accessible={false}>

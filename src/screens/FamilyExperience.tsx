@@ -1,5 +1,6 @@
-import React,{useCallback,useEffect,useRef,useState} from "react";
-import {AccessibilityInfo,ActivityIndicator,Animated,Pressable,Text,TextInput,View,useWindowDimensions,Platform} from "react-native";
+import { FadeIn as FamilyReveal, TabIndicator, TabPanel } from "../navigationMotion";
+import React,{useCallback,useState} from "react";
+import {ActivityIndicator,Pressable,Text,TextInput,View,useWindowDimensions} from "react-native";
 import {useFocusEffect} from "@react-navigation/native";
 import {useCare} from "../store";
 import {useAppearance} from "../appearance";
@@ -18,23 +19,6 @@ import {supabase} from "../supabase";
 const TEXT="DMSans_400Regular",SEMI="DMSans_600SemiBold",BOLD="DMSans_700Bold";
 const VIOLET="#70338F";
 
-function FamilyReveal({children,delay=0}:{children:React.ReactNode;delay?:number}){
-  const opacity=useRef(new Animated.Value(1)).current;
-  const translate=useRef(new Animated.Value(0)).current;
-  useEffect(()=>{
-    let active=true;
-    AccessibilityInfo.isReduceMotionEnabled().then(reduced=>{
-      if(!active||reduced)return;
-      opacity.setValue(0);translate.setValue(13);
-      Animated.parallel([
-        Animated.timing(opacity,{toValue:1,duration:420,delay,useNativeDriver:Platform.OS!=="web"}),
-        Animated.timing(translate,{toValue:0,duration:420,delay,useNativeDriver:Platform.OS!=="web"}),
-      ]).start();
-    }).catch(()=>{});
-    return()=>{active=false;opacity.stopAnimation();translate.stopAnimation();};
-  },[opacity,translate,delay]);
-  return <Animated.View style={{opacity,transform:[{translateY:translate}]}}>{children}</Animated.View>;
-}
 function FamilyCard({children}:{children:React.ReactNode}){
   return <View style={{padding:19,gap:12,borderRadius:26,borderWidth:1,
     borderColor:themeBorder("#E9DEEF"),backgroundColor:themeBackground("#FFFEFF"),
@@ -264,7 +248,8 @@ function FamilyReportCard({report}:{report:FamilyCareReport}){
   </FamilyCard>;
 }
 
-type FamilyUpdatesTab="daily"|"weekly"|"caregiver";
+const familySections = [["daily","Daily Care"],["weekly","Weekly Summary"],["caregiver","Caregiver Updates"]] as const;
+type FamilyUpdatesTab = typeof familySections[number][0];
 export function FamilyUpdatesScreen(){
   const {state}=useCare();
   const [section,setSection]=useState<FamilyUpdatesTab>("daily");
@@ -287,19 +272,20 @@ export function FamilyUpdatesScreen(){
   return <Page>
     <FamilyHeading eyebrow="FAMILY CARE OVERVIEW" title="Stay close to their care."
       description="Daily routines, weekly progress, and messages approved for family sharing."/>
-    <View style={{flexDirection:"row",gap:7}}>
-      {([
-        ["daily","Daily Care"],["weekly","Weekly Summary"],["caregiver","Caregiver Updates"],
-      ] as const).map(([key,label])=><Pressable key={key}
-        accessibilityRole="button" accessibilityState={{selected:section===key}}
+    <View accessibilityRole="tablist" style={{flexDirection:"row",gap:7}}>
+      {familySections.map(([key,label])=><Pressable key={key}
+        accessibilityRole="tab" accessibilityState={{selected:section===key}}
         onPress={()=>setSection(key)} style={{flex:1,minHeight:55,borderRadius:18,
           backgroundColor:themeBackground(section===key?"#E8D8F4":"#FCF9FD"),
-          borderWidth:1,borderColor:themeBorder(section===key?"#CDADE3":"#E8E0EC"),
+          borderWidth:1,borderColor:themeBorder("#E8E0EC"),
           alignItems:"center",justifyContent:"center",paddingHorizontal:7}}>
         <Text style={{fontFamily:SEMI,fontSize:11.5,lineHeight:17,textAlign:"center",
           color:themeForeground(section===key?"#67348B":"#797183")}}>{label}</Text>
       </Pressable>)}
+      <TabIndicator index={familySections.findIndex(([key]) => key === section)} count={familySections.length} gap={7}
+        style={{ top: 0, bottom: 0, borderWidth: 2, borderRadius: 18, borderColor: C.purple }} />
     </View>
+    <TabPanel value={section}>
     {section!=="caregiver"&&<Text style={[S.small,{lineHeight:19}]}>
       These are approved snapshots of everyday care routines. Medication,
       monitoring, vitals, and private clinical notes are not included.
@@ -316,6 +302,7 @@ export function FamilyUpdatesScreen(){
             empty={section==="daily"?
               "No daily care summaries have been approved yet.":
               "No weekly care summaries have been approved yet."}/>}
+    </TabPanel>
   </Page>;
 }
 type SharedAppointment={

@@ -62,6 +62,8 @@ test("patient screens use branded theme-aware visuals and reduced-motion control
   assert.match(screen, /themeBackground/);
   assert.match(screen, /Lora_500Medium/);
   assert.match(screen, /PatientHeroArt/);
-  assert.match(screen, /isReduceMotionEnabled\(\)/);
+  assert.match(screen, /FadeIn as PatientReveal/);
+  assert.match(app, /AccessibilityInfo\.isReduceMotionEnabled\(\)/);
+  assert.match(app, /<ReducedMotion\.Provider/);
   assert.match(screen, /accessibilityRole="button"/);
 });

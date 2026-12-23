@@ -1,3 +1,4 @@
+import { TabIndicator } from "../navigationMotion";
 import React, { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View,
@@ -195,10 +196,12 @@ export function AdminGlassTabs<T extends string>({
 }) {
   const { dark } = useAppearance();
   return (
-    <View style={{
+    <View accessibilityRole="tablist" style={{
       flexDirection: "row", gap: 4, padding: 4, borderRadius: 23,
       backgroundColor: dark ? "#30253D" : "#F1E8F8",
     }}>
+      <TabIndicator index={options.findIndex(tab => tab.key === value)} count={options.length} gap={4} inset={4}
+        style={{ top: 4, bottom: 4, borderRadius: 20, backgroundColor: dark ? "#8055A1" : "#783396" }} />
       {options.map((tab) => (
         <Pressable
           key={tab.key}
@@ -209,7 +212,6 @@ export function AdminGlassTabs<T extends string>({
             flex: 1, minWidth: 0, minHeight: 46, paddingHorizontal: 3,
             borderRadius: 20, alignItems: "center", justifyContent: "center", gap: 4,
             opacity: pressed ? .8 : 1,
-            backgroundColor: tab.key === value ? (dark ? "#8055A1" : "#783396") : "transparent",
           })}
         >
           {tab.icon && <Icon name={tab.icon} size={16} color={tab.key === value ? "#FFFFFF" : (dark ? "#D8BEEC" : "#783396")} />}

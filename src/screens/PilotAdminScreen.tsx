@@ -1,3 +1,4 @@
+import { TabPanel } from "../navigationMotion";
 import { themeForeground, themeBorder, themeSurface } from "../themeColors";
 import { useAppearance } from "../appearance";
 import { AdminGlassHero, AdminGlassCard, AdminGlassSection, AdminGlassMetric, AdminGlassTabs } from "../components/AdminGlassUi";
@@ -279,6 +280,7 @@ export function PilotAdminScreen() {
         </AdminGlassCard>
       )}
 
+      <TabPanel value={tab}>
       {tab === "overview" && (<>
       {summary && (
         <>
@@ -1311,6 +1313,7 @@ export function PilotAdminScreen() {
       )}
 
       </>)}
+      </TabPanel>
 
       <AdminGlassCard style={{ backgroundColor: themeSurface(C.lavender) }}>
         <Text style={S.h3}>Privacy boundary</Text>

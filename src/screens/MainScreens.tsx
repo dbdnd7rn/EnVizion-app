@@ -1,3 +1,4 @@
+import { FadeIn as HomeReveal, TabIndicator, TabPanel } from "../navigationMotion";
 import { themeTint, artworkColor, artworkBackdrop, themeSurface } from "../themeColors";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeAction, themeIconSurface } from "../themeColors";
 import React, { useEffect, useRef, useState } from "react";
@@ -55,59 +56,6 @@ import {
 } from "../ui";
 export const useNav = () =>
   useNavigation<NativeStackNavigationProp<RootStack>>();
-function HomeReveal({
-  children,
-  delay = 0,
-}: {
-  children: React.ReactNode;
-  delay?: number;
-}) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(18)).current;
-
-  useEffect(() => {
-    let active = true;
-    let animation: Animated.CompositeAnimation | null = null;
-
-    AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      if (!active || reduced) {
-        opacity.setValue(1);
-        translateY.setValue(0);
-        return;
-      }
-
-      animation = Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: 430,
-          delay,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: 430,
-          delay,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]);
-      animation.start();
-    });
-
-    return () => {
-      active = false;
-      animation?.stop();
-    };
-  }, [delay, opacity, translateY]);
-
-  return (
-    <Animated.View style={{ opacity, transform: [{ translateY }] }}>
-      {children}
-    </Animated.View>
-  );
-}
-
 function HomeFloat({
   children,
   distance = 5,
@@ -2020,7 +1968,7 @@ export function ToolkitScreen() {
 
   return (
     <Page>
-      <Fade>
+      <View style={{ gap: 22 }}>
         <View style={{ gap: 14 }}>
           <View
             style={{
@@ -2205,7 +2153,7 @@ export function ToolkitScreen() {
 
           {!hasActiveResults && (
             <>
-          <HomeReveal delay={110}>
+          <View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Emergency and warning signs"
@@ -2271,7 +2219,7 @@ export function ToolkitScreen() {
                 <Icon name="chevron-forward" size={19} color={themeForeground("#D1395D")} />
               </View>
             </Pressable>
-          </HomeReveal>
+          </View>
             </>
           )}
 
@@ -2296,15 +2244,15 @@ export function ToolkitScreen() {
               </Text>
             </View>
 
-            {matches.map((item, index) => (
-              <HomeReveal key={item.title} delay={Math.min(80 + index * 40, 280)}>
+            {matches.map((item) => (
+              <View key={item.title}>
                 <ToolItemRow
                   item={item}
                   pinned={preferences.pinned.includes(item.title)}
                   onOpen={openTool}
                   onTogglePin={togglePin}
                 />
-              </HomeReveal>
+              </View>
             ))}
 
             {!matches.length && (
@@ -2410,8 +2358,8 @@ export function ToolkitScreen() {
               </Text>
             </View>
 
-            {groups.map((group, index) => (
-              <HomeReveal key={group.title} delay={Math.min(80 + index * 55, 280)}>
+            {groups.map((group) => (
+              <View key={group.title}>
                 <ToolGroup
                   title={group.title}
                   subtitle={group.subtitle}
@@ -2422,11 +2370,11 @@ export function ToolkitScreen() {
                   onTogglePin={togglePin}
                   defaultOpen={false}
                 />
-              </HomeReveal>
+              </View>
             ))}
           </View>
         )}
-      </Fade>
+      </View>
     </Page>
   );
 }
@@ -2675,7 +2623,7 @@ export function LibraryScreen() {
 
   return (
     <Page>
-      <Fade>
+      <View style={{ gap: 22 }}>
         <View style={{ gap: 4 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <View style={{ flex: 1 }}><Brand height={40} /></View>
@@ -2715,19 +2663,21 @@ export function LibraryScreen() {
               const active = item.id === selected;
               return (
                 <Pressable key={item.id} accessibilityRole="tab" accessibilityLabel={item.title} accessibilityState={{ selected: active }}
-                  onPress={() => setSelected(item.id)} style={{ alignItems: "center", gap: 4, width: 62 }}>
+                  onPress={() => setSelected(item.id)} style={{ alignItems: "center", gap: 4, width: 62, flexShrink: 1 }}>
                   <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center",
-                    backgroundColor: active ? themeBackground(C.white) : themeSurface(item.tint), borderWidth: active ? 2 : 0,
-                    borderColor: themeForeground(item.accent), shadowColor: themeShadow("#2E2135"), shadowOpacity: active ? 0.12 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: active ? 3 : 0 }}>
+                    backgroundColor: active ? themeBackground(C.white) : themeSurface(item.tint),
+                    shadowColor: themeShadow("#2E2135"), shadowOpacity: active ? 0.12 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: active ? 3 : 0 }}>
                     <ConditionArtwork id={item.artworkKey} title={item.title} size={40} bare />
                   </View>
                   <Text numberOfLines={1} style={[S.small, { fontSize: 11, fontFamily: active ? "DMSans_700Bold" : "DMSans_500Medium", color: active ? themeForeground(item.accent) : C.muted }]}>{item.short}</Text>
                 </Pressable>
               );
             })}
+            <TabIndicator index={learnCategories.indexOf(category)} count={learnCategories.length} itemWidth={62}
+              style={{ top: 0, width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: themeForeground(category.accent) }} />
           </View>
 
-          <View style={{ borderRadius: 30, padding: 12, paddingTop: 4, backgroundColor: themeSurface(category.tint) }}>
+          <TabPanel value={selected} style={{ borderRadius: 30, padding: 12, paddingTop: 4, backgroundColor: themeSurface(category.tint) }}>
             <View style={{ alignItems: "center" }}>
               <ConditionArtwork id={category.artworkKey} title={category.title} size={196} bare />
             </View>
@@ -2768,7 +2718,7 @@ export function LibraryScreen() {
                 </View>
               </Pressable>)}
             </View>
-          </View>
+          </TabPanel>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
             {quick.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={item.go}
@@ -2823,7 +2773,7 @@ export function LibraryScreen() {
               <Txt>Try another word or clear the search.</Txt>
             </View>}
           </Card>)}
-      </Fade>
+      </View>
     </Page>
   );
 }

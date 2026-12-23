@@ -1,3 +1,4 @@
+import { FadeIn as ShiftReveal, TabIndicator, TabPanel } from "../navigationMotion";
 import { themeBackground, themeBorder, themeShadow, artworkColor, themeIconSurface, themeSurface } from "../themeColors";
 import { themeForeground } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -162,61 +163,6 @@ function MemberChoice({
   );
 }
 
-
-function ShiftReveal({
-  children,
-  delay = 0,
-}: {
-  children: React.ReactNode;
-  delay?: number;
-}) {
-  const progress = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    let active = true;
-    let animation: Animated.CompositeAnimation | null = null;
-
-    AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      if (!active) return;
-      if (reduced) {
-        progress.setValue(1);
-        return;
-      }
-
-      animation = Animated.timing(progress, {
-        toValue: 1,
-        duration: 460,
-        delay,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: Platform.OS !== "web",
-      });
-      animation.start();
-    });
-
-    return () => {
-      active = false;
-      animation?.stop();
-    };
-  }, [delay, progress]);
-
-  return (
-    <Animated.View
-      style={{
-        opacity: progress,
-        transform: [
-          {
-            translateY: progress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [18, 0],
-            }),
-          },
-        ],
-      }}
-    >
-      {children}
-    </Animated.View>
-  );
-}
 
 function ShiftFloat({ children }: { children: React.ReactNode }) {
   const y = useRef(new Animated.Value(0)).current;
@@ -431,7 +377,6 @@ function ShiftTab({
         borderRadius: 25,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: active ? "#7D36B0" : themeBackground("#F4F1F6"),
         opacity: pressed ? 0.76 : 1,
       })}
     >
@@ -439,7 +384,7 @@ function ShiftTab({
         style={{
           fontFamily: active ? "DMSans_700Bold" : "DMSans_600SemiBold",
           fontSize: 13,
-          color: active ? "#FFFFFF" : "#69647A",
+          color: active ? "#FFFFFF" : themeForeground("#69647A"),
         }}
       >
         {label}
@@ -1768,7 +1713,9 @@ export function CareShiftBoardScreen() {
           </ShiftReveal>
         )}
 
-        <View style={{ flexDirection: "row", gap: 9 }}>
+        <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 9, borderRadius: 25, backgroundColor: themeBackground("#F4F1F6") }}>
+          <TabIndicator index={["today", "completed", "handoffs"].indexOf(activeTab)} count={3} gap={9}
+            style={{ top: 0, bottom: 0, borderRadius: 25, backgroundColor: "#7D36B0" }} />
           <ShiftTab
             label="Today"
             active={activeTab === "today"}
@@ -1786,6 +1733,7 @@ export function CareShiftBoardScreen() {
           />
         </View>
 
+        <TabPanel value={activeTab}>
         {loading ? (
           <View
             style={{
@@ -2415,6 +2363,7 @@ export function CareShiftBoardScreen() {
             )}
           </View>
         )}
+        </TabPanel>
 
         <View
           style={{
