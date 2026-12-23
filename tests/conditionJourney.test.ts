@@ -49,7 +49,7 @@ test("condition guides use two stages and scoped persistent observation APIs", (
   const api = read("src/careCommunications.ts");
   const visit = read("src/screens/DoctorVisitCompanionScreen.tsx");
   assert.match(library,/What would you like to focus on/);
-  assert.match(library,/externalTopics\.map/);
+  assert.match(library,/learnSearchIndex\(guides, conditionTopics\)/);
   assert.match(guide,/\["Learn","Track"\]/);
   assert.match(guide,/ConditionObservation key=\{g.id/);
   assert.match(guide,/EnVizion guide awaiting publication/);

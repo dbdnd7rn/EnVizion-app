@@ -23,8 +23,10 @@ import { loadPublishedGuides, type ClinicalContentRecord } from "../clinicalCont
 import { ConditionArtwork } from "../components/ConditionArtwork";
 import { conditionTopics } from "../conditionReferences";
 import { areaConditions, learnCategories, type LearnCategoryMeta } from "../learnPresentation";
+import { learnSearchIndex, type LearnSearchItem } from "../learnSearch";
+import { LearnSearch } from "../components/LearnSearch";
 import { NotificationBell } from "../notifications";
-import { ProfileAvatar } from "../profileAvatar";
+import { ProfileAvatar, useProfileAvatar } from "../profileAvatar";
 import { findCareTools, type CareToolScope, type CareToolSort } from "../careToolSearch";
 import { CareToolFilters } from "./CareToolFilters";
 import {
@@ -47,14 +49,11 @@ import {
   C,
   Card,
   Fade,
-  Heading,
   Icon,
   HomeLandscape,
   Landscape,
   Page,
-  Row,
   S,
-  Safety,
   Section,
   Txt,
 } from "../ui";
@@ -2443,7 +2442,6 @@ export function LibraryScreen() {
   const n = useNav();
   const { state } = useCare();
   const [mode, setMode] = useState<"browse" | "search" | "saved">("browse");
-  const [query, setQuery] = useState("");
   const [guides, setGuides] = useState<ClinicalContentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -2463,13 +2461,16 @@ export function LibraryScreen() {
   useEffect(() => { void refresh(); }, []);
 
   const firstName = (state.name.trim() || "Caregiver").split(/\s+/)[0];
-  const search = mode === "search" ? query.trim().toLowerCase() : "";
-  const filtered = guides.filter((g) =>
-    (g.title + " " + g.category + " " + g.description + " " + g.id).toLowerCase().includes(search) &&
-    (mode !== "saved" || state.saved.includes(g.id)));
-  const conditions = filtered.filter((g) => g.category === "Condition guide").sort((a, b) => a.title.localeCompare(b.title));
-  const popular = filtered.filter((g) => g.category !== "Condition guide");
-  const externalTopics = mode === "saved" ? [] : conditionTopics.filter(t => !guides.some(g => g.id === t.id) && (t.title + " " + t.id + " " + t.keywords).toLowerCase().includes(search));
+  const searchIndex = React.useMemo(() => learnSearchIndex(guides, conditionTopics), [guides]);
+  const saved = guides.filter((guide) => state.saved.includes(guide.id));
+  const conditions = saved.filter((g) => g.category === "Condition guide").sort((a, b) => a.title.localeCompare(b.title));
+  const popular = saved.filter((g) => g.category !== "Condition guide");
+
+  function openResult(item: LearnSearchItem) {
+    if (item.kind === "topic") n.navigate("LearnMore", { topic: item.id });
+    else if (item.kind === "specialist") n.navigate("Specialist", { index: Number(item.id) });
+    else n.navigate("Guide", { id: item.id });
+  }
 
   function openArea(category: LearnCategoryMeta) {
     const options = areaConditions(guides, conditionTopics, category);
@@ -2514,6 +2515,11 @@ export function LibraryScreen() {
     </Pressable>
   );
 
+  if (mode === "search") return (
+    <LearnSearch index={searchIndex} savedIds={state.saved} loading={loading} message={message}
+      onRetry={() => void refresh()} onOpen={openResult} onAssistant={() => n.navigate("Assistant")} onClose={() => setMode("browse")} />
+  );
+
   return (
     <Page>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -2521,7 +2527,7 @@ export function LibraryScreen() {
         {mode === "browse" ? <>
           {roundButton("search-outline", "Search Learn", () => setMode("search"))}
           {roundButton("bookmark-outline", "Saved guides, " + state.saved.length, () => setMode("saved"), state.saved.length)}
-        </> : roundButton("close", mode === "saved" ? "Close saved guides" : "Close search", () => { setMode("browse"); setQuery(""); })}
+        </> : roundButton("close", "Close saved guides", () => setMode("browse"))}
       </View>
 
       {mode === "browse" && <>
@@ -2543,25 +2549,18 @@ export function LibraryScreen() {
         </View>
       </>}
 
-      {mode !== "browse" && <>
-        <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 30, lineHeight: 37, color: C.ink }}>{mode === "saved" ? "Saved guides" : "Search"}</Text>
-        {mode === "search" && <View style={[S.input, { minHeight: 52, borderRadius: 26, paddingVertical: 0, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 10 }]}>
-          <Icon name="search-outline" size={20} />
-          <TextInput autoFocus accessibilityLabel="Search resources" placeholder="Try “stroke” or “medication”"
-            placeholderTextColor={C.muted} value={query} onChangeText={setQuery}
-            style={{ flex: 1, minHeight: 48, fontFamily: "DMSans_400Regular", fontSize: 15, color: C.ink }} />
-        </View>}
+      {mode === "saved" && <>
+        <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 30, lineHeight: 37, color: C.ink }}>Saved guides</Text>
         {Boolean(message) && <Card style={{ backgroundColor: themeSurface(C.redBg) }}>
           <Text accessibilityRole="alert" style={S.body}>{message}</Text>
           <Button title="Try again" secondary onPress={() => void refresh()} />
         </Card>}
         {loading ? <Txt>Loading trusted guides…</Txt> : <View>
           {conditions.map(guideTile)}
-          {externalTopics.map((topic) => guideTile(topic))}
           {popular.map((guide) => guideTile(guide))}
-          {!message && !(conditions.length || popular.length || externalTopics.length) && <Card>
-            <Text style={S.h3}>{mode === "saved" ? "No saved guides yet" : "No guides found"}</Text>
-            <Txt>{mode === "saved" ? "Save a guide while you read it and it will appear here." : "Try another word."}</Txt>
+          {!message && !saved.length && <Card>
+            <Text style={S.h3}>No saved guides yet</Text>
+            <Txt>Save a guide while you read it and it will appear here.</Txt>
           </Card>}
         </View>}
       </>}
@@ -2569,54 +2568,178 @@ export function LibraryScreen() {
   );
 }
 
+type SupportMood = "drained" | "low" | "okay" | "good" | "great";
+
 export function SupportScreen() {
   const n = useNav();
+  const { state } = useCare();
+  const { url: photo } = useProfileAvatar();
+  // Kept on this screen only: the check-in is never saved or sent.
+  const [mood, setMood] = useState<SupportMood>("okay");
+  const name = state.name.trim() || "Caregiver";
+
+  const talkToAdvocate = { action: "Talk to an advocate", open: () => n.navigate("Handoff"), strong: true };
+  const openTeamChat = { action: "Open care team chat", open: () => n.navigate("CareTeamChat"), strong: false };
+  const moods = [
+    { id: "drained" as const, label: "Drained", fill: "#D9C6EA", ink: "#18163C", mouth: "M9 16.2c1.8-1.8 4.2-1.8 6 0",
+      reply: "That sounds heavy. You don’t have to carry today by yourself.", ...talkToAdvocate },
+    { id: "low" as const, label: "Low", fill: "#ECE0F5", ink: "#18163C", mouth: "M9.5 15.6c1.5-.9 3.5-.9 5 0",
+      reply: "Low days happen. A few minutes with someone who gets it can help.", ...talkToAdvocate },
+    { id: "okay" as const, label: "Okay", fill: "#FBE7EC", ink: "#18163C", mouth: "M9.5 15h5",
+      reply: "Thanks for checking in. Is there anything you could use a hand with?",
+      action: "Ask EnVizion Assistant", open: () => n.navigate("Assistant"), strong: false },
+    { id: "good" as const, label: "Good", fill: "#F3BFCB", ink: "#18163C", mouth: "M9.5 14.4c1.5 1.4 3.5 1.4 5 0",
+      reply: "Glad to hear it. Want to keep your care team in the loop?", ...openTeamChat },
+    { id: "great" as const, label: "Great", fill: "#C34A67", ink: "#FFFFFF", mouth: "M8.8 13.8c1.8 2.4 4.6 2.4 6.4 0",
+      reply: "Lovely. Want to share the good news with your care team?", ...openTeamChat },
+  ];
+  const current = moods.find((item) => item.id === mood) ?? moods[2];
+
+  const more = [
+    { title: "Team conversation", subtitle: "Replies to your latest request", icon: "chatbox-outline",
+      surface: "#EEF3FB", accent: "#31587D", open: () => n.navigate("TeamConversation") },
+    { title: "Spiritual wellness", subtitle: "Opt-in encouragement", icon: "sunny-outline",
+      surface: "#FFF3DE", accent: "#93631D", open: () => n.navigate("Wellness") },
+  ];
+
   return (
     <Page>
-      <Heading
-        eyebrow="YOU ARE NOT ALONE"
-        title="Care for the caregiver"
-        body="Support for the practical, emotional, and spiritual parts of your journey."
-      />
-      <Row
-        title="Ask EnVizion Assistant"
-        subtitle="Basic guidance, with a path to a person"
-        icon="chatbubbles-outline"
-        onPress={() => n.navigate("Assistant")}
-      />
-      <Row
-        title="Your team conversation"
-        subtitle="View your latest request or ask for personal support"
-        icon="people-outline"
-        onPress={() => n.navigate("TeamConversation")}
-      />
-      <Card style={{ backgroundColor: C.deep, borderWidth: 0 }}>
-        <Icon name="people-outline" color={themeForeground("#E5C8ED")} size={32} />
-        <Text style={[S.h2, { color: C.white }]}>
-          An advocate. A listening ear.{"\n"}A clearer next step.
+      <View style={{ gap: 10 }}>
+        <View style={S.between}>
+          <Text style={[S.eyebrow, { flex: 1, fontSize: 11 }]}>YOU ARE NOT ALONE</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Your profile"
+            onPress={() => n.navigate("Profile")}
+            style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+          >
+            {photo ? <ProfileAvatar name={name} size={48} /> : (
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: themeAction("#74328F"), alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 19, color: themeForeground("#FFFFFF") }}>{name[0].toUpperCase()}</Text>
+              </View>
+            )}
+          </Pressable>
+        </View>
+        <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 40, lineHeight: 46, letterSpacing: -0.6, color: C.ink }}>
+          Care for the{"\n"}<Text style={{ fontStyle: "italic", color: themeForeground("#C34A67") }}>caregiver</Text>
         </Text>
-        <Txt style={{ color: themeForeground("#E9DDED") }}>
-          Explore one-on-one and group support with EnVizion Life.
-        </Txt>
-        <Button
-          title="Explore advocate coaching"
-          onPress={() => n.navigate("Coaching")}
-        />
-      </Card>
-      <Row
-        title="Spiritual Wellness"
-        subtitle="Faith, reflection, and room to breathe"
-        icon="sparkles-outline"
-        onPress={() => n.navigate("Wellness")}
-      />
-      <Card>
-        <Text style={S.eyebrow}>A GENTLE REMINDER</Text>
-        <Text style={S.h2}>You can ask for help and still be strong.</Text>
-        <Txt>
-          Consider one small task you could share with someone you trust today.
-        </Txt>
-      </Card>
-      <Safety onPress={() => n.navigate("Emergency")} />
+      </View>
+
+      <View style={{ marginTop: 4, borderRadius: 28, borderWidth: 1, borderColor: themeBorder("#E8DDF0"), backgroundColor: themeSurface("#F3ECF9"), padding: 20, gap: 16 }}>
+        <View style={{ gap: 2 }}>
+          <Text accessibilityRole="header" style={{ fontFamily: "DMSans_700Bold", fontSize: 19, lineHeight: 25, letterSpacing: -0.2, color: C.ink }}>How are you feeling today?</Text>
+          <Text style={[S.body, { lineHeight: 20, color: themeForeground("#625F78") }]}>A quick check-in, just for you.</Text>
+        </View>
+        <View accessibilityRole="radiogroup" accessibilityLabel="How are you feeling today?" style={{ flexDirection: "row", borderRadius: 20, backgroundColor: themeSurface("#FFFFFF"), paddingHorizontal: 6, paddingVertical: 12 }}>
+          {moods.map((item) => {
+            const selected = item.id === mood;
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="radio"
+                accessibilityLabel={item.label}
+                accessibilityState={{ checked: selected }}
+                onPress={() => setMood(item.id)}
+                style={({ pressed }) => ({ flex: 1, minWidth: 0, alignItems: "center", gap: 5, opacity: pressed ? 0.75 : 1 })}
+              >
+                <View style={{ width: 55, height: 55, borderRadius: 27.5, borderWidth: 2.5, borderColor: selected ? C.purple : "transparent", alignItems: "center", justifyContent: "center" }}>
+                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: artworkColor(item.fill), alignItems: "center", justifyContent: "center" }}>
+                    <Svg width={27} height={27} viewBox="0 0 24 24">
+                      <Circle cx={9.3} cy={10} r={1} fill={artworkColor(item.ink)} />
+                      <Circle cx={14.7} cy={10} r={1} fill={artworkColor(item.ink)} />
+                      <Path d={item.mouth} fill="none" stroke={artworkColor(item.ink)} strokeWidth={1.7} strokeLinecap="round" />
+                    </Svg>
+                  </View>
+                </View>
+                <Text numberOfLines={1} style={{ fontFamily: selected ? "DMSans_700Bold" : "DMSans_500Medium", fontSize: 13, lineHeight: 18, color: selected ? C.ink : themeForeground("#6C6A80") }}>{item.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View accessibilityLiveRegion="polite" style={{ gap: 14 }}>
+          <Text style={[S.body, { minHeight: 44, fontSize: 15, color: C.ink }]}>{current.reply}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={current.action}
+            onPress={current.open}
+            style={({ pressed }) => ({
+              minHeight: 50, borderRadius: 25, paddingHorizontal: 20, paddingVertical: 12,
+              flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10,
+              backgroundColor: current.strong ? themeAction("#74328F") : themeSurface("#FFFFFF"),
+              opacity: pressed ? 0.75 : 1,
+            })}
+          >
+            <Text style={{ flexShrink: 1, fontFamily: "DMSans_600SemiBold", fontSize: 15, color: current.strong ? themeForeground("#FFFFFF") : C.purple }}>{current.action}</Text>
+            <Icon name="arrow-forward" size={20} color={current.strong ? themeForeground("#FFFFFF") : C.purple} />
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={{ borderRadius: 28, backgroundColor: themeBackground("#542267"), paddingHorizontal: 22, paddingTop: 22, paddingBottom: 12, gap: 16 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flexDirection: "row" }}>
+            {[["person", "#F3BFCB"], ["heart", "#DCC9EC"], ["chatbubble", "#F6E2B8"]].map(([icon, fill], index) => (
+              <View key={icon} style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: themeBackground("#542267"), marginLeft: index ? -8 : 0, backgroundColor: artworkColor(fill), alignItems: "center", justifyContent: "center" }}>
+                <Icon name={icon} size={15} color={artworkColor("#18163C")} />
+              </View>
+            ))}
+          </View>
+          <Text style={{ flex: 1, fontFamily: "DMSans_500Medium", fontSize: 14, lineHeight: 20, color: themeForeground("#FFFFFF") }}>Real people, here to help</Text>
+        </View>
+        <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 25, lineHeight: 32, letterSpacing: -0.3, color: themeForeground("#FFFFFF") }}>
+          An advocate. A listening ear. A clearer next step.
+        </Text>
+        <View style={{ gap: 4, marginTop: 2 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Talk to an advocate"
+            onPress={() => n.navigate("Handoff")}
+            style={({ pressed }) => ({
+              minHeight: 54, borderRadius: 27, paddingHorizontal: 22, paddingVertical: 12,
+              flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10,
+              backgroundColor: themeSurface("#FFFFFF"), opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Text style={{ flexShrink: 1, fontFamily: "DMSans_600SemiBold", fontSize: 16, color: C.ink }}>Talk to an advocate</Text>
+            <Icon name="arrow-forward" size={22} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Explore advocate coaching"
+            onPress={() => n.navigate("Coaching")}
+            style={({ pressed }) => ({ minHeight: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}
+          >
+            <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 15, color: themeForeground("#FFFFFF") }}>Explore advocate coaching</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={{ marginTop: 8, gap: 14 }}>
+        <Text accessibilityRole="header" style={[S.h2, { fontSize: 21, lineHeight: 27 }]}>More support</Text>
+        <View style={[S.card, { paddingVertical: 4, paddingHorizontal: 18, gap: 0 }]}>
+          {more.map((item, index) => (
+            <Pressable
+              key={item.title}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.title}. ${item.subtitle}`}
+              onPress={item.open}
+              style={({ pressed }) => ({
+                flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16,
+                borderTopWidth: index ? 1 : 0, borderTopColor: C.line, opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: themeIconSurface(item.surface), alignItems: "center", justifyContent: "center" }}>
+                <Icon name={item.icon} size={24} color={themeForeground(item.accent)} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={S.h3}>{item.title}</Text>
+                <Text style={[S.body, { lineHeight: 20, color: themeForeground("#6C6A80") }]}>{item.subtitle}</Text>
+              </View>
+              <Icon name="chevron-forward" size={17} color={themeForeground("#857F96")} />
+            </Pressable>
+          ))}
+        </View>
+      </View>
     </Page>
   );
 }
