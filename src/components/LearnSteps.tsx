@@ -41,7 +41,7 @@ export function ChoiceRow({ title, hint, number, accent = "#74328F", divider, la
   );
 }
 
-/** Where the caregiver is in the three steps. */
+/** Where the caregiver is in the guide's two steps. */
 export function StepHeader({ step, total, condition, title, hint, accent = "#74328F" }: {
   step: number; total: number; condition: string; title: string; hint: string; accent?: string;
 }) {
