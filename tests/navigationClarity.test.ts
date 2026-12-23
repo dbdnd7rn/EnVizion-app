@@ -48,6 +48,21 @@ test("Care tab does not repeat category links in suggested or quick lists", () =
   assert.match(care, /scope === "pinned"/);
 });
 
+test("Care directory opens four categories with real tool counts and a way back", () => {
+  const categories = [...care.matchAll(/title: "([^"]+)",\s+blurb: "/g)].map((match) => match[1]);
+  assert.deepEqual(categories, ["Daily care", "Plan & prepare", "Care team", "Documents"]);
+  assert.match(care, /<CareCategoryGrid/);
+  assert.match(care, /count: items\.length/);
+  assert.match(care, /onBack=\{\(\) => setOpenCategory\(null\)\}/);
+  assert.equal((care.match(/accessibilityLabel="Emergency and warning signs"/g) ?? []).length, 1);
+  assert.doesNotMatch(care, /All care tools/);
+
+  const documents = care.slice(care.indexOf('title: "Documents"'));
+  for (const route of ["CareDocuments", "CarePacket", "Transition"]) {
+    assert.ok(documents.includes(`n.navigate("${route}")`), `${route} belongs in Documents`);
+  }
+});
+
 test("educational navigation has a single home under Learn", () => {
   assert.doesNotMatch(care, /n\.navigate\("Specialists"\)/);
   assert.doesNotMatch(learn, /n\.navigate\("Specialists"\)/);
