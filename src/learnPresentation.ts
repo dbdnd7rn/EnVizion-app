@@ -55,6 +55,14 @@ export function areaConditions(guides: (GuideLike & AreaCondition)[], topics: Ar
     .sort((x, y) => order(x.id) - order(y.id));
 }
 
+const shortNames: Record<string, string> = {
+  stroke: "Stroke", tia: "TIA", dementia: "Dementia", alzheimers: "Alzheimer’s", parkinsons: "Parkinson’s",
+  kidney: "Kidney disease", "renal-failure": "Renal failure", dialysis: "Dialysis",
+};
+
+/** A label that fits under a picker circle. The full title is always shown with the choice itself. */
+export const conditionShortName = (condition: { id: string; title: string }) => shortNames[condition.id] ?? condition.title;
+
 /** General education topics. `term` searches published guides; `route` opens the matching care tool. */
 export const everydayTopics = [
   { id: "medications", title: "Medications", icon: "medical-outline", tint: "#FFF3DE", term: "medication", tool: "Open medication list", route: "Medications" },

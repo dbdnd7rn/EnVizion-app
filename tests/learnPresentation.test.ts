@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   actionZones, areaConditions, beFastSigns, everydayTopics, learningLayout, learningParts, splitPoints, featuredGuides,
-  learnCategories, learnCategory, assistantPromptsFor, categoryForGuide,
+  learnCategories, learnCategory, assistantPromptsFor, categoryForGuide, conditionShortName,
 } from "../src/learnPresentation.ts";
 import { focusAreas } from "../src/conditionJourney.ts";
 import { conditionTopics } from "../src/conditionReferences.ts";
@@ -106,6 +106,32 @@ test("Learn asks one question per screen: area, then condition, then step", () =
   assert.match(category, /areaConditions\(guides, conditionTopics, category\)/);
   assert.match(app, /themedScreen\(LearnCategoryScreen\)/);
   assert.match(app, /themedScreen\(LearnMoreScreen\)/);
+});
+
+test("choosing a condition shows its own drawing and what to do next, without leaving the page", () => {
+  for (const area of learnCategories) {
+    for (const item of areaConditions([], conditionTopics, area)) assert.ok(conditionShortName(item).length <= 14 || area.topicIds.length === 1, item.id);
+  }
+  assert.equal(conditionShortName({ id: "new-guide", title: "A new guide" }), "A new guide");
+  assert.match(category, /<ConditionPicker conditions=\{conditions\} selectedId=\{selected\.id\}/);
+  assert.match(category, /<OrganPanel id=\{selected\.id\}[^>]* detailed/);
+  assert.match(category, /n\.navigate\("Guide", \{ id: selected\.id, step: "Learn" \}\)/);
+  assert.match(category, /n\.navigate\("Guide", \{ id: selected\.id, step: "Track" \}\)/);
+  assert.match(category, /n\.navigate\("CarePlan"\)/);
+  assert.match(category, /n\.navigate\("Specialist", \{ index: category\.specialistIndex \}\)/);
+  const art = read("src/components/ConditionArtwork.tsx");
+  for (const id of [...learnCategory("neuro")!.topicIds, "renal-failure", "dialysis"]) assert.ok(art.includes('detail === "' + id + '"'), id);
+});
+
+test("the tab bar above Learn choices is the same as the main one", () => {
+  const bar = read("src/components/MainTabBar.tsx");
+  for (const tab of ["Home", "Toolkit", "Library", "Support"]) {
+    assert.ok(bar.includes('name: "' + tab + '"'), tab);
+    assert.ok(app.includes('name="' + tab + '"'), tab);
+  }
+  assert.match(app, /tabBarStyle: mainTabBarStyle\(dark\)/);
+  assert.match(bar, /n\.popTo\("Main", \{ screen: tab\.name \}\)/);
+  assert.match(category, /<MainTabBar active="Library" \/>/);
 });
 
 test("the guide moves Learn, Track, Finish as separate screens with emergency help on each", () => {
