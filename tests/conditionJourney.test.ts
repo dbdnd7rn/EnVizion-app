@@ -53,7 +53,8 @@ test("proposal screens use three stages and scoped persistent observation APIs",
   assert.match(guide,/\["Learn","Track","Plan"\]/);
   assert.match(guide,/ConditionObservation key=\{g.id/);
   assert.match(guide,/EnVizion guide awaiting publication/);
-  assert.match(guide,/!!guide && <><Button/);
+  assert.match(guide,/!!guide && <MoreOptions title="Save or print this guide"/);
+  assert.match(guide,/unsaved \? "Skip without saving" : "Next step: Plan"/);
   assert.match(guide,/learningQuestion: question/);
   assert.match(visit,/setNewQuestion\(learningQuestion\.slice/);
   assert.match(tracker,/createCareCommunication\(recipient/);

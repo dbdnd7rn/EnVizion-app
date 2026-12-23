@@ -1,6 +1,6 @@
 // Presentation helpers for the Learn module. They only arrange published
 // clinical content; they never add, infer or replace medical wording.
-import { focusForGuide, type FocusId } from "./conditionJourney.ts";
+import { focusForGuide, matchesFocus, type FocusId } from "./conditionJourney.ts";
 
 export type LearnSection = { title: string; body: string };
 type GuideLike = { id: string; title: string; category?: string; sections?: LearnSection[] };
@@ -43,15 +43,25 @@ export const learnCategory = (id: FocusId | string | undefined) =>
 export const categoryForGuide = (guide: { id: string; title: string }) =>
   learnCategory(focusForGuide(guide)?.id);
 
-export function guideCountByCategory(guides: GuideLike[]): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const guide of guides) {
-    if (guide.category && guide.category !== "Condition guide") continue;
-    const id = focusForGuide(guide)?.id;
-    if (id) counts[id] = (counts[id] ?? 0) + 1;
-  }
-  return counts;
+export type AreaCondition = { id: string; title: string; icon: string; readTime?: string };
+
+/** The conditions to choose from in one area. Published guides replace the catalog topic with the same id. */
+export function areaConditions(guides: (GuideLike & AreaCondition)[], topics: AreaCondition[], category: LearnCategoryMeta): AreaCondition[] {
+  const published = guides.filter((guide) => guide.category === "Condition guide" && matchesFocus(guide, [category.id]));
+  const catalog = topics.filter((topic) => category.topicIds.includes(topic.id) && !guides.some((guide) => guide.id === topic.id));
+  const order = (id: string) => (category.topicIds.includes(id) ? category.topicIds.indexOf(id) : category.topicIds.length);
+  return [...published, ...catalog]
+    .map(({ id, title, icon, readTime }) => ({ id, title, icon, readTime }))
+    .sort((x, y) => order(x.id) - order(y.id));
 }
+
+/** General education topics. `term` searches published guides; `route` opens the matching care tool. */
+export const everydayTopics = [
+  { id: "medications", title: "Medications", icon: "medical-outline", tint: "#FFF3DE", term: "medication", tool: "Open medication list", route: "Medications" },
+  { id: "symptoms", title: "Symptoms", icon: "thermometer-outline", tint: "#FFF0F1", term: "symptom", tool: "Open care timeline", route: "Insights" },
+  { id: "home-care", title: "Home care", icon: "home-outline", tint: "#EAF4EF", term: "home", tool: "Open daily care plan", route: "CarePlan" },
+  { id: "appointments", title: "Appointments", icon: "calendar-outline", tint: "#EEF3FB", term: "appointment", tool: "Open appointments", route: "Appointments" },
+] as const;
 
 /** Splits a published section body into display points without changing wording. */
 export function splitPoints(body: string): string[] {
@@ -104,6 +114,25 @@ export function learningLayout(sections: LearnSection[]) {
   const beFast = beFastSigns(sections);
   const used = new Set<LearnSection>([...zones.map((z) => z.section), ...beFast.map((s) => s.section)]);
   return { zones, beFast, cards: sections.filter((section) => !used.has(section)) };
+}
+
+export type LearnPart =
+  | { kind: "section"; section: LearnSection }
+  | { kind: "beFast"; signs: BeFastSign[] }
+  | { kind: "zones"; zones: ActionZone[] };
+
+/** One screenful at a time, in the published order. Every section appears exactly once. */
+export function learningParts(sections: LearnSection[]): LearnPart[] {
+  const { zones, beFast } = learningLayout(sections);
+  const parts: LearnPart[] = [];
+  for (const section of sections) {
+    if (beFast.some((sign) => sign.section === section)) {
+      if (!parts.some((part) => part.kind === "beFast")) parts.push({ kind: "beFast", signs: beFast });
+    } else if (zones.some((zone) => zone.section === section)) {
+      if (!parts.some((part) => part.kind === "zones")) parts.push({ kind: "zones", zones });
+    } else parts.push({ kind: "section", section });
+  }
+  return parts;
 }
 
 export function featuredGuides(guides: GuideLike[]) {

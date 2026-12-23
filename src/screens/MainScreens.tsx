@@ -1,8 +1,8 @@
-import { FadeIn as HomeReveal, TabIndicator, TabPanel } from "../navigationMotion";
+import { FadeIn as HomeReveal } from "../navigationMotion";
 import { themeTint, artworkColor, artworkBackdrop, themeSurface } from "../themeColors";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeAction, themeIconSurface } from "../themeColors";
 import React, { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Keyboard, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStack } from "../navigation";
@@ -20,10 +20,8 @@ import {
 } from "../careTeam";
 import { loadPublishedGuides, type ClinicalContentRecord } from "../clinicalContent";
 import { ConditionArtwork } from "../components/ConditionArtwork";
-import { focusAreas, matchesFocus, type FocusId } from "../conditionJourney";
 import { conditionTopics } from "../conditionReferences";
-import { featuredGuides, guideCountByCategory, learnCategories } from "../learnPresentation";
-import { specialists } from "../content";
+import { areaConditions, learnCategories, type LearnCategoryMeta } from "../learnPresentation";
 import { NotificationBell } from "../notifications";
 import { ProfileAvatar } from "../profileAvatar";
 import { findCareTools, type CareToolScope, type CareToolSort } from "../careToolSearch";
@@ -2525,13 +2523,12 @@ function LearnGuideGraphic({ kind }: { kind: "medication" | "symptoms" }) {
   );
 }
 
+/** Learn, first step: choose one area. Search, saved guides and other topics each open on their own. */
 export function LibraryScreen() {
   const n = useNav();
   const { state } = useCare();
+  const [mode, setMode] = useState<"browse" | "search" | "saved">("browse");
   const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [selected, setSelected] = useState<FocusId>("lung");
-  const [filter, setFilter] = useState("All");
   const [guides, setGuides] = useState<ClinicalContentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -2551,210 +2548,108 @@ export function LibraryScreen() {
   useEffect(() => { void refresh(); }, []);
 
   const firstName = (state.name.trim() || "Caregiver").split(/\s+/)[0];
-  const search = query.trim().toLowerCase();
-  const searching = Boolean(search) || filter !== "All";
-  const scope: FocusId[] = searching ? [] : [selected];
-  const category = learnCategories.find(item => item.id === selected) ?? learnCategories[0];
+  const search = mode === "search" ? query.trim().toLowerCase() : "";
   const filtered = guides.filter((g) =>
     (g.title + " " + g.category + " " + g.description + " " + g.id).toLowerCase().includes(search) &&
-    (filter !== "Saved" || state.saved.includes(g.id)) &&
-    (filter !== "Conditions" || g.category === "Condition guide"));
-  const conditions = filtered.filter((g) => g.category === "Condition guide" && matchesFocus(g, scope))
-    .sort((a, b) => Number(b.id === "copd") - Number(a.id === "copd") || a.title.localeCompare(b.title));
+    (mode !== "saved" || state.saved.includes(g.id)));
+  const conditions = filtered.filter((g) => g.category === "Condition guide").sort((a, b) => a.title.localeCompare(b.title));
   const popular = filtered.filter((g) => g.category !== "Condition guide");
-  const externalTopics = filter === "Saved" ? [] : conditionTopics.filter(t => !guides.some(g => g.id === t.id) && matchesFocus(t, scope) && (t.title + " " + t.id + " " + t.keywords).toLowerCase().includes(search));
-  const topicCount = conditions.length + externalTopics.length;
-  const featured = featuredGuides(guides);
-  const quick = [
-    ...(featured.beFast ? [{ label: "B.E. F.A.S.T.", icon: "flash-outline", go: () => n.navigate("Guide", { id: featured.beFast!.id }) }] : []),
-    ...(featured.zones ? [{ label: "Action zones", icon: "color-filter-outline", go: () => n.navigate("Guide", { id: featured.zones!.id }) }] : []),
-    { label: "Medications", icon: "medical-outline", go: () => { setQuery("medication"); setSearchOpen(true); } },
-    { label: "Symptoms", icon: "thermometer-outline", go: () => { setQuery("symptom"); setSearchOpen(true); } },
-    { label: "Home care", icon: "home-outline", go: () => { setQuery("home"); setSearchOpen(true); } },
-    { label: "Appointments", icon: "calendar-outline", go: () => { setQuery("appointment"); setSearchOpen(true); } },
-  ];
+  const externalTopics = mode === "saved" ? [] : conditionTopics.filter(t => !guides.some(g => g.id === t.id) && (t.title + " " + t.id + " " + t.keywords).toLowerCase().includes(search));
 
-  function guideTile(guide: { id:string;title:string;icon:string;readTime?:string;url?:string;category?:string }, index = 0) {
+  function openArea(category: LearnCategoryMeta) {
+    const options = areaConditions(guides, conditionTopics, category);
+    // Asking someone to choose from a single condition would only add a step.
+    if (options.length === 1) n.navigate("Guide", { id: options[0].id });
+    else n.navigate("LearnCategory", { focus: category.id });
+  }
+
+  function guideTile(guide: { id: string; title: string; icon: string; readTime?: string }) {
     return (
       <Pressable key={guide.id} accessibilityRole="button" accessibilityLabel={"Open " + guide.title}
         onPress={() => n.navigate("Guide", { id: guide.id })}
-        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingVertical: 8,
-          borderTopWidth: index ? 1 : 0, borderTopColor: themeBorder("#EEE8F0"), opacity: pressed ? 0.7 : 1 })}>
-        {searching && <ConditionArtwork id={guide.id} title={guide.title} icon={guide.icon} size={40} />}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 8, opacity: pressed ? 0.65 : 1 })}>
+        <ConditionArtwork id={guide.id} title={guide.title} icon={guide.icon} size={44} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={[S.h3, { fontSize: 15 }]}>{guide.title}</Text>
-          <Text numberOfLines={1} style={[S.small, { fontSize: 12 }]}>{guide.readTime ? "Published guide · " + guide.readTime : guide.category && guide.category !== "Condition guide" ? guide.category : "Learn · Track · Plan"}</Text>
+          <Text style={S.h3}>{guide.title}</Text>
+          {!!guide.readTime && <Text style={S.small}>{guide.readTime}</Text>}
         </View>
-        <Icon name={state.saved.includes(guide.id) ? "bookmark" : "chevron-forward"} size={17} />
+        <Icon name={state.saved.includes(guide.id) ? "bookmark" : "chevron-forward"} size={18} />
       </Pressable>
     );
   }
 
-  const roundButton = (icon: string, label: string, onPress: () => void, badge?: number) => (
+  const roundButton = (icon: string, label: string, onPress: () => void, badge = 0) => (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: themeBorder("#EEE8F0"),
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: themeBorder("#EEE8F0"),
         backgroundColor: themeBackground(C.white), alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}>
       <Icon name={icon} size={19} color={C.ink} />
-      {!!badge && <View style={{ position: "absolute", top: -3, right: -3, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9,
+      {badge > 0 && <View style={{ position: "absolute", top: -3, right: -3, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9,
         backgroundColor: themeAction("#C34A67"), alignItems: "center", justifyContent: "center" }}>
         <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 10, color: themeForeground("#FFFFFF") }}>{badge}</Text>
       </View>}
     </Pressable>
   );
 
+  const tile = (key: string, title: string, label: string, tint: string, art: React.ReactNode, onPress: () => void) => (
+    <Pressable key={key} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => ({ width: "47%", flexGrow: 1, minHeight: 150, borderRadius: 28, padding: 12, gap: 8, alignItems: "center", justifyContent: "center",
+        backgroundColor: themeSurface(tint), opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+      {art}
+      <Text style={[S.h3, { fontSize: 17 }]}>{title}</Text>
+    </Pressable>
+  );
+
   return (
     <Page>
-      <View style={{ gap: 22 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flex: 1 }}><Brand height={40} /></View>
+        {mode === "browse" ? <>
+          {roundButton("search-outline", "Search Learn", () => setMode("search"))}
+          {roundButton("bookmark-outline", "Saved guides, " + state.saved.length, () => setMode("saved"), state.saved.length)}
+        </> : roundButton("close", mode === "saved" ? "Close saved guides" : "Close search", () => { setMode("browse"); setQuery(""); })}
+      </View>
+
+      {mode === "browse" && <>
         <View style={{ gap: 4 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <View style={{ flex: 1 }}><Brand height={40} /></View>
-            {roundButton(searchOpen ? "close" : "search-outline", searchOpen ? "Close search" : "Search Learn", () => {
-              if (searchOpen) { setQuery(""); setFilter("All"); }
-              setSearchOpen(!searchOpen);
-            })}
-            {roundButton("bookmark-outline", "Saved guides, " + state.saved.length, () => { setSearchOpen(true); setFilter("Saved"); }, state.saved.length)}
-          </View>
-          <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 30, lineHeight: 36, color: C.ink }}>
+          <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 32, lineHeight: 39, color: C.ink }}>
             Hello, <Text style={{ fontStyle: "italic", color: themeForeground("#C34A67") }}>{firstName}</Text>
           </Text>
-          <Text style={S.small}>What would you like to focus on today?</Text>
+          <Text style={[S.body, { fontSize: 16 }]}>What would you like to focus on today?</Text>
         </View>
-
-        {searchOpen && <View style={{ gap: 8 }}>
-          <View style={[S.input, { minHeight: 46, borderRadius: 23, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 8 }]}>
-            <Icon name="search-outline" size={19} />
-            <TextInput autoFocus accessibilityLabel="Search resources" placeholder="Search conditions, specialists, topics"
-              placeholderTextColor={C.muted} value={query} onChangeText={setQuery}
-              style={{ flex: 1, fontFamily: "DMSans_400Regular", fontSize: 14, color: C.ink }} />
-          </View>
-          <View style={{ flexDirection: "row", gap: 6 }}>
-            {["All", "Conditions", "Saved"].map((item) => (
-              <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)}
-                style={{ flex: 1, minHeight: 38, borderRadius: 19, alignItems: "center", justifyContent: "center",
-                  backgroundColor: filter === item ? themeAction(C.purple) : themeBackground(C.white), borderWidth: filter === item ? 0 : 1, borderColor: themeBorder("#EEE8F0") }}>
-                <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 13, color: filter === item ? themeForeground("#FFFFFF") : C.ink }}>{item}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>}
-
-        {!searching && <>
-          <View accessibilityRole="tablist" accessibilityLabel="What would you like to focus on?" style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            {learnCategories.map(item => {
-              const active = item.id === selected;
-              return (
-                <Pressable key={item.id} accessibilityRole="tab" accessibilityLabel={item.title} accessibilityState={{ selected: active }}
-                  onPress={() => setSelected(item.id)} style={{ alignItems: "center", gap: 4, width: 62, flexShrink: 1 }}>
-                  <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center",
-                    backgroundColor: active ? themeBackground(C.white) : themeSurface(item.tint),
-                    shadowColor: themeShadow("#2E2135"), shadowOpacity: active ? 0.12 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: active ? 3 : 0 }}>
-                    <ConditionArtwork id={item.artworkKey} title={item.title} size={40} bare />
-                  </View>
-                  <Text numberOfLines={1} style={[S.small, { fontSize: 11, fontFamily: active ? "DMSans_700Bold" : "DMSans_500Medium", color: active ? themeForeground(item.accent) : C.muted }]}>{item.short}</Text>
-                </Pressable>
-              );
-            })}
-            <TabIndicator index={learnCategories.indexOf(category)} count={learnCategories.length} itemWidth={62}
-              style={{ top: 0, width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: themeForeground(category.accent) }} />
-          </View>
-
-          <TabPanel value={selected} style={{ borderRadius: 30, padding: 12, paddingTop: 4, backgroundColor: themeSurface(category.tint) }}>
-            <View style={{ alignItems: "center" }}>
-              <ConditionArtwork id={category.artworkKey} title={category.title} size={196} bare />
-            </View>
-            <View style={{ marginTop: -34, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: themeBackground(C.white),
-              borderWidth: 1, borderColor: themeBorder("#EEE8F0") }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 4 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[S.eyebrow, { fontSize: 10, color: themeForeground(category.accent) }]}>{loading ? "LOADING…" : topicCount + (topicCount === 1 ? " TOPIC" : " TOPICS")}</Text>
-                  <Text style={[S.h3, { fontSize: 16 }]}>{category.title}</Text>
-                </View>
-                <Pressable accessibilityRole="button" accessibilityLabel={"Open " + category.title} onPress={() => n.navigate("LearnCategory", { focus: category.id })}
-                  style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, justifyContent: "center", backgroundColor: themeBackground(C.lavender), opacity: pressed ? 0.75 : 1 })}>
-                  <Text style={[S.h3, { fontSize: 12, color: C.purple }]}>Open</Text>
-                </Pressable>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+          {learnCategories.map(category => tile(category.id, category.short, "Learn about " + category.title, category.tint,
+            <ConditionArtwork id={category.artworkKey} title={category.title} size={92} bare />, () => openArea(category)))}
+          {tile("more", "More topics", "More topics: everyday care, specialists and visit support", "#F4F1F6",
+            <View style={{ width: 92, height: 92, alignItems: "center", justifyContent: "center" }}>
+              <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: themeBackground(C.white), alignItems: "center", justifyContent: "center" }}>
+                <Icon name="grid-outline" size={26} />
               </View>
-              {[...conditions, ...externalTopics].slice(0, 3).map((item, index) => guideTile(item, index))}
-              {topicCount > 3 && <Pressable accessibilityRole="button" accessibilityLabel={"See all " + topicCount + " topics in " + category.title}
-                onPress={() => n.navigate("LearnCategory", { focus: category.id })}
-                style={({ pressed }) => ({ minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4,
-                  borderTopWidth: 1, borderTopColor: themeBorder("#EEE8F0"), opacity: pressed ? 0.7 : 1 })}>
-                <Text style={[S.h3, { fontSize: 13, color: C.purple }]}>See all {topicCount} topics</Text>
-                <Icon name="arrow-forward" size={15} />
-              </Pressable>}
-            </View>
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-              {[
-                { label: "Your specialist", value: category.specialistRole, icon: "medkit-outline", go: () => n.navigate("Specialist", { index: category.specialistIndex }) },
-                { label: "Have a question?", value: "Ask the Assistant", icon: "sparkles-outline", go: () => n.navigate("Assistant") },
-              ].map(card => <Pressable key={card.label} accessibilityRole="button" accessibilityLabel={card.label + ": " + card.value} onPress={card.go}
-                style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 8, padding: 10, borderRadius: 18,
-                  backgroundColor: themeBackground(C.white), opacity: pressed ? 0.8 : 1 })}>
-                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: themeIconSurface(category.tint), alignItems: "center", justifyContent: "center" }}>
-                  <Icon name={card.icon} size={17} />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={[S.small, { fontSize: 11 }]}>{card.label}</Text>
-                  <Text numberOfLines={1} style={[S.h3, { fontSize: 13 }]}>{card.value}</Text>
-                </View>
-              </Pressable>)}
-            </View>
-          </TabPanel>
+            </View>, () => n.navigate("LearnMore"))}
+        </View>
+      </>}
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
-            {quick.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={item.go}
-              style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40, paddingHorizontal: 13, borderRadius: 20,
-                borderWidth: 1, borderColor: themeBorder("#EEE8F0"), backgroundColor: themeBackground(C.white), opacity: pressed ? 0.75 : 1 })}>
-              <Icon name={item.icon} size={16} />
-              <Text style={[S.h3, { fontSize: 13 }]}>{item.label}</Text>
-            </Pressable>)}
-          </ScrollView>
-
-          <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text accessibilityRole="header" style={[S.h3, { fontSize: 17 }]}>Your care team</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="See all specialists" onPress={() => n.navigate("Specialists")} style={{ minHeight: 40, justifyContent: "center" }}>
-                <Text style={[S.h3, { fontSize: 13, color: C.purple }]}>See all</Text>
-              </Pressable>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
-              {specialists.map(([title], index) => <Pressable key={title} accessibilityRole="button" accessibilityLabel={"Specialist guide: " + title}
-                onPress={() => n.navigate("Specialist", { index })} style={({ pressed }) => ({ width: 66, alignItems: "center", gap: 4, opacity: pressed ? 0.75 : 1 })}>
-                <ConditionArtwork id={title} title={title} icon="medkit-outline" size={54} />
-                <Text numberOfLines={1} style={[S.small, { fontSize: 11, fontFamily: "DMSans_600SemiBold", color: C.ink }]}>{title.split(" ")[0]}</Text>
-              </Pressable>)}
-            </ScrollView>
-          </View>
-
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {[
-              { label: "Visit prep", icon: "clipboard-outline", go: () => n.navigate("DoctorVisitCompanion") },
-              { label: "References", icon: "book-outline", go: () => n.navigate("Resources") },
-            ].map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={item.go}
-              style={({ pressed }) => ({ flex: 1, minHeight: 52, borderRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-                backgroundColor: themeSurface(C.lavender), opacity: pressed ? 0.75 : 1 })}>
-              <Icon name={item.icon} size={19} />
-              <Text style={[S.h3, { fontSize: 13 }]}>{item.label}</Text>
-            </Pressable>)}
-          </View>
-        </>}
-
+      {mode !== "browse" && <>
+        <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 30, lineHeight: 37, color: C.ink }}>{mode === "saved" ? "Saved guides" : "Search"}</Text>
+        {mode === "search" && <View style={[S.input, { minHeight: 52, borderRadius: 26, paddingVertical: 0, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 10 }]}>
+          <Icon name="search-outline" size={20} />
+          <TextInput autoFocus accessibilityLabel="Search resources" placeholder="Try “stroke” or “medication”"
+            placeholderTextColor={C.muted} value={query} onChangeText={setQuery}
+            style={{ flex: 1, minHeight: 48, fontFamily: "DMSans_400Regular", fontSize: 15, color: C.ink }} />
+        </View>}
         {Boolean(message) && <Card style={{ backgroundColor: themeSurface(C.redBg) }}>
           <Text accessibilityRole="alert" style={S.body}>{message}</Text>
           <Button title="Try again" secondary onPress={() => void refresh()} />
         </Card>}
-
-        {searching && (loading ? <Card><Txt>Loading trusted guides…</Txt></Card> :
-          <Card style={{ borderRadius: 22, paddingVertical: 6, gap: 0 }}>
-            {conditions.map(guideTile)}
-            {externalTopics.map((topic, index) => guideTile(topic, conditions.length + index))}
-            {popular.map((guide, index) => guideTile(guide, conditions.length + externalTopics.length + index))}
-            {!(conditions.length || popular.length || externalTopics.length) && <View style={{ paddingVertical: 10, gap: 4 }}>
-              <Text style={S.h3}>{filter === "Saved" ? "No saved guides yet" : "No guides found"}</Text>
-              <Txt>Try another word or clear the search.</Txt>
-            </View>}
-          </Card>)}
-      </View>
+        {loading ? <Txt>Loading trusted guides…</Txt> : <View>
+          {conditions.map(guideTile)}
+          {externalTopics.map((topic) => guideTile(topic))}
+          {popular.map((guide) => guideTile(guide))}
+          {!message && !(conditions.length || popular.length || externalTopics.length) && <Card>
+            <Text style={S.h3}>{mode === "saved" ? "No saved guides yet" : "No guides found"}</Text>
+            <Txt>{mode === "saved" ? "Save a guide while you read it and it will appear here." : "Try another word."}</Txt>
+          </Card>}
+        </View>}
+      </>}
     </Page>
   );
 }

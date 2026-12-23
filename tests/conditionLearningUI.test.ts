@@ -12,10 +12,11 @@ test("learning screens use published records rather than static draft content", 
   assert.match(guide, /This guide is not published yet/);
   assert.match(library, /conditions\.map\(guideTile\)/);
   assert.match(library, /<ConditionArtwork/);
-  assert.match(guide, /<ConditionArtwork/);
+  assert.match(guide, /<OrganPanel/);
+  assert.match(read("src/components/LearnSteps.tsx"), /<ConditionArtwork/);
 });
-test("both learning screens expose the existing assistant and references", () => {
-  for (const screen of [library, guide]) {
+test("More topics and each guide expose the existing assistant and references", () => {
+  for (const screen of [read("src/screens/LearnMoreScreen.tsx"), guide]) {
     assert.match(screen, /n\.navigate\("Assistant"(?:,|\))/);
     assert.match(screen, /n\.navigate\("Resources"\)/);
     assert.match(screen, /n\.navigate\("DoctorVisitCompanion"\)/);

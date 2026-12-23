@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
-import { Card, C, S, Section, Txt, Icon, Button } from "../ui";
+import { Card, C, S, Txt, Icon, Button } from "../ui";
+import { MoreOptions } from "./LearnSteps";
 import { themeAction, themeBackground, themeBorder, themeForeground, themeSurface } from "../themeColors";
 import { useCare } from "../store";
 import { createCareCommunication, loadConditionObservations, type CareCommunication } from "../careCommunications";
 import { conditionTag, observationChoices, observationPrompt, type GuideIdentity, type ObservationChoice } from "../conditionJourney";
 
-export function ConditionObservation({ guide }: { guide: GuideIdentity }) {
+export function ConditionObservation({ guide, onUnsavedChange }: { guide: GuideIdentity; onUnsavedChange?: (unsaved: boolean) => void }) {
   const { state } = useCare();
   const recipient = state.careRecipientId;
   const editable = !!recipient && (state.accessRole === "owner" || state.accessRole === "caregiver");
@@ -44,6 +45,8 @@ export function ConditionObservation({ guide }: { guide: GuideIdentity }) {
     return () => { alive.current = false; request.current++; };
   }, [recipient, guide.id]);
 
+  useEffect(() => { onUnsavedChange?.(!!choice); }, [choice]);
+
   async function save() {
     if (!editable || !recipient || !choice || saveLock.current) return;
     saveLock.current = true;
@@ -70,10 +73,8 @@ export function ConditionObservation({ guide }: { guide: GuideIdentity }) {
   }
   return (
     <View style={{ gap: 14 }}>
-      <Section title={prompt.title} />
       <Card style={{ borderRadius: 22, gap: 10, padding: 14 }}>
-        <Text style={S.h3}>{prompt.question}</Text>
-        <Txt>Record what you notice, not a medical assessment.</Txt>
+        <Text accessibilityRole="header" style={[S.h2, { fontSize: 19, lineHeight: 26, paddingBottom: 4 }]}>{prompt.question}</Text>
         {!recipient ? <Txt>Select a care recipient to record observations.</Txt> : !editable ?
           <Txt>Your access to these observations is read-only.</Txt> :
           <>
@@ -91,29 +92,27 @@ export function ConditionObservation({ guide }: { guide: GuideIdentity }) {
                 <Icon name={selected?"radio-button-on":"radio-button-off"} size={22}/>
               </Pressable>;
             })}
-            <TextInput accessibilityLabel="Additional observations" value={notes} onChangeText={value => {setNotes(value);setSaved(false);}}
+            {!!choice && <TextInput accessibilityLabel="Additional observations" value={notes} onChangeText={value => {setNotes(value);setSaved(false);}}
               editable={!saving} maxLength={1000} multiline placeholder="Anything else you noticed? (optional)"
-              placeholderTextColor={C.muted} style={[S.input,{minHeight:88,textAlignVertical:"top",padding:12,color:C.ink}]} />
+              placeholderTextColor={C.muted} style={[S.input,{minHeight:88,textAlignVertical:"top",padding:12,color:C.ink}]} />}
             {choice === "Worse than usual" && <Txt>Follow the individualized care plan and contact the healthcare team if concerned. For severe or sudden symptoms, seek emergency help immediately.</Txt>}
-            <Button title={saving?"Saving…":"Save observation"} disabled={!choice || saving} onPress={() => void save()} icon="checkmark-circle-outline"/>
+            {!!choice && <Button title={saving?"Saving…":"Save observation"} disabled={saving} onPress={() => void save()} icon="checkmark-circle-outline"/>}
             {saved && <Text accessibilityRole="alert" style={[S.body,{color:C.green}]}>Observation saved to the care log.</Text>}
           </>}
         <Txt style={S.small}>This check-in is a record only, not a risk score or an emergency monitoring service.</Txt>
       </Card>
-      <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",gap:8}}>
-        <Text style={S.h3}>Recent observations</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Refresh observations" onPress={() => void refresh()} disabled={loading || saving} style={{padding:10}}>
-          <Icon name="refresh-outline" size={20}/>
-        </Pressable>
-      </View>
-      {problem ? <Text accessibilityRole="alert" style={S.body}>{problem}</Text> : null}
-      {loading ? <ActivityIndicator color={C.purple}/> : !records.length && !problem ?
-        <Txt>{recipient?"No saved observations for this guide yet.":"Choose a care recipient to see observations."}</Txt> :
-        records.map(record => <Card key={record.id} style={{borderRadius:16,padding:12,gap:4}}>
+      {!!problem && <Card style={{ borderRadius: 18, padding: 14, gap: 10 }}>
+        <Text accessibilityRole="alert" style={S.body}>{problem}</Text>
+        <Button title="Refresh observations" secondary icon="refresh-outline" disabled={loading || saving} onPress={() => void refresh()} />
+      </Card>}
+      {loading && <ActivityIndicator color={C.purple}/>}
+      {records.length > 0 && <MoreOptions title={"Recent observations (" + records.length + ")"} icon="time-outline">
+        {records.map(record => <Card key={record.id} style={{borderRadius:16,padding:12,gap:4}}>
           <Text style={S.h3}>{record.summary}</Text>
           <Text style={S.small}>{new Date(record.occurredAt).toLocaleString()}</Text>
           {!!record.notes && <Txt>{record.notes}</Txt>}
         </Card>)}
+      </MoreOptions>}
     </View>
   );
 }
