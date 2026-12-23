@@ -11,6 +11,7 @@ import React, {
 import {
   ActivityIndicator,
   AppState,
+  BackHandler,
   Image,
   Linking,
   Platform,
@@ -22,8 +23,9 @@ import {
   useWindowDimensions,
 } from "react-native";
 import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { supabase } from "./supabase";
 import { clearEmergencyOfflineSnapshotsForUser } from "./emergencyOffline";
 import { withStartupTimeout } from "./startupTimeout";
@@ -577,106 +579,34 @@ export function PasswordRecoveryScreen() {
 /** From this window width the sign-in pages use the whole screen, not the phone column. */
 export const AUTH_WIDE_MIN_WIDTH = 1000;
 
-const AUTH_TILES = [
-  { title: "Medicines", detail: "What to give, and when", icon: "pill",
-    light: ["#FFE4D6", "#C24A25"], dark: ["#3D2C2A", "#F0B49C"] },
-  { title: "Visits", detail: "Every appointment in one place", icon: "calendar-outline",
-    light: ["#E1EBFC", "#3563B5"], dark: ["#27313F", "#A3CAFA"] },
-  { title: "Care team", detail: "Family helping together", icon: "people-outline",
-    light: ["#DBF0E6", "#1F7A52"], dark: ["#253731", "#89D6B5"] },
-] as const;
+const WELCOME = "#1F0D2A";
+const WELCOME_PHOTO_CREDIT = "https://www.flickr.com/photos/travelnevada/18208764578";
 
-// Ionicons has no pill.
-function PillIcon({ size, color }: { size: number; color: string }) {
+/** Four people's hands. The fade joins the photo to the purple below it on phones. */
+function WelcomePhoto({ fade }: { fade: boolean }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" />
-      <Path d="m8.5 8.5 7 7" />
-    </Svg>
-  );
-}
-
-function AuthTile({ tile, large, height }: {
-  tile: (typeof AUTH_TILES)[number]; large?: boolean; height?: number;
-}) {
-  const { dark } = useAppearance();
-  const [background, accent] = dark ? tile.dark : tile.light;
-  const box = large ? 68 : 38;
-  return (
-    <View style={{
-      flex: 1, minWidth: 0, height, justifyContent: "space-between",
-      backgroundColor: background,
-      borderRadius: large ? 40 : 24, padding: large ? 30 : 11,
-    }}>
-      <View style={{
-        width: box, height: box, borderRadius: large ? 22 : 13,
-        alignItems: "center", justifyContent: "center",
-        backgroundColor: dark ? "#191720" : "#FFFFFF",
-      }}>
-        {tile.icon === "pill"
-          ? <PillIcon size={large ? 34 : 21} color={accent} />
-          : <Icon name={tile.icon} size={large ? 34 : 21} color={accent} />}
-      </View>
-      <View style={{ gap: 4 }}>
-        <Text style={{
-          fontFamily: "DMSans_700Bold", fontSize: large ? 28 : 14, lineHeight: large ? 34 : 18,
-          letterSpacing: large ? -0.8 : -0.2, color: dark ? AUTH_DARK.heading : C.ink,
-        }}>{tile.title}</Text>
-        {large && <Text style={{
-          fontFamily: "DMSans_400Regular", fontSize: 18, lineHeight: 25,
-          color: dark ? AUTH_DARK.label : "#4F4A66",
-        }}>{tile.detail}</Text>}
-      </View>
-    </View>
-  );
-}
-
-function AuthLogoTile({ large, height }: { large?: boolean; height?: number }) {
-  const { dark } = useAppearance();
-  // The logo's purple disappears on a dark surface, so its tile stays lilac.
-  return (
-    <View style={{
-      flex: large ? 1 : undefined, minWidth: 0, padding: large ? 30 : 0, height, alignItems: "center", justifyContent: "center",
-      backgroundColor: dark ? "#CDBBDD" : "#EDE3F7", borderRadius: large ? 40 : 26,
-    }}>
-      <Image source={require("../assets/envizion-original.png")} resizeMode="contain"
-        accessibilityLabel="EnVizion Life logo"
-        style={large ? { width: "94%", height: "80%" } : { width: "56%", height: "78%" }} />
-    </View>
-  );
-}
-
-function AuthTiles({ wide, compact, showTools }: {
-  wide: boolean; compact: boolean; showTools: boolean;
-}) {
-  if (wide) {
-    return (
-      <View style={{ flex: 1.5, padding: 28, gap: 18 }}>
-        <View style={{ flex: 1, flexDirection: "row", gap: 18 }}>
-          <AuthLogoTile large />
-          <AuthTile large tile={AUTH_TILES[0]} />
-        </View>
-        <View style={{ flex: 1, flexDirection: "row", gap: 18 }}>
-          <AuthTile large tile={AUTH_TILES[1]} />
-          <AuthTile large tile={AUTH_TILES[2]} />
-        </View>
-      </View>
-    );
-  }
-  return (
-    <View style={{ gap: 10 }}>
-      <AuthLogoTile height={compact ? 88 : 150} />
-      {showTools && (
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          {AUTH_TILES.map((tile) => (
-            <AuthTile key={tile.title} tile={tile} height={compact ? 78 : 116} />
-          ))}
+    <View style={{ flex: 1, minHeight: 150, overflow: "hidden", backgroundColor: WELCOME }}>
+      <Image source={require("../assets/login-hands.jpg")} resizeMode="cover"
+        accessibilityLabel="Four people holding on to each other's wrists"
+        style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }} />
+      {fade && (
+        <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: -1, height: "32%" }}>
+          <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 10 10">
+            <Defs>
+              <LinearGradient id="welcomeFade" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={WELCOME} stopOpacity={0} />
+                <Stop offset="1" stopColor={WELCOME} stopOpacity={1} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="10" height="10" fill="url(#welcomeFade)" />
+          </Svg>
         </View>
       )}
     </View>
   );
 }
+
+type AuthMode = "welcome" | "signin" | "signup" | "forgot";
 
 export function AuthScreen() {
   const {
@@ -689,12 +619,10 @@ export function AuthScreen() {
     clearAuthMessage,
   } = useAuth();
   const { dark } = useAppearance();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const wide = width >= AUTH_WIDE_MIN_WIDTH;
-  // Decided once per width: a phone keyboard shortens the window and must not move the form.
-  const [sized, setSized] = useState({ width, compact: height < 780 });
-  if (sized.width !== width) setSized({ width, compact: height < 780 });
-  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
+  const insets = useSafeAreaInsets();
+  const [mode, setMode] = useState<AuthMode>("welcome");
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -705,15 +633,34 @@ export function AuthScreen() {
   const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState("");
 
   useEffect(() => {
-    if (authMessage) setMessage(authMessage);
+    if (!authMessage) return;
+    setMessage(authMessage);
+    // Notices such as an expired session belong beside the sign-in form.
+    setMode((current) => current === "welcome" ? "signin" : current);
   }, [authMessage]);
 
-  function switchMode(nextMode: "signin" | "signup" | "forgot") {
+  // Android's back button steps back through these pages before leaving the app.
+  useEffect(() => {
+    if (mode === "welcome") return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      goBack();
+      return true;
+    });
+    return () => subscription.remove();
+  });
+
+  function switchMode(nextMode: AuthMode) {
     setMode(nextMode);
     setShowPassword(false);
     setMessage("");
     setPassword("");
     clearAuthMessage();
+  }
+
+  function goBack() {
+    if (busy) return;
+    if (mode === "forgot") switchMode("signin");
+    else switchMode("welcome");
   }
 
   async function submit() {
@@ -841,7 +788,7 @@ export function AuthScreen() {
     message.toLowerCase().includes("request accepted");
 
   const authInputStyle = {
-    borderRadius: 18, minHeight: 52,
+    borderRadius: 12, minHeight: 54,
     backgroundColor: dark ? AUTH_DARK.input : themeBackground("#FFFFFF"),
     borderColor: dark ? AUTH_DARK.inputBorder : themeBorder("#A48DB3"),
     color: dark ? AUTH_DARK.inputText : C.ink,
@@ -851,9 +798,13 @@ export function AuthScreen() {
   const labelStyle = [S.h3, { fontSize: 15, color: dark ? AUTH_DARK.label : C.ink }];
 
   const form = (
-    <PageGrow value={mode} style={{ gap: 14 }}>
+    <PageGrow value={mode} style={{ gap: 16 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={goBack}
+          style={{ width: 48, height: 48, marginLeft: -12, justifyContent: "center", alignItems: "center" }}>
+          <Icon name="arrow-back" size={26} color={dark ? AUTH_DARK.heading : C.ink} />
+        </Pressable>
         <Text accessibilityRole="header" style={{
-          fontFamily: "DMSans_700Bold", fontSize: wide ? 42 : 31, lineHeight: wide ? 48 : 38,
+          fontFamily: "DMSans_700Bold", fontSize: wide ? 42 : 34, lineHeight: wide ? 48 : 40,
           letterSpacing: wide ? -1.5 : -1, color: dark ? AUTH_DARK.heading : C.ink,
         }}>
           {mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Forgot your password?"}
@@ -951,7 +902,7 @@ export function AuthScreen() {
           disabled={busy || googleBusy}
           onPress={() => void submit()}
           style={({ pressed }) => ({
-            minHeight: 54, borderRadius: 28, justifyContent: "center", alignItems: "center",
+            minHeight: 56, borderRadius: 12, justifyContent: "center", alignItems: "center",
             backgroundColor: themeAction(C.purple),
             opacity: busy || googleBusy ? 0.5 : pressed ? 0.82 : 1,
           })}
@@ -961,47 +912,6 @@ export function AuthScreen() {
               : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Email me the link"}
           </Text>
         </Pressable>
-
-        {mode !== "forgot" && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                mode === "signup" ? "Sign up with Google" : "Sign in with Google"
-              }
-              disabled={busy || googleBusy}
-              onPress={() => void continueWithGoogle()}
-              style={({ pressed }) => ({
-                minHeight: 54,
-                borderRadius: 28,
-                borderWidth: 1,
-                borderColor: dark ? AUTH_DARK.googleBorder : themeBorder("#DFC4EE"),
-                backgroundColor: dark ? (pressed ? AUTH_DARK.googlePressed : AUTH_DARK.google) : (pressed ? themeBackground("#F5E9FA") : themeBackground("#FFFFFF")),
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 11,
-                opacity: busy || googleBusy ? 0.55 : 1,
-              })}
-            >
-              <View
-                style={{
-                  width: 26,
-                  height: 26,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <GoogleLogo size={22} />
-              </View>
-              <Text style={[S.h3, { color: dark ? AUTH_DARK.googleText : C.ink, fontSize: 16 }]}>
-                {googleBusy
-                  ? "Opening Google…"
-                  : mode === "signup"
-                    ? "Sign up with Google"
-                    : "Sign in with Google"}
-              </Text>
-            </Pressable>
-        )}
 
         {mode === "signin" && pendingConfirmationEmail && (
           <Button
@@ -1029,22 +939,86 @@ export function AuthScreen() {
     </PageGrow>
   );
 
+  const welcome = (
+    <View style={{ gap: 12 }}>
+      <Image source={require("../assets/envizion-white.png")} resizeMode="contain"
+        accessibilityLabel="EnVizion Life logo"
+        style={wide ? { width: 190, height: 114, marginBottom: 72 } : { width: 122, height: 73, marginTop: -30 }} />
+      <Text accessibilityRole="header" style={{
+        fontFamily: "DMSans_700Bold", fontSize: wide ? 46 : 38, lineHeight: wide ? 50 : 42,
+        letterSpacing: wide ? -1.8 : -1.1, color: "#FFFFFF", marginBottom: 10,
+      }}>
+        Look after them, together.
+      </Text>
+      {Boolean(message) && (
+        <Text accessibilityRole="alert" style={[S.body, { color: "#FFC2D0" }]}>{message}</Text>
+      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Continue with Google"
+        accessibilityState={{ disabled: googleBusy }}
+        disabled={googleBusy}
+        onPress={() => void continueWithGoogle()}
+        style={({ pressed }) => ({
+          minHeight: 56, borderRadius: 12, flexDirection: "row", gap: 11,
+          alignItems: "center", justifyContent: "center",
+          backgroundColor: dark ? (pressed ? AUTH_DARK.googlePressed : AUTH_DARK.google) : (pressed ? "#EFE6F3" : "#FFFFFF"),
+          opacity: googleBusy ? 0.6 : 1,
+        })}
+      >
+        <GoogleLogo size={21} />
+        <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 17, color: dark ? AUTH_DARK.googleText : "#18121F" }}>
+          {googleBusy ? "Opening Google…" : "Continue with Google"}
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        disabled={googleBusy}
+        onPress={() => switchMode("signin")}
+        style={({ pressed }) => ({
+          minHeight: 56, borderRadius: 12, borderWidth: 1.5, borderColor: "#A596AE",
+          alignItems: "center", justifyContent: "center",
+          backgroundColor: pressed ? "#FFFFFF22" : "transparent",
+        })}
+      >
+        <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 17, color: "#FFFFFF" }}>Sign in with email</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" disabled={googleBusy} onPress={() => switchMode("signup")}
+        style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 16, color: "#FFFFFF" }}>
+          New here? <Text style={{ fontFamily: "DMSans_700Bold", textDecorationLine: "underline" }}>Create an account</Text>
+        </Text>
+      </Pressable>
+      <Text accessibilityRole="link" onPress={() => void Linking.openURL(WELCOME_PHOTO_CREDIT)}
+        style={{ fontFamily: "DMSans_400Regular", fontSize: 11, textAlign: "center", color: "#A596AE" }}>
+        Photo: Travel Nevada, CC BY 2.0
+      </Text>
+    </View>
+  );
+
   if (wide) {
     return (
-      <View style={{ flex: 1, flexDirection: "row", backgroundColor: C.paper }}>
-        <AuthTiles wide compact={false} showTools />
-        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+      <View style={{ flex: 1, flexDirection: "row", backgroundColor: mode === "welcome" ? WELCOME : C.paper }}>
+        <View style={{ flex: 1.6 }}><WelcomePhoto fade={false} /></View>
+        <ScrollView key={mode === "welcome" ? "welcome" : "form"} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "center", padding: 28 }}>
-          <View style={{ width: "100%", maxWidth: 400 }}>{form}</View>
+          <View style={{ width: "100%", maxWidth: 400 }}>{mode === "welcome" ? welcome : form}</View>
         </ScrollView>
       </View>
     );
   }
 
-  return (
-    <Page layout={{ side: 16, top: 16, bottom: sized.compact ? 8 : 24, gap: sized.compact ? 14 : 20 }}>
-      <AuthTiles wide={false} compact={sized.compact} showTools={mode !== "signup"} />
-      <View style={{ paddingHorizontal: 8 }}>{form}</View>
-    </Page>
-  );
+  if (mode === "welcome") {
+    // Runs under the status bar and home indicator, which the app shell otherwise pads.
+    return (
+      <View style={{ flex: 1, marginTop: -insets.top, marginBottom: -insets.bottom, backgroundColor: WELCOME }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+          <WelcomePhoto fade />
+          <View style={{ paddingHorizontal: 24, paddingBottom: 14 + insets.bottom }}>{welcome}</View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return <Page layout={{ side: 24, top: 12, bottom: 24, gap: 20 }}>{form}</Page>;
 }
