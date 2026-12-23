@@ -1616,7 +1616,7 @@ export function ProfileScreen() {
       </Card>
 
       <Row
-        title="Care team & sharing"
+        title="Care team"
         subtitle={`${state.careRecipientName || "Care profile"} · ${state.accessRole === "owner" ? "Primary Advocate" : state.accessRole === "caregiver" ? "Co-Caregiver" : state.accessRole === "patient" ? "Care Recipient" : "Family Member"} access`}
         icon="people-outline"
         onPress={() => n.navigate("CareTeam")}
@@ -1630,43 +1630,43 @@ export function ProfileScreen() {
       />
 
       <Row
-        title="Care notes & communication log"
-        subtitle="Shared calls, outcomes, decisions, and follow-ups for this care profile"
+        title="Calls and messages"
+        subtitle="What doctors and insurance told you"
         icon="chatbubbles-outline"
         onPress={() => n.navigate("CareCommunicationLog")}
       />
 
       <Row
-        title="Today & caregiver shift board"
-        subtitle="Today’s coverage, overdue responsibilities, and caregiver handoffs"
+        title="Today’s shifts"
+        subtitle="Who is on, what to do, and notes"
         icon="people-outline"
         onPress={() => n.navigate("CareShiftBoard")}
       />
 
       <Row
-        title="Caregiver availability & schedule"
-        subtitle="Availability, shifts, check-ins, attendance, swaps, and coverage gaps"
+        title="Schedule"
+        subtitle="Shifts and when people can help"
         icon="calendar-outline"
         onPress={() => n.navigate("CareSchedule")}
       />
 
       <Row
-        title="Care coordination analytics"
-        subtitle="Weekly workload, attendance, completed tasks, and coverage gaps"
+        title="How the week went"
+        subtitle="Hours, tasks and check-ins"
         icon="bar-chart-outline"
         onPress={() => n.navigate("CareAnalytics")}
       />
 
       <Row
-        title="Needs coordination"
-        subtitle="Review schedule overlaps, uncovered tasks, and planning conflicts"
+        title="Things to sort out"
+        subtitle="Clashes and gaps in the plan"
         icon="warning-outline"
         onPress={() => n.navigate("CareCoordinationInbox")}
       />
 
       <Row
-        title="Care tasks & shared care plan"
-        subtitle="Responsibilities, assignments, due dates, and completion history"
+        title="Care tasks"
+        subtitle="What to do and who does it"
         icon="checkbox-outline"
         onPress={() => n.navigate("CareTasks")}
       />

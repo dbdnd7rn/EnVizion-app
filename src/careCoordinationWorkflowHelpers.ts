@@ -63,16 +63,16 @@ export function coordinationHandlingLabel(
   resolution: CoordinationResolution | null | undefined,
   caregiverName: (userId: string | null) => string,
 ) {
-  if (!resolution?.assignedTo) return "Unassigned";
-  return `Handling: ${caregiverName(resolution.assignedTo)}`;
+  if (!resolution?.assignedTo) return "No one is on it yet";
+  return `${caregiverName(resolution.assignedTo)} ${caregiverName(resolution.assignedTo) === "You" ? "are" : "is"} on it`;
 }
 
 export function coordinationHistoryActionLabel(action: string) {
-  if (action === "tracking_started") return "Coordination tracking started";
-  if (action === "assigned") return "Assigned";
-  if (action === "unassigned") return "Assignment cleared";
-  if (action === "snoozed") return "Snoozed";
-  if (action === "resolved") return "Marked resolved";
-  if (action === "reopened") return "Reopened";
+  if (action === "tracking_started") return "The app noticed this";
+  if (action === "assigned") return "Given";
+  if (action === "unassigned") return "No one is on it now";
+  if (action === "snoozed") return "Set aside";
+  if (action === "resolved") return "Sorted out";
+  if (action === "reopened") return "Opened again";
   return action;
 }

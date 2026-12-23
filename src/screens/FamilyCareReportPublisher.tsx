@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCare } from "../store";
-import { themeSurface } from "../themeColors";
 import { friendlyDay, inSentence } from "../friendlyDates";
-import { FormPart, LinkButton, List, ListRow, Loading, MoreOptions, Segments, Tag } from "../components/CareKit";
-import { Button, C, Field, Icon, S, Txt } from "../ui";
+import { Arrow, FormPart, LinkButton, List, ListRow, Loading, MoreOptions, Segments, Tag } from "../components/CareKit";
+import { Button, C, Field, S, Txt } from "../ui";
 import {
   buildFamilyReportPreview,
   loadFamilyReportSource, loadFamilyReportsForReview,
@@ -13,14 +12,6 @@ import {
   unpublishFamilyReport, type FamilyCareReport, type FamilyReportPeriod,
 } from "../familyReports";
 import type { CarePlanItem, CarePlanCompletion } from "../carePlan";
-
-function Arrow({label,icon,disabled,onPress}:{label:string;icon:string;disabled:boolean;onPress:()=>void}){
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}}
-    disabled={disabled} onPress={onPress} style={{width:46,height:46,borderRadius:23,alignItems:"center",
-      justifyContent:"center",backgroundColor:themeSurface("#F4ECFA"),opacity:disabled?.4:1}}>
-    <Icon name={icon} size={22}/>
-  </Pressable>;
-}
 
 /** The Primary Advocate explicitly approves each snapshot before family can read it. */
 export function FamilyCareReportPublisher(){

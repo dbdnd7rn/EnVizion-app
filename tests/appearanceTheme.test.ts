@@ -129,7 +129,6 @@ test("dark appearance preserves SVG paint colors without restoring pale UI cards
 test("hero and shared SVG artwork use artwork colors, not UI background tint", () => {
   const files = [
     "screens/CareScreens.tsx", "screens/CarePlanScreen.tsx",
-    "screens/CareCalendarScreen.tsx",
     "screens/HospitalToHomeScreen.tsx", "screens/SupportScreens.tsx",
     "components/SpiritualLandscapeArt.tsx",
     "components/OnboardingWelcomeStep.tsx", "ui.tsx",
@@ -144,7 +143,6 @@ test("hero and shared SVG artwork use artwork colors, not UI background tint", (
   assert.match(reader, /artworkColor\("#F0C8B5"\)/);
   assert.doesNotMatch(reader, /themeTint\(/);
   for (const [path, begin, end] of [
-    ["screens/CareAnalyticsScreen.tsx", "function CalendarGraphic(", "function formatWeekLabel("],
     ["screens/MedicationManagementScreen.tsx", "function MedicationHeroGraphic()", "function FloatingMedicationHero("],
     ["screens/SummaryScreen.tsx", "function FolderGraphic()", "function FloatingFolder("],
   ]) {

@@ -457,7 +457,7 @@ export function CareContinuityScreen() {
               title={event.title}
               detail={[
                 `${memberName(event.actorUserId)}${
-                  event.secondaryUserId ? ` to ${memberName(event.secondaryUserId)}` : ""
+                  event.secondaryUserId ? ` to ${memberName(event.secondaryUserId).replace(/^Me$/, "me")}` : ""
                 } · ${friendlyDateTime(event.at)}`,
                 event.detail,
               ]

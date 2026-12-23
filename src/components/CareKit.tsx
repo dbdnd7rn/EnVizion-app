@@ -664,6 +664,35 @@ export function Side({ children }: { children: React.ReactNode }) {
   return <View style={{ flexDirection: "row", gap: 10 }}>{children}</View>;
 }
 
+/** One step back or forward, for days and weeks. */
+export function Arrow({ label, icon, disabled, onPress }: {
+  label: string;
+  icon: "chevron-back" | "chevron-forward";
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: 48,
+        minHeight: 48,
+        borderRadius: 20,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: tint(),
+        opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon name={icon} size={22} />
+    </Pressable>
+  );
+}
+
 export type Period = { startDate: string; startTime: string; endDate: string; endTime: string };
 
 /**
