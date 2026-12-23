@@ -42,7 +42,7 @@ test("assistant provides independent references without impersonating unpublishe
   assert.match(result.reply, /couldn't find a published guide/);
   assert.equal(parseLearningRequest("I cannot breathe and have COPD"), null);
 });
-test("proposal screens use three stages and scoped persistent observation APIs", () => {
+test("condition guides use two stages and scoped persistent observation APIs", () => {
   const guide = read("src/screens/SupportScreens.tsx");
   const library = read("src/screens/MainScreens.tsx");
   const tracker = read("src/components/ConditionObservation.tsx");
@@ -50,12 +50,12 @@ test("proposal screens use three stages and scoped persistent observation APIs",
   const visit = read("src/screens/DoctorVisitCompanionScreen.tsx");
   assert.match(library,/What would you like to focus on/);
   assert.match(library,/externalTopics\.map/);
-  assert.match(guide,/\["Learn","Track","Plan"\]/);
+  assert.match(guide,/\["Learn","Track"\]/);
   assert.match(guide,/ConditionObservation key=\{g.id/);
   assert.match(guide,/EnVizion guide awaiting publication/);
   assert.match(guide,/!!guide && <MoreOptions title="Save or print this guide"/);
-  assert.match(guide,/unsaved \? "Skip without saving" : "Next step: Plan"/);
-  assert.match(guide,/learningQuestion: question/);
+  assert.match(guide,/unsaved \? "Skip without saving" : "Finish"/);
+  assert.doesNotMatch(guide,/stage === "Plan"|goTo\("Plan"\)|learningQuestion: question/);
   assert.match(visit,/setNewQuestion\(learningQuestion\.slice/);
   assert.match(tracker,/createCareCommunication\(recipient/);
   assert.match(tracker,/state\.accessRole === "owner" \|\| state\.accessRole === "caregiver"/);
