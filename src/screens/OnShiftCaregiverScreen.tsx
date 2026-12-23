@@ -86,6 +86,7 @@ import {
 } from "../onShiftActivityHelpers";
 import type { MedicationRecord } from "../medications";
 import { supabase } from "../supabase";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { useCare } from "../store";
 import { useCarePresence } from "../CarePresenceProvider";
 import {
@@ -302,6 +303,10 @@ export function OnShiftCaregiverScreen() {
     };
   }, [session?.id, setActivity]);
 
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
+
   const refresh = useCallback(async () => {
     if (!careRecipientId || readOnly) {
       setSession(null);
@@ -310,7 +315,6 @@ export function OnShiftCaregiverScreen() {
     }
 
     setLoading(true);
-    setMessage("");
 
     try {
       const [userId, activeSession] = await Promise.all([
@@ -324,6 +328,7 @@ export function OnShiftCaregiverScreen() {
       if (!activeSession) {
         setNotes([]);
         setAssignments([]);
+        markLoaded();
         setLoading(false);
         return;
       }
@@ -375,16 +380,13 @@ export function OnShiftCaregiverScreen() {
       setWorkflow(workflowRows);
       setRoster(team);
       setNotes(noteRows);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not load your on-shift workspace.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId, readOnly]);
+  }, [careRecipientId, readOnly, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -735,6 +737,16 @@ export function OnShiftCaregiverScreen() {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="your shift"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
   if (loading && !session) {
     return (
       <Page>
@@ -774,7 +786,7 @@ export function OnShiftCaregiverScreen() {
   );
 
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Heading
         eyebrow="ON-SHIFT CAREGIVER MODE"
         title="Your focused care workspace."
@@ -814,13 +826,7 @@ export function OnShiftCaregiverScreen() {
         </View>
       </Card>
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       <Section title="Quick care actions" />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>

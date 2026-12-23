@@ -32,6 +32,7 @@ import {
   loadCareContacts,
   type CareContact,
 } from "../careContacts";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { useCare } from "../store";
 import {
   Button,
@@ -44,6 +45,7 @@ import {
   S,
   Section,
   Txt,
+  ScrollIntoView,
 } from "../ui";
 
 type Draft = {
@@ -197,6 +199,10 @@ export function CareCommunicationLogScreen() {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(blankDraft());
 
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
+
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
       setCommunications([]);
@@ -206,7 +212,6 @@ export function CareCommunicationLogScreen() {
     }
 
     setLoading(true);
-    setMessage("");
     try {
       const [communicationRows, contactRows] = await Promise.all([
         loadCareCommunications(careRecipientId),
@@ -214,16 +219,13 @@ export function CareCommunicationLogScreen() {
       ]);
       setCommunications(communicationRows);
       setContacts(contactRows);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not load the communication log.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId]);
+  }, [careRecipientId, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -403,8 +405,18 @@ export function CareCommunicationLogScreen() {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the communication log"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Heading
         eyebrow="CARE NOTES + COMMUNICATION LOG"
         title="Remember what was said, what changed, and what comes next."
@@ -427,13 +439,7 @@ export function CareCommunicationLogScreen() {
         </Txt>
       </Card>
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       {viewer && (
         <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
@@ -455,7 +461,7 @@ export function CareCommunicationLogScreen() {
       )}
 
       {formOpen && !viewer && (
-        <>
+        <ScrollIntoView when={editingId ?? "new"}>
           <Section title={editingId ? "Edit communication" : "Log communication"} />
           <Card>
             <Text style={S.h3}>Communication type</Text>
@@ -714,7 +720,7 @@ export function CareCommunicationLogScreen() {
               </>
             )}
           </Card>
-        </>
+        </ScrollIntoView>
       )}
 
       <Section

@@ -15,6 +15,8 @@ import {
   reminderLocalParts,
 } from "../reminders";
 import { supabase } from "../supabase";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
+import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
 import {
   Button,
@@ -27,6 +29,7 @@ import {
   S,
   Section,
   Txt,
+  ScrollIntoView,
 } from "../ui";
 import { useNav } from "./MainScreens";
 
@@ -112,10 +115,13 @@ export function CareCoverageRequirementsScreen() {
   const [draft, setDraft] = useState<Draft>(blankDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
 
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
@@ -127,16 +133,13 @@ export function CareCoverageRequirementsScreen() {
     setLoading(true);
     try {
       setRequirements(await loadCareCoverageRequirements(careRecipientId));
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not load recurring care coverage requirements.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId]);
+  }, [careRecipientId, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -179,7 +182,6 @@ export function CareCoverageRequirementsScreen() {
     setEditingId(null);
     setDraft(blankDraft());
     setFormOpen(true);
-    setPendingDeleteId(null);
     setMessage("");
   }
 
@@ -187,7 +189,6 @@ export function CareCoverageRequirementsScreen() {
     setEditingId(item.id);
     setDraft(fromRequirement(item));
     setFormOpen(true);
-    setPendingDeleteId(null);
     setMessage("");
   }
 
@@ -274,19 +275,18 @@ export function CareCoverageRequirementsScreen() {
   async function remove(item: CareCoverageRequirement) {
     if (!careRecipientId || readOnly || busy) return;
 
-    if (pendingDeleteId !== item.id) {
-      setPendingDeleteId(item.id);
-      setMessage(
-        "Tap remove again to confirm. Existing scheduled shifts will not be deleted.",
-      );
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: `Remove “${item.label}”?`,
+      message: "EnVizion will stop checking that someone covers this time. Shifts already scheduled will stay.",
+      confirmLabel: "Yes, remove it",
+      cancelLabel: "Keep it",
+    });
+    if (!confirmed) return;
 
     setBusy("delete:" + item.id);
     setMessage("");
     try {
       await deleteCareCoverageRequirement(careRecipientId, item.id);
-      setPendingDeleteId(null);
       if (editingId === item.id) {
         setEditingId(null);
         setFormOpen(false);
@@ -319,8 +319,18 @@ export function CareCoverageRequirementsScreen() {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the regular care times"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Heading
         eyebrow="RECURRING CARE COVERAGE"
         title="Define when caregiver coverage is actually required."
@@ -339,13 +349,7 @@ export function CareCoverageRequirementsScreen() {
         </Txt>
       </Card>
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       {readOnly && (
         <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
@@ -383,6 +387,7 @@ export function CareCoverageRequirementsScreen() {
       </View>
 
       {formOpen && !readOnly && (
+        <ScrollIntoView when={editingId ?? "new"}>
         <Card>
           <Text style={S.eyebrow}>
             {editingId ? "EDIT RECURRING WINDOW" : "NEW RECURRING WINDOW"}
@@ -546,6 +551,7 @@ export function CareCoverageRequirementsScreen() {
             onPress={() => void save()}
           />
         </Card>
+        </ScrollIntoView>
       )}
 
       <Section title="Recurring care requirements" />
@@ -596,10 +602,8 @@ export function CareCoverageRequirementsScreen() {
                   />
                   <Button
                     title={
-                      pendingDeleteId === item.id
-                        ? busy === "delete:" + item.id
-                          ? "Removing…"
-                          : "Confirm remove"
+                      busy === "delete:" + item.id
+                        ? "Removing…"
                         : "Remove requirement"
                     }
                     secondary

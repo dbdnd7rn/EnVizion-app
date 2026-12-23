@@ -52,6 +52,8 @@ import {
   attendanceForShift,
   shiftAttendanceState,
 } from "../shiftAttendanceHelpers";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
+import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
 import {
   Button,
@@ -64,6 +66,7 @@ import {
   S,
   Section,
   Txt,
+  ScrollIntoView,
 } from "./ProfileLinkedUI";
 import { ScheduleHero, CurrentCoverageCard, ScheduleQuickAction, ScheduleOverviewTile, ScheduleReveal } from "./CareScheduleDesign";
 import { useNav } from "./MainScreens";
@@ -299,6 +302,10 @@ export function CareScheduleScreen() {
     useState<CareShiftAttendance | null>(null);
   const [checkoutNote, setCheckoutNote] = useState("");
 
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
+
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
       setLoading(false);
@@ -306,7 +313,6 @@ export function CareScheduleScreen() {
     }
 
     setLoading(true);
-    setMessage("");
     try {
       const userId = await currentCareTaskUserId();
       const [schedule, team, taskRows, attendanceRows] = await Promise.all([
@@ -349,16 +355,13 @@ export function CareScheduleScreen() {
           : { ...draft, caregiverId: defaultCaregiver },
       );
       setTasks(taskRows);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not load the caregiver schedule.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId, state.accessRole]);
+  }, [careRecipientId, state.accessRole, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -483,6 +486,8 @@ export function CareScheduleScreen() {
     () => uncoveredUpcomingTasks(tasks, shifts),
     [shifts, tasks],
   );
+
+  const tasksToCover = useMemo(() => uncoveredUpcomingTasks(tasks, []).length, [tasks]);
 
   const futureAvailability = useMemo(
     () =>
@@ -638,6 +643,13 @@ export function CareScheduleScreen() {
     rule: CaregiverAvailabilityRule,
   ) {
     if (!careRecipientId || readOnly || busy) return;
+    const confirmed = await confirmAction({
+      title: "Remove this weekly pattern?",
+      message: `The weekly times saved for ${memberName(rule.caregiverId)} will be deleted. Shifts already scheduled will stay.`,
+      confirmLabel: "Yes, remove it",
+      cancelLabel: "Keep it",
+    });
+    if (!confirmed) return;
     setBusy(`recurring:${rule.id}`);
     setMessage("");
     try {
@@ -690,6 +702,13 @@ export function CareScheduleScreen() {
 
   async function removeAvailability(item: CaregiverAvailability) {
     if (!careRecipientId || readOnly || busy) return;
+    const confirmed = await confirmAction({
+      title: "Remove this availability?",
+      message: `The time saved for ${memberName(item.caregiverId)} will be deleted. Shifts already scheduled will stay.`,
+      confirmLabel: "Yes, remove it",
+      cancelLabel: "Keep it",
+    });
+    if (!confirmed) return;
     setBusy(item.id);
     setMessage("");
     try {
@@ -707,6 +726,13 @@ export function CareScheduleScreen() {
 
   async function cancelShift(shift: CareShift) {
     if (!careRecipientId || readOnly || busy) return;
+    const confirmed = await confirmAction({
+      title: "Cancel this shift?",
+      message: `${memberName(shift.caregiverId)} will no longer be scheduled for ${new Date(shift.startsAt).toLocaleString([], { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Someone else may need to cover that time.`,
+      confirmLabel: "Yes, cancel the shift",
+      cancelLabel: "Keep the shift",
+    });
+    if (!confirmed) return;
     setBusy(shift.id);
     setMessage("");
     try {
@@ -838,8 +864,18 @@ export function CareScheduleScreen() {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the schedule"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <ScheduleHero />
       <CurrentCoverageCard
         title={loading ? "Loading coverage…" : actualCoverage.scheduledNow.length
@@ -847,18 +883,14 @@ export function CareScheduleScreen() {
           : "No caregiver shift is scheduled right now"}
         detail={loading ? "Checking the care team’s schedule…" : actualCoverage.missingCheckIn.length
           ? `${actualCoverage.missingCheckIn.length} scheduled shift${actualCoverage.missingCheckIn.length === 1 ? "" : "s"} still need check-in confirmation.`
+          : !upcomingShifts.length && !tasksToCover
+            ? "Nothing is planned for the next 7 days yet."
           : `${coverageGaps.length} upcoming task${coverageGaps.length === 1 ? "" : "s"} without matching scheduled coverage.`}
         busy={loading}
         onPress={() => togglePanel("shifts")}
       />
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       {readOnly && (
         <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
@@ -913,9 +945,11 @@ export function CareScheduleScreen() {
           <ScheduleOverviewTile title="Coverage gaps"
             detail={loading ? "Checking tasks…" : coverageGaps.length
               ? `${coverageGaps.length} task${coverageGaps.length === 1 ? "" : "s"} need scheduled coverage.`
-              : "Every upcoming task has scheduled coverage."}
-            icon={!loading && coverageGaps.length ? "warning-outline" : "shield-checkmark-outline"}
-            tint={!loading && !coverageGaps.length ? "#EAF7F1" : "#FFF2F5"}
+              : tasksToCover
+                ? "Every upcoming task has scheduled coverage."
+                : "No tasks are due in the next 7 days."}
+            icon={loading || !tasksToCover ? "calendar-outline" : coverageGaps.length ? "warning-outline" : "shield-checkmark-outline"}
+            tint={loading || !tasksToCover ? "#F7F3FF" : coverageGaps.length ? "#FFF2F5" : "#EAF7F1"}
             onPress={() => togglePanel("gaps")} expanded={detailPanel === "gaps"}/>
         </View>
         <View style={{ flex: 1 }}>
@@ -932,7 +966,16 @@ export function CareScheduleScreen() {
         <ScheduleReveal>
           <Section title="Tasks needing coverage" />
       <Section title="Coverage gaps · next 7 days" />
-      {!coverageGaps.length ? (
+      {!tasksToCover ? (
+        <Card>
+          <Icon name="calendar-outline" />
+          <Text style={S.h3}>No tasks are due in the next 7 days.</Text>
+          <Txt style={S.small}>
+            When you add care tasks, this will show whether someone is scheduled
+            to be there for each one.
+          </Txt>
+        </Card>
+      ) : !coverageGaps.length ? (
         <Card style={{ backgroundColor: themeBackground("#EAF4EF") }}>
           <Icon name="shield-checkmark-outline" />
           <Text style={S.h3}>Every upcoming task has scheduled coverage.</Text>
@@ -978,6 +1021,7 @@ export function CareScheduleScreen() {
       )}
 
       {shiftFormOpen && !readOnly && (
+        <ScrollIntoView>
         <Card>
           <Text style={S.h3}>Caregiver</Text>
           {editableCaregivers().map((member) => (
@@ -1045,6 +1089,7 @@ export function CareScheduleScreen() {
             onPress={() => void saveShift()}
           />
         </Card>
+        </ScrollIntoView>
       )}
 
       {loading ? (
@@ -1391,6 +1436,7 @@ export function CareScheduleScreen() {
               icon="repeat-outline" secondary onPress={() => setRecurringFormOpen(value => !value)}/>
           )}
           {recurringFormOpen && !readOnly && (
+        <ScrollIntoView>
         <Card>
           <Text style={S.eyebrow}>REPEATS WEEKLY</Text>
           <Text style={S.h2}>Weekly caregiver availability</Text>
@@ -1595,6 +1641,7 @@ export function CareScheduleScreen() {
             onPress={() => void saveRecurringAvailability()}
           />
         </Card>
+        </ScrollIntoView>
       )}
 
       <Section title="Weekly recurring patterns" />
@@ -1681,6 +1728,7 @@ export function CareScheduleScreen() {
           <Section title="One-time availability windows" />
 
       {availabilityFormOpen && !readOnly && (
+        <ScrollIntoView>
         <Card>
           <Text style={S.h3}>Caregiver</Text>
           {editableCaregivers().map((member) => (
@@ -1784,6 +1832,7 @@ export function CareScheduleScreen() {
             onPress={() => void saveAvailability()}
           />
         </Card>
+        </ScrollIntoView>
       )}
 
       {futureAvailability.length ? (

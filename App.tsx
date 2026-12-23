@@ -70,6 +70,7 @@ import {
 import { EnVizionAIScreen } from "./src/screens/EnVizionAIScreen";
 import type { RootStack, Tabs } from "./src/navigation";
 import { C, Icon } from "./src/ui";
+import { ConfirmHost } from "./src/confirmAction";
 import { NotificationsProvider } from "./src/notifications";
 import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 import { NotificationSettingsScreen } from "./src/screens/NotificationSettingsScreen";
@@ -1060,6 +1061,7 @@ function AppShell() {
           <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
             <ReducedMotion.Provider value={reducedMotion ?? true}>
               <AuthGate />
+              <ConfirmHost />
             </ReducedMotion.Provider>
           </SafeAreaView>
         </View>

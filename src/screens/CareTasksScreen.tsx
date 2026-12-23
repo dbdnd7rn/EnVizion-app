@@ -69,6 +69,8 @@ import {
   reminderLocalParts,
 } from "../reminders";
 import { supabase } from "../supabase";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
+import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
 import {
   Button,
@@ -81,6 +83,7 @@ import {
   S,
   Section,
   Txt,
+  ScrollIntoView,
 } from "../ui";
 import { useNav } from "./MainScreens";
 
@@ -311,6 +314,10 @@ export function CareTasksScreen() {
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [completionNote, setCompletionNote] = useState("");
 
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
+
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
       setTasks([]);
@@ -321,7 +328,6 @@ export function CareTasksScreen() {
     }
 
     setLoading(true);
-    setMessage("");
     try {
       const userId = await currentCareTaskUserId();
       const [
@@ -352,16 +358,13 @@ export function CareTasksScreen() {
           ? { ...current, assignedTo: userId }
           : current,
       );
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not load the shared care plan.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId, formOpen]);
+  }, [careRecipientId, formOpen, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -701,12 +704,22 @@ export function CareTasksScreen() {
     }
   }
 
-  async function cancel(taskId: string) {
+  async function cancel(task: CareTask) {
     if (!careRecipientId || readOnly || busy) return;
+    const confirmed = await confirmAction({
+      title: "Cancel this task?",
+      message:
+        task.recurrence === "none"
+          ? `“${task.title}” will move to history. You can reopen it from there.`
+          : `“${task.title}” repeats. Cancelling stops every future one. You can reopen it from history.`,
+      confirmLabel: "Yes, cancel the task",
+      cancelLabel: "Keep the task",
+    });
+    if (!confirmed) return;
     setBusy(true);
     setMessage("");
     try {
-      await cancelCareTask(careRecipientId, taskId);
+      await cancelCareTask(careRecipientId, task.id);
       await refresh();
       setMessage("Task moved to history.");
     } catch (error) {
@@ -832,8 +845,18 @@ export function CareTasksScreen() {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the care tasks"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Heading
         eyebrow="CARE TASKS + SHARED CARE PLAN"
         title="Make the next responsibility clear."
@@ -874,13 +897,7 @@ export function CareTasksScreen() {
         ))}
       </View>
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       {readOnly && (
         <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
@@ -903,7 +920,7 @@ export function CareTasksScreen() {
       )}
 
       {formOpen && !readOnly && (
-        <>
+        <ScrollIntoView when={editingId ?? "new"}>
           <Section title={editingId ? "Edit care task" : "Add care task"} />
           <Card>
             <Text style={S.h3}>Task category</Text>
@@ -1205,7 +1222,7 @@ export function CareTasksScreen() {
               </>
             )}
           </Card>
-        </>
+        </ScrollIntoView>
       )}
 
       <Button
@@ -1547,7 +1564,7 @@ export function CareTasksScreen() {
                     title="Cancel task"
                     secondary
                     disabled={busy}
-                    onPress={() => void cancel(task.id)}
+                    onPress={() => void cancel(task)}
                   />
                 </>
               )}

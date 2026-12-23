@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import { useAppearance } from "../appearance";
 import { themeBackground, themeForeground } from "../themeColors";
+import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
 import { useNav } from "./MainScreens";
 import { Icon } from "../ui";
@@ -151,7 +152,7 @@ export function CareTeamChatScreen() {
       }
     } catch {
       if (isCurrentRecipient(id)) {
-        setError("You may no longer have access to this care team. Try refreshing.");
+        setError("We could not load this chat. Check your internet connection, then try again. If this keeps happening, your access may have changed.");
         setPeople([]); setConversations([]); setUnread({});
       }
     }
@@ -193,7 +194,7 @@ export function CareTeamChatScreen() {
         void loadRooms(recipientId);
     } catch {
       if (!isCurrentConversation(id)) return;
-      setError("Your conversation may have changed permissions. Please reopen it.");
+      setError("We could not update this conversation. Check your internet connection, then open it again.");
       closeConversation();
     }
   }, [recipientId,userId,loadRooms,updateStatus]);
@@ -311,6 +312,13 @@ export function CareTeamChatScreen() {
 
   const remove = async (message: ChatMessage) => {
     if (busy || message.sender_id!==userId) return;
+    const confirmed = await confirmAction({
+      title: "Remove this message?",
+      message: "It will be removed for everyone in this conversation. This cannot be undone.",
+      confirmLabel: "Yes, remove it",
+      cancelLabel: "Keep it",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try { await chatDelete(message.id); if (selected) await refreshMessages(selected.id,true); }
     catch { if (selected?.id === activeConversationRef.current) setError("Could not remove the message."); }
@@ -395,7 +403,12 @@ export function CareTeamChatScreen() {
             </Pressable>)}
           </ScrollView>}
           {!recipientId && !loading && <View style={card()}><Text style={{color:palette.ink}}>Create or join a care profile in Care team & sharing to start chatting.</Text></View>}
-          {recipientId && <>
+          {recipientId && Boolean(error) && !conversations.length && <Pressable accessibilityRole="button"
+            onPress={()=>{setError("");void loadRooms(recipientId);}}
+            style={{minHeight:54,borderRadius:27,backgroundColor:palette.mine,alignItems:"center",justifyContent:"center"}}>
+            <Text style={{color:palette.mineText,fontWeight:"700",fontSize:15}}>Try again</Text>
+          </Pressable>}
+          {recipientId && !(error && !conversations.length) && <>
             <Text style={{fontWeight:"700",fontSize:16,color:palette.ink}}>Conversations</Text>
             {conversations.map(room=>{
               const peer=room.kind==="direct"?(room.direct_user_a===userId?room.direct_user_b:room.direct_user_a):null;
@@ -462,7 +475,7 @@ export function CareTeamChatScreen() {
                   </Text>
                 </View>
                 {!deleted && !searchResults && <View style={{flexDirection:"row",gap:12,justifyContent:mine?"flex-end":"flex-start",paddingHorizontal:4}}>
-                  <Pressable onPress={()=>{setReplyTo(m);setEditing(null);setDraft("");}} accessibilityRole="button" accessibilityLabel="Reply to message"><Text style={{color:palette.secondary,fontSize:11}}>Reply</Text></Pressable>
+                  <Pressable onPress={()=>{setReplyTo(m);if(editing)setDraft("");setEditing(null);}} accessibilityRole="button" accessibilityLabel="Reply to message"><Text style={{color:palette.secondary,fontSize:11}}>Reply</Text></Pressable>
                   {mine && <>
                     <Pressable onPress={()=>{setEditing(m);setReplyTo(null);setDraft(m.body??"");}} accessibilityRole="button" accessibilityLabel="Edit your message"><Text style={{color:palette.secondary,fontSize:11}}>Edit</Text></Pressable>
                     <Pressable onPress={()=>void remove(m)} accessibilityRole="button" accessibilityLabel="Remove your message"><Text style={{color:palette.secondary,fontSize:11}}>Remove</Text></Pressable>

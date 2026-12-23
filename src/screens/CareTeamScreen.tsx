@@ -19,6 +19,8 @@ import {
   type CareSpace,
   type CareTeamMember,
 } from "../careTeam";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
+import { confirmAction } from "../confirmAction";
 import { useCare } from "../store";
 import { ProfileAvatar } from "../profileAvatar";
 import {
@@ -186,6 +188,12 @@ function ToolLink({title,detail,icon,onPress,tint="#F1E6FB"}:{
  </Pressable>;
 }
 
+function roleMeaning(role: CareRole) {
+  if (role === "caregiver") return "Can view and update shared records.";
+  if (role === "patient") return "Can view their shared care record.";
+  return "Can read shared updates, without changing medical data.";
+}
+
 export function CareTeamScreen() {
   const n = useNav();
   const { state, refresh: refreshCare } = useCare();
@@ -206,9 +214,12 @@ export function CareTeamScreen() {
 
   const recipientId = state.careRecipientId;
 
-  const refresh = useCallback(async (clearMessage = false) => {
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    recipientId ?? "none",
+  );
+
+  const refresh = useCallback(async () => {
     setLoading(true);
-    if (clearMessage) setMessage("");
     try {
       const [spaceRows, invitationRows] = await Promise.all([
         loadCareSpaces(),
@@ -220,6 +231,7 @@ export function CareTeamScreen() {
       if (!recipientId) {
         setMembers([]);
         setCanManage(false);
+        markLoaded();
         return;
       }
 
@@ -228,16 +240,13 @@ export function CareTeamScreen() {
       setMembers(roster.members);
       setCanManage(roster.canManage);
       setCurrentRole(roster.currentRole);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not load the care team.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [recipientId]);
+  }, [recipientId, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -279,6 +288,15 @@ export function CareTeamScreen() {
   }
 
   async function respond(invitation: CareInvitation, action: "accept" | "decline") {
+    if (action === "decline") {
+      const confirmed = await confirmAction({
+        title: "Decline this invitation?",
+        message: `You will not join ${invitation.careRecipientName}’s care team unless ${invitation.inviterName} invites you again.`,
+        confirmLabel: "Yes, decline",
+        cancelLabel: "Not now",
+      });
+      if (!confirmed) return;
+    }
     setBusyId(`invite-${invitation.careRecipientId}`);
     setMessage("");
     try {
@@ -334,10 +352,21 @@ export function CareTeamScreen() {
   }
 
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the care team"
+        busy={loading}
+        onRetry={() => void refresh()}
+        onBack={() => n.goBack()}
+      />
+    );
+  }
+
   if (loading && !spaces.length && !pending.length) {
     return <Page><ActivityIndicator color={themeForeground(P)}/><Txt>Loading your care team…</Txt></Page>;
   }
-  return <Page>
+  return <Page notice={message} onDismissNotice={() => setMessage("")}>
     <View style={{flexDirection:"row",alignItems:"center",gap:11,marginBottom:4}}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back"
         onPress={()=>n.goBack()} style={({pressed})=>({
@@ -393,12 +422,7 @@ export function CareTeamScreen() {
           "Update shared care records and manage who has access."}
       </Text>
     </Glass>
-    {Boolean(message)&&(
-      <View style={{backgroundColor:themeBackground("#F9F1FC"),padding:13,borderRadius:17,
-        borderWidth:1,borderColor:themeBorder("#E7D4EE")}}>
-        <Text accessibilityRole="alert" style={{fontSize:12.5,color:themeForeground(INK)}}>{message}</Text>
-      </View>
-    )}
+    {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
       {pending.length > 0 && (
         <>
           <Section title="Invitations waiting for you" />
@@ -475,7 +499,7 @@ export function CareTeamScreen() {
           <Text style={{fontSize:11.5,color:themeForeground(MUTED)}}>Your trusted care team</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Refresh members"
-          disabled={loading} onPress={()=>void refresh(true)}
+          disabled={loading} onPress={()=>{setMessage("");void refresh();}}
           style={({pressed})=>({paddingVertical:10,paddingHorizontal:11,
             borderRadius:22,backgroundColor:themeBackground("#FFFFFFBA"),borderWidth:1,
             borderColor:themeBorder("#F0E3F6"),flexDirection:"row",alignItems:"center",
@@ -551,8 +575,16 @@ export function CareTeamScreen() {
                 value={member.role as Exclude<CareRole, "owner">}
                 disabled={busyId !== null || member.status === "revoked"}
                 onChange={async (role) => {
-                  if (!recipientId) return;
+                  if (!recipientId || role === member.role) return;
+                  const confirmed = await confirmAction({
+                    title: `Change ${member.displayName} to ${roleLabel(role)}?`,
+                    message: roleMeaning(role),
+                    confirmLabel: "Yes, change role",
+                    cancelLabel: `Keep as ${roleLabel(member.role)}`,
+                  });
+                  if (!confirmed) return;
                   setBusyId(member.userId);
+                  setMessage("");
                   try {
                     await updateCareTeamRole({
                       careRecipientId: recipientId,
@@ -560,6 +592,7 @@ export function CareTeamScreen() {
                       role,
                     });
                     await refresh();
+                    setMessage(`${member.displayName} is now ${roleLabel(role)}.`);
                   } catch (error) {
                     setMessage(
                       error instanceof Error
@@ -640,10 +673,22 @@ export function CareTeamScreen() {
                   disabled={busyId !== null}
                   onPress={async () => {
                     if (!recipientId) return;
+                    const confirmed = await confirmAction({
+                      title: `Remove ${member.displayName} from the care team?`,
+                      message:
+                        member.status === "invited"
+                          ? `${member.displayName}’s invitation will stop working. You can invite them again later.`
+                          : `${member.displayName} will no longer see ${state.careRecipientName || "this person"}’s care information. You can invite them again later.`,
+                      confirmLabel: `Yes, remove ${member.displayName}`,
+                      cancelLabel: `Keep ${member.displayName}`,
+                    });
+                    if (!confirmed) return;
                     setBusyId(member.userId);
+                    setMessage("");
                     try {
                       await revokeCareTeamAccess(recipientId, member.userId);
                       await refresh();
+                      setMessage(`${member.displayName} was removed from the care team.`);
                     } catch (error) {
                       setMessage(
                         error instanceof Error
@@ -729,9 +774,7 @@ export function CareTeamScreen() {
         <RolePicker value={inviteRole} disabled={busyId!==null} onChange={setInviteRole}/>
         <Text style={{fontFamily:"DMSans_400Regular",fontSize:11.5,
           lineHeight:18,color:themeForeground(MUTED)}}>
-          {inviteRole==="caregiver"?"Can view and update shared records.":
-           inviteRole==="patient"?"Can view their shared care record.":
-           "Can read shared updates, without changing medical data."}
+          {roleMeaning(inviteRole)}
         </Text>
         <Button title={busyId==="invite-new"?"Sending invitation…":"Send invitation"}
           icon="person-add-outline"

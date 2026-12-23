@@ -39,6 +39,7 @@ import {
   type CareTeamRoster,
 } from "../careTeam";
 import { supabase } from "../supabase";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { useCare } from "../store";
 import { useCarePresence } from "../CarePresenceProvider";
 import {
@@ -528,6 +529,10 @@ export function CareCoordinationInboxScreen() {
 
   const range = useMemo(() => horizon(), []);
 
+  const { markLoaded, markFailed, loaded, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
+
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
       setLoading(false);
@@ -565,16 +570,13 @@ export function CareCoordinationInboxScreen() {
       setSchedule(scheduleRows);
       setRoster(team);
       setWorkflow(workflowRows);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not check the care plan for coordination conflicts.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId, range.endIso, range.startIso, readOnly]);
+  }, [careRecipientId, range.endIso, range.startIso, readOnly, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -884,8 +886,18 @@ export function CareCoordinationInboxScreen() {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="what needs coordination"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Heading
         eyebrow="NEEDS COORDINATION"
         title="Make every handoff a little clearer."
@@ -895,7 +907,7 @@ export function CareCoordinationInboxScreen() {
       <Card style={{ backgroundColor: themeBackground("#F6EFFC"), borderColor: themeBorder("#E6D7EF"), gap: 14 }}>
         <Text style={S.eyebrow}>NEXT 7 DAYS · CARE TEAM OVERVIEW</Text>
         <Text accessibilityRole="header" style={[S.h2, { fontSize: 22, lineHeight: 30 }]}>
-          {counts.total
+          {!loaded ? "Checking the next 7 days…" : counts.total
             ? `${counts.total} item${counts.total === 1 ? "" : "s"} need coordination`
             : "Nothing needs coordination right now"}
         </Text>
@@ -917,13 +929,7 @@ export function CareCoordinationInboxScreen() {
         </View>
       </Card>
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       {readOnly && (
         <Card style={{ backgroundColor: themeSurface(C.lavender) }}>

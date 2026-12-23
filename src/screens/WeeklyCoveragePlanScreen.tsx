@@ -33,6 +33,7 @@ import {
 import { localDateTimeToIso, reminderLocalParts } from "../reminderHelpers";
 import { detectedTimezone } from "../reminders";
 import { supabase } from "../supabase";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { useCare } from "../store";
 import {
   currentWeeklyCoverageUserId,
@@ -198,6 +199,10 @@ export function WeeklyCoveragePlanScreen() {
   );
   const timezone = useMemo(() => detectedTimezone(), []);
 
+  const { markLoaded, markFailed, blocked, stale } = useLoadStatus(
+    careRecipientId && `${careRecipientId}:${weekStart}`,
+  );
+
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
       setLoading(false);
@@ -205,7 +210,6 @@ export function WeeklyCoveragePlanScreen() {
     }
 
     setLoading(true);
-    setMessage("");
     try {
       const occurrenceEnd = new Date(
         new Date(window.endsAt).getTime() + 24 * 60 * 60_000,
@@ -270,16 +274,13 @@ export function WeeklyCoveragePlanScreen() {
       setSlots(weekly.slots);
       setCurrentUserId(userId);
       setOccurrences(requirementRows);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not prepare the weekly coverage plan.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId, owner, weekStart, window.endsAt, window.startsAt]);
+  }, [careRecipientId, owner, weekStart, window.endsAt, window.startsAt, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -397,6 +398,14 @@ export function WeeklyCoveragePlanScreen() {
         window.endsAt,
       ),
     [generatedPlan, window.endsAt, window.startsAt],
+  );
+
+  const weekBegins = new Date(window.startsAt).getTime();
+  const weekEnds = new Date(window.endsAt).getTime();
+  const nothingSetUp = ![...occurrences, ...requests].some(
+    (item) =>
+      new Date(item.startsAt).getTime() < weekEnds &&
+      new Date(item.endsAt).getTime() > weekBegins,
   );
 
   useEffect(() => {
@@ -798,8 +807,18 @@ export function WeeklyCoveragePlanScreen() {
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the weekly plan"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
   return (
-    <Page>
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
       <Heading
         eyebrow="WEEKLY COVERAGE APPROVAL"
         title="Review the whole care week before assignments become shifts."
@@ -843,13 +862,7 @@ export function WeeklyCoveragePlanScreen() {
         </Txt>
       </Card>
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
       {viewer && (
         <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
@@ -1496,7 +1509,22 @@ export function WeeklyCoveragePlanScreen() {
         <>
           <Section title={owner ? "Owner review" : "Coverage preview"} />
 
-          {!planningNeeds.length ? (
+          {nothingSetUp ? (
+            <Card>
+              <Icon name="calendar-outline" />
+              <Text style={S.h3}>No care times are set up for this week.</Text>
+              <Txt>
+                Add the times when someone needs to be there. You can then plan
+                who covers each one.
+              </Txt>
+              {!viewer && (
+                <Button
+                  title="Add care times"
+                  onPress={() => n.navigate("CareCoverageRequirements")}
+                />
+              )}
+            </Card>
+          ) : !planningNeeds.length ? (
             <Card style={{ backgroundColor: themeBackground("#EAF4EF") }}>
               <Icon name="shield-checkmark-outline" color={themeForeground("#2D7656")} />
               <Text style={S.h3}>No weekly coverage gaps need approval.</Text>
