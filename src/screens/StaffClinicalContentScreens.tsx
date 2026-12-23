@@ -31,6 +31,8 @@ import {
   Page,
   S,
 } from "../ui";
+import { readLessonDraft } from "../assistant/lessonImport";
+import { titleFor } from "../assistant/tutorTopics";
 import { useNav } from "./MainScreens";
 
 function statusLabel(status: ClinicalStatus) {
@@ -806,6 +808,8 @@ export function ClinicalContentEditorScreen({
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [paste, setPaste] = useState<string | null>(null);
+  const [pasteError, setPasteError] = useState("");
   const [expandedSections, setExpandedSections] = useState<Record<number, boolean>>({ 0: true });
   const [pendingRemove, setPendingRemove] = useState<number | null>(null);
   const [pendingWorkflow, setPendingWorkflow] = useState<EditorWorkflowAction>(null);
@@ -823,6 +827,8 @@ export function ClinicalContentEditorScreen({
       ]);
       setRole(managed.role);
       setItem(current);
+      setPaste(null);
+      setPasteError("");
       setSavedItem(current);
       setVersions(history);
       setReviewOpen(current.status === "clinical_review");
@@ -1153,6 +1159,32 @@ export function ClinicalContentEditorScreen({
             <Icon name="list-outline" size={24} color={dark ? "#E0C0F7" : "#823BA1"} />
           </View>
         </View>
+
+        {item.status === "draft" && titleFor(item.id) && !haveUnsaved && fieldEditable &&
+          (paste === null ? <Button title="Import lesson text" secondary onPress={() => setPaste("")} /> :
+          <EditorGlassPanel dark={dark}>
+            <Text style={{ color: ink, lineHeight: 21 }}>
+              Stage a replacement for the sections and source link in this draft. Review and edit the text before saving. Nothing is published here.
+            </Text>
+            <TextInput accessibilityLabel="Lesson text from review" value={paste} multiline maxLength={60001} autoCorrect={false}
+              onChangeText={(value) => { setPaste(value); setPasteError(""); }}
+              style={{ minHeight: 95, maxHeight: 180, padding: 12, color: ink, borderColor: muted, borderWidth: 1, borderRadius: 14 }}/>
+            {!!pasteError && <Text accessibilityRole="alert" style={{ color: ink }}>{pasteError}</Text>}
+            <Button title="Stage sections for editing" disabled={!paste.trim()} onPress={() => {
+              try {
+                const changes = readLessonDraft(paste, item);
+                setItem({ ...item, ...changes });
+                setExpandedSections({ 0: true });
+                setPendingRemove(null);
+                setPaste(null);
+                setPasteError("");
+                setSourcesOpen(true);
+              } catch (error) {
+                setPasteError(error instanceof Error ? error.message : "Check the lesson text.");
+              }
+            }}/>
+            <Button title="Cancel" secondary onPress={() => { setPaste(null); setPasteError(""); }}/>
+          </EditorGlassPanel>)}
 
         {item.sections.map((section, index) => {
           const open = Boolean(expandedSections[index]);

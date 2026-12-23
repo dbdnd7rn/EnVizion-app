@@ -16,6 +16,8 @@ import { assistantPromptsFor, categoryForGuide, learningParts } from "../learnPr
 import { ConditionObservation } from "../components/ConditionObservation";
 import { conditionTrackers, isQuestionSection } from "../conditionJourney";
 import { topicById, referencesForCondition, safeReference } from "../conditionReferences";
+import { TutorEntry } from "../components/TutorLesson";
+import { titleFor, specialtyIds } from "../assistant/tutorTopics";
 import { learningPromptForGuide } from "../assistant/conditionLearning";
 import {
   Brand,
@@ -926,6 +928,9 @@ export function GuideScreen({
   const accent = category?.accent ?? "#74328F";
   const tint = category?.tint ?? "#EAF1FB";
   const openEmergency = () => n.navigate("Emergency");
+  const tutorEntry = isCondition && titleFor(g.id) ? (
+    <TutorEntry label={"Teach me about " + titleFor(g.id)} onPress={() => n.navigate("Assistant", { learningPrompt: learningPromptForGuide(g) })} />
+  ) : null;
   const reviewed = !!guide && (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
       <Icon name="shield-checkmark" size={14} color={themeForeground("#1C6E50")} />
@@ -949,6 +954,7 @@ export function GuideScreen({
           ))}
         </OrganPanel>
         <Button title="Start with step 1" icon="arrow-forward-outline" onPress={() => n.push("Guide", { id: g.id, step: "Learn" })} />
+        {tutorEntry}
         <EmergencyLink onPress={openEmergency} />
         {Boolean(message) && <Text accessibilityRole="alert" style={S.body}>{message}</Text>}
       </Page>
@@ -1008,11 +1014,11 @@ export function GuideScreen({
             </View>
             {!sourceUrl && !references.length && <Button title="Browse trusted references" secondary icon="book-outline" onPress={() => n.navigate("Resources")} />}
             {!isCondition && publishedQuestions}
-            <MoreOptions title="Need help understanding this?" icon="sparkles-outline">
+            {!tutorEntry && <MoreOptions title="Need help understanding this?" icon="sparkles-outline">
               <Txt>The assistant uses published education. It does not diagnose or replace your healthcare provider.</Txt>
               {assistantPromptsFor(topicLabel).map(item => <Row key={item.prompt} title={item.label} icon="chatbubble-ellipses-outline"
                 onPress={() => n.navigate("Assistant", { learningPrompt: item.prompt })} />)}
-            </MoreOptions>
+            </MoreOptions>}
             {!!guide && <MoreOptions title="Save or print this guide" icon="bookmark-outline">
               <Button
                 title={
@@ -1067,6 +1073,8 @@ export function GuideScreen({
           </View>
         </View>
       </>}
+
+      {stage === "Learn" && tutorEntry}
 
       {isCondition && stage === "Track" && <>
         <ConditionObservation key={g.id + ":" + (state.careRecipientId ?? "none")} guide={g} onUnsavedChange={setUnsaved} />
@@ -1222,6 +1230,7 @@ export function SpecialistScreen({route}:NativeStackScreenProps<RootStack,"Speci
       </View>
     </View>
 
+    <TutorEntry label={"Explore " + item[0]} onPress={() => n.navigate("Assistant", { learningPrompt: "Teach me about " + titleFor(specialtyIds[index]) })} />
     <Pressable accessibilityRole="button" accessibilityLabel={`Before your ${item[0]} visit`}
       onPress={toAppointments} style={({pressed})=>({opacity:pressed?.82:1})}>
       <SpecialtyGlass accent={palette.accent} style={{

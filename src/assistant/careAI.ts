@@ -1,6 +1,7 @@
 import { supabase } from "../supabase";
 import { loadPublishedGuides } from "../clinicalContent";
 import { parseLearningRequest, answerLearningRequest, type LearningLink } from "./conditionLearning";
+import { learningSafety, type LessonContext } from "./tutorIntent";
 import { detectedTimezone } from "../reminders";
 import { toolkitReply } from "../../supabase/functions/care-ai/toolkit";
 import { validateAssistantDraft, validateToolkitResource, validateCareTrends, type AssistantHistory, type CareAIAnswer } from "./validateAssistantDraft";
@@ -10,18 +11,29 @@ export type { ReminderDraft, NoteDraft, AssistantDraft, AssistantHistory, CareAI
 export async function askCareAI(input: {
   message: string;
   history: AssistantHistory[];
+  lesson?: LessonContext;
   careRecipientId: string | null;
   includeCareData: boolean;
 }): Promise<CareAIAnswer & { learning?: LearningLink }> {
   const message = input.message.trim().slice(0, 1800);
   if (!message) throw new Error("Enter a message before sending.");
-  const learningRequest = parseLearningRequest(message);
+  const boundary = learningSafety(message);
+  if (boundary) return boundary;
+  const learningRequest = parseLearningRequest(message, input.lesson);
   if (learningRequest) {
+    // Topic selection and practice use no records. Other lesson turns read
+    // only the currently published library, never the user's care profile.
+    if (["menu", "specialties", "example"].includes(learningRequest.mode))
+      return answerLearningRequest(learningRequest, []);
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), 6000);
     try {
-      return answerLearningRequest(learningRequest, await loadPublishedGuides());
+      const records = await loadPublishedGuides(deadline.signal);
+      return answerLearningRequest(learningRequest, records);
     } catch {
-      const fallback = answerLearningRequest(learningRequest, []);
-      return { ...fallback, reply: "The published library could not be reached.\n\n" + fallback.reply };
+      return answerLearningRequest(learningRequest, [], true);
+    } finally {
+      clearTimeout(timer);
     }
   }
   if (input.includeCareData && !input.careRecipientId)

@@ -46,3 +46,27 @@ Tests use isolated synthetic fixtures. Production summaries only use saved recor
 - The latest chart subscribes to existing profile-filtered Realtime changes for `care_communications` and `care_reminders`, re-fetching via the authenticated function. It also refreshes every 30 seconds while foregrounded, on foreground return, and on manual refresh. Realtime disconnection falls back to polling. Deletes missed by filtered subscriptions are reconciled by polling. Unmount/profile/consent changes remove subscriptions; out-of-date requests cannot update the component. Every fetch rechecks active membership.
 - Charts show the last successful fetch time. Failed, unauthorized, or capped queries remove the chart instead of showing incomplete data as zero. A query reaching 1,000 rows per metric is conservatively treated as unavailable. Only timestamp fields are loaded for aggregation.
 - No new packages, schemas, permissions, secrets, or model provider are required. Both activity tables were verified as present in the existing Realtime publication. Signed-in verification of websocket delivery and mobile visual layout remains a release acceptance step.
+
+## Visual lessons in Learn
+
+Caregivers can open the tutor from Learn, a condition overview, a Learn step, a specialist page or the existing assistant. The Learn and Track workflow remains unchanged. There is no new appointment-planning step.
+
+The tutor is a local retrieval and teaching engine. It matches questions against subject names, specialty roles, medical terms, intents and the words in the guide sections. It selects whole sections and groups complete B.E. F.A.S.T. sequences and action zones. A quiz uses headings from the same guide or an example of how to write a clear observation. No patient record is needed. The tutor cannot interpret readings, replace a clinician, advise on dosing, assess a crisis or call emergency services. Safety matching is conservative and cannot recognize every wording.
+
+The previous lesson supplies the subject, chapter and publication version for follow-ups. A new topic, consent change, profile switch or new conversation drops the old context. Lesson messages are excluded from later profile-service history. The app asks for the current published library on each clinical turn and cancels a stalled read after six seconds. If the library is unavailable, the tutor can still offer directory tips, fictional note examples, questions and links. External links require connectivity.
+
+### Content and release
+
+The app includes no private review file. It accepts clinical text from published records only. Condition guides use the existing catalog IDs. Specialist records use category `Specialist guide` and the IDs in `src/assistant/tutorTopics.ts`. Without a specialist record, the built-in care-team directory and question list still work.
+
+The separate review copy contains proposed lesson text. Staff with an existing matching draft can copy a lesson from that preview, select **Import lesson text**, and stage it for editing. This only changes the unsaved sections and source URL. Compare the draft with the original before saving. The existing review, approval and publication permissions still apply. The importer cannot create records, change slugs, edit published content or approve a revision. Missing records need to be provisioned by the content administrator.
+
+Before release, review illustrations, captions, practice examples, wording, links and emergency localization with the clinical owner. Test the following with a signed-in caregiver on a phone.
+
+- Start in COPD. Ask about spirometry, then ask what to track. Try both views of the airway and a quiz.
+- Open the stroke lesson and tap all six signs. Verify emergency information remains accessible.
+- Switch to kidney disease, kidney failure and dialysis separately. Confirm the right topic, source and version.
+- Test a draft-only guide and a disconnected library. Check that no draft text appears.
+- Turn profile access off, ask an educational question and then request saved appointments. Confirm only the second request prompts for access.
+
+No database migration, provider key, function deployment or change to account permissions is included.
