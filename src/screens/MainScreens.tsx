@@ -2623,20 +2623,17 @@ export function SupportScreen() {
   const [mood, setMood] = useState<SupportMood>("okay");
   const name = state.name.trim() || "Caregiver";
 
-  const talkToAdvocate = { action: "Talk to an advocate", open: () => n.navigate("Handoff"), strong: true };
-  const openTeamChat = { action: "Open care team chat", open: () => n.navigate("CareTeamChat"), strong: false };
   const moods = [
     { id: "drained" as const, label: "Drained", fill: "#D9C6EA", ink: "#18163C", mouth: "M9 16.2c1.8-1.8 4.2-1.8 6 0",
-      reply: "That sounds heavy. You don’t have to carry today by yourself.", ...talkToAdvocate },
+      reply: "That sounds heavy. You don’t have to carry today by yourself." },
     { id: "low" as const, label: "Low", fill: "#ECE0F5", ink: "#18163C", mouth: "M9.5 15.6c1.5-.9 3.5-.9 5 0",
-      reply: "Low days happen. A few minutes with someone who gets it can help.", ...talkToAdvocate },
+      reply: "Low days happen. Talking it through can help." },
     { id: "okay" as const, label: "Okay", fill: "#FBE7EC", ink: "#18163C", mouth: "M9.5 15h5",
-      reply: "Thanks for checking in. Is there anything you could use a hand with?",
-      action: "Ask EnVizion Assistant", open: () => n.navigate("Assistant"), strong: false },
+      reply: "Thanks for checking in. Is there anything you could use a hand with?" },
     { id: "good" as const, label: "Good", fill: "#F3BFCB", ink: "#18163C", mouth: "M9.5 14.4c1.5 1.4 3.5 1.4 5 0",
-      reply: "Glad to hear it. Want to keep your care team in the loop?", ...openTeamChat },
+      reply: "Glad to hear it. Is there anything you’d like help with today?" },
     { id: "great" as const, label: "Great", fill: "#C34A67", ink: "#FFFFFF", mouth: "M8.8 13.8c1.8 2.4 4.6 2.4 6.4 0",
-      reply: "Lovely. Want to share the good news with your care team?", ...openTeamChat },
+      reply: "Lovely. A good day is a great time to plan ahead or ask a question." },
   ];
   const current = moods.find((item) => item.id === mood) ?? moods[2];
 
@@ -2705,17 +2702,16 @@ export function SupportScreen() {
           <Text style={[S.body, { minHeight: 44, fontSize: 15, color: C.ink }]}>{current.reply}</Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={current.action}
-            onPress={current.open}
+            accessibilityLabel="Talk to EnVizion Virtual Assistant"
+            onPress={() => n.navigate("Assistant")}
             style={({ pressed }) => ({
-              minHeight: 50, borderRadius: 25, paddingHorizontal: 20, paddingVertical: 12,
-              flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10,
-              backgroundColor: current.strong ? themeAction("#74328F") : themeSurface("#FFFFFF"),
-              opacity: pressed ? 0.75 : 1,
+              minHeight: 50, borderRadius: 25, paddingHorizontal: 18, paddingVertical: 12,
+              flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8,
+              backgroundColor: themeAction("#74328F"), opacity: pressed ? 0.75 : 1,
             })}
           >
-            <Text style={{ flexShrink: 1, fontFamily: "DMSans_600SemiBold", fontSize: 15, color: current.strong ? themeForeground("#FFFFFF") : C.purple }}>{current.action}</Text>
-            <Icon name="arrow-forward" size={20} color={current.strong ? themeForeground("#FFFFFF") : C.purple} />
+            <Text style={{ flexShrink: 1, fontFamily: "DMSans_600SemiBold", fontSize: 15, color: themeForeground("#FFFFFF") }}>Talk to EnVizion Virtual Assistant</Text>
+            <Icon name="arrow-forward" size={20} color={themeForeground("#FFFFFF")} />
           </Pressable>
         </View>
       </View>
@@ -2732,7 +2728,7 @@ export function SupportScreen() {
           <Text style={{ flex: 1, fontFamily: "DMSans_500Medium", fontSize: 14, lineHeight: 20, color: themeForeground("#FFFFFF") }}>Real people, here to help</Text>
         </View>
         <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 25, lineHeight: 32, letterSpacing: -0.3, color: themeForeground("#FFFFFF") }}>
-          An advocate. A listening ear. A clearer next step.
+          An advocate. A listening ear. A{"\u00A0"}clearer next step.
         </Text>
         <View style={{ gap: 4, marginTop: 2 }}>
           <Pressable
