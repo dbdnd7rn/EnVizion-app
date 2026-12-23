@@ -1,4 +1,4 @@
-import { themeBackground, themeForeground, artworkColor, themedStyles, themeSurface, themeAction } from "../themeColors";
+import { themeBackground, themeBorder, themeForeground, artworkColor, themedStyles, themeSurface, themeAction } from "../themeColors";
 import React, { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -9,7 +9,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -23,6 +22,7 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
+import { useAuth } from "../auth";
 import { useCare } from "../store";
 import {
   createSupportRequest,
@@ -43,16 +43,21 @@ import {
   C,
   Card,
   Fade,
-  Field,
   Heading,
   Icon,
   Page,
   Row,
   S,
-  Safety,
-  Section,
   Txt,
 } from "../ui";
+import {
+  supportContactIssue,
+  supportContactLimit,
+  supportMessageLimit,
+  supportRequestText,
+  supportStatusLabel,
+  type SupportChannel,
+} from "../supportRequestHelpers";
 import { useNav } from "./MainScreens";
 
 const styles = themedStyles(StyleSheet.create({
@@ -96,16 +101,6 @@ const styles = themedStyles(StyleSheet.create({
     alignSelf: "flex-start",
     backgroundColor: themeBackground(C.white),
     borderBottomLeftRadius: 6,
-  },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minHeight: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#DED5E4",
-    backgroundColor: themeBackground(C.white),
   },
   composer: {
     padding: 16,
@@ -1230,26 +1225,65 @@ export function AssistantScreen() {
   );
 }
 
+const supportTopics = [
+  { value: "Navigating care", icon: "compass-outline", prompt: "What are you trying to arrange, and what is getting in the way?" },
+  { value: "Coaching support", icon: "people-outline", prompt: "What feels hardest right now?" },
+  { value: "Using the toolkit", icon: "phone-portrait-outline", prompt: "What were you trying to do in the app?" },
+  { value: "Something else", icon: "chatbubble-ellipses-outline", prompt: "Tell us what you would like help with." },
+];
+const supportChannels: { value: SupportChannel; label: string; icon: string }[] = [
+  { value: "In-app inbox", label: "In the app", icon: "chatbubble-outline" },
+  { value: "WhatsApp", label: "WhatsApp", icon: "logo-whatsapp" },
+  { value: "Email", label: "Email", icon: "mail-outline" },
+];
+
 export function HandoffScreen() {
-  const { state } = useCare();
   const n = useNav();
-  const [topic, setTopic] = useState("Navigating care");
+  const { user } = useAuth();
+  const [topic, setTopic] = useState(supportTopics[0]);
   const [context, setContext] = useState("");
-  const [include, setInclude] = useState(false);
-  const [channel, setChannel] =
-    useState<"In-app inbox" | "WhatsApp" | "Email">("In-app inbox");
+  const [channel, setChannel] = useState<SupportChannel>("In-app inbox");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState(user?.email ?? "");
+  const [focused, setFocused] = useState<"message" | "contact" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
+  const [issue, setIssue] = useState<{ field: "message" | "contact"; text: string } | null>(null);
+  const [latest, setLatest] = useState<SupportRequestRecord | null>(null);
+  const messageInput = useRef<TextInput>(null);
+  const contactInput = useRef<TextInput>(null);
+  const contact = channel === "WhatsApp" ? phone : email;
+
+  useEffect(() => {
+    let active = true;
+    // An open request is only a shortcut here, so a failed load leaves the form as it is.
+    loadLatestSupportRequest()
+      .then((result) => { if (active) setLatest(result.request?.status === "closed" ? null : result.request); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   async function submit() {
     setMessage("");
+    if (!context.trim()) {
+      setIssue({ field: "message", text: "Write a short message first." });
+      messageInput.current?.focus();
+      return;
+    }
+    const contactIssue = supportContactIssue(channel, contact);
+    if (contactIssue) {
+      setIssue({ field: "contact", text: contactIssue });
+      contactInput.current?.focus();
+      return;
+    }
+    setIssue(null);
     setSubmitting(true);
     try {
       await createSupportRequest({
-        topic,
-        context,
+        topic: topic.value,
+        context: supportRequestText(context, channel, contact),
         preferredChannel: channel,
-        includeAssistantContext: include && state.conversation.messages.length > 0,
+        includeAssistantContext: false,
       });
       n.replace("TeamConversation");
     } catch (error) {
@@ -1263,124 +1297,179 @@ export function HandoffScreen() {
     }
   }
 
+  const label = (text: string) => (
+    <Text accessibilityRole="header" style={[S.h3, { fontSize: 17, lineHeight: 24 }]}>{text}</Text>
+  );
+  const problem = (field: "message" | "contact") => issue?.field === field && (
+    <Text accessibilityRole="alert" style={[S.body, { lineHeight: 20, color: themeForeground("#A93A56") }]}>{issue.text}</Text>
+  );
+  const inputStyle = (field: "message" | "contact") => ({
+    borderWidth: 1.5,
+    borderColor: issue?.field === field ? C.rose : focused === field ? C.purple : themeBorder("#E4DAEE"),
+    backgroundColor: themeSurface("#FFFFFF"),
+    color: C.ink,
+    fontFamily: "DMSans_400Regular",
+    // iPhone browsers zoom the whole page into any field smaller than 16.
+    fontSize: 16,
+    // The border shows focus, so hide the browser's square outline.
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : {}),
+  });
+
   return (
-    <Page>
-      <Heading
-        eyebrow="SUPPORT FROM A PERSON"
-        title="Let’s bring in the team."
-        body="Some questions deserve a conversation. Tell the EnVizion Life team what you would like help with."
-      />
-      <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-        <Text style={S.h3}>Your request is securely saved</Text>
-        <Txt>
-          Requests are stored with your account so the support team can review
-          them when the staff workspace is connected.
-        </Txt>
-      </Card>
-
-      <Section title="What’s on your mind?" />
-      <View style={styles.chips}>
-        {[
-          "Navigating care",
-          "Coaching support",
-          "Using the toolkit",
-          "Something else",
-        ].map((value) => (
-          <Pressable
-            key={value}
-            accessibilityRole="button"
-            accessibilityState={{ selected: topic === value }}
-            onPress={() => setTopic(value)}
-            style={[
-              styles.chip,
-              topic === value && {
-                backgroundColor: themeSurface(C.lavender),
-                borderColor: C.purple,
-              },
-            ]}
-          >
-            <Text style={S.body}>{value}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <Field
-        label="What would you like the team to know?"
-        value={context}
-        onChange={(value) => setContext(value.slice(0, 1200))}
-        multiline
-      />
-      <Text style={S.small}>{context.length}/1200</Text>
-
-      <Section title="Preferred reply channel" />
-      <View style={styles.chips}>
-        {(["In-app inbox", "WhatsApp", "Email"] as const).map((value) => (
-          <Pressable
-            key={value}
-            accessibilityRole="button"
-            accessibilityState={{ selected: channel === value }}
-            onPress={() => setChannel(value)}
-            style={[
-              styles.chip,
-              channel === value && {
-                backgroundColor: themeSurface(C.lavender),
-                borderColor: C.purple,
-              },
-            ]}
-          >
-            <Text style={S.body}>{value}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <Card>
-        <View style={S.between}>
-          <Text style={[S.h3, { flex: 1 }]}>Include assistant context</Text>
-          <Switch
-            accessibilityLabel="Include assistant context with support request"
-            value={include}
-            onValueChange={setInclude}
-            trackColor={{ true: C.purple }}
-          />
-        </View>
-        <Txt style={S.small}>
-          This records whether you want the EnVizion team to consider the
-          assistant conversation when reviewing your request. Health tracker
-          entries are not automatically attached.
-        </Txt>
-      </Card>
-
-      {Boolean(message) && (
-        <Text accessibilityRole="alert" style={[S.small, { color: C.rose }]}>
-          {message}
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
+      <View style={{ gap: 8 }}>
+        <Text style={[S.eyebrow, { fontSize: 11 }]}>SUPPORT FROM A PERSON</Text>
+        <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 34, lineHeight: 41, letterSpacing: -0.5, color: C.ink }}>
+          Let’s bring in the <Text style={{ fontStyle: "italic", color: themeForeground("#C34A67") }}>team</Text>
         </Text>
+        <Text style={[S.body, { fontSize: 15 }]}>Tell us what you need. Your message goes to a person on the EnVizion Life team.</Text>
+      </View>
+
+      {latest && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open your latest request. ${latest.topic}. ${supportStatusLabel(latest.status)}`}
+          onPress={() => n.navigate("TeamConversation")}
+          style={({ pressed }) => ({
+            minHeight: 64, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12,
+            borderWidth: 1, borderColor: themeBorder("#E8DDF0"), backgroundColor: themeSurface("#F3ECF9"), opacity: pressed ? 0.75 : 1,
+          })}
+        >
+          <Icon name="chatbubbles-outline" size={22} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={S.h3}>Your latest request</Text>
+            <Text numberOfLines={1} style={[S.body, { lineHeight: 20, color: themeForeground("#625F78") }]}>{latest.topic} · {supportStatusLabel(latest.status)}</Text>
+          </View>
+          <Icon name="chevron-forward" size={17} color={themeForeground("#857F96")} />
+        </Pressable>
       )}
 
-      <Button
-        title={submitting ? "Sending request…" : "Send support request"}
-        icon="arrow-forward-outline"
-        disabled={!context.trim() || submitting}
-        onPress={submit}
-      />
+      <View style={{ gap: 12 }}>
+        {label("What do you need help with?")}
+        <View accessibilityRole="radiogroup" accessibilityLabel="What do you need help with?" style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          {supportTopics.map((item) => {
+            const selected = item.value === topic.value;
+            return (
+              <Pressable
+                key={item.value}
+                accessibilityRole="radio"
+                accessibilityLabel={item.value}
+                accessibilityState={{ checked: selected }}
+                onPress={() => setTopic(item)}
+                style={({ pressed }) => ({
+                  width: "47%", flexGrow: 1, minHeight: 58, borderRadius: 18, borderWidth: 1.5, paddingHorizontal: 12, paddingVertical: 10,
+                  flexDirection: "row", alignItems: "center", gap: 9,
+                  borderColor: selected ? C.purple : themeBorder("#E8E1EE"),
+                  backgroundColor: themeSurface(selected ? "#F3ECF9" : "#FFFFFF"), opacity: pressed ? 0.75 : 1,
+                })}
+              >
+                <Icon name={item.icon} size={20} color={selected ? C.purple : themeForeground("#6C6A80")} />
+                <Text style={{ flex: 1, minWidth: 0, fontFamily: "DMSans_600SemiBold", fontSize: 14, lineHeight: 19, color: selected ? C.purple : C.ink }}>{item.value}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
 
-      <Button
-        title="View my latest request"
-        secondary
-        onPress={() => n.navigate("TeamConversation")}
-      />
+      <View style={{ gap: 10 }}>
+        {label("Your message")}
+        <TextInput
+          ref={messageInput}
+          accessibilityLabel="Your message to the team"
+          placeholder={topic.prompt}
+          placeholderTextColor={C.muted}
+          value={context}
+          onChangeText={(value) => { setContext(value.slice(0, supportMessageLimit)); if (issue?.field === "message") setIssue(null); }}
+          onFocus={() => setFocused("message")}
+          onBlur={() => setFocused(null)}
+          multiline
+          editable={!submitting}
+          style={[inputStyle("message"), { minHeight: 132, borderRadius: 22, padding: 16, lineHeight: 24, textAlignVertical: "top" }]}
+        />
+        {problem("message")}
+        {context.length > supportMessageLimit - 200 && (
+          <Text style={[S.small, { alignSelf: "flex-end" }]}>{supportMessageLimit - context.length} characters left</Text>
+        )}
+      </View>
 
-      <Button
-        title="Prepare a caregiver handoff packet"
-        secondary
-        icon="reader-outline"
-        onPress={() => n.navigate("CarePacket")}
-      />
+      <View style={{ gap: 12 }}>
+        {label("How should we reply?")}
+        <View accessibilityRole="radiogroup" accessibilityLabel="How should we reply?" style={{ flexDirection: "row", padding: 4, borderRadius: 26, backgroundColor: themeSurface("#F3ECF9") }}>
+          {supportChannels.map((item) => {
+            const selected = item.value === channel;
+            return (
+              <Pressable
+                key={item.value}
+                accessibilityRole="radio"
+                accessibilityLabel={item.label}
+                accessibilityState={{ checked: selected }}
+                onPress={() => { setChannel(item.value); if (issue?.field === "contact") setIssue(null); }}
+                style={({ pressed }) => ({
+                  flex: 1, minWidth: 0, minHeight: 46, borderRadius: 23, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6,
+                  backgroundColor: selected ? themeAction("#74328F") : "transparent", opacity: pressed ? 0.75 : 1,
+                })}
+              >
+                <Icon name={item.icon} size={17} color={selected ? themeForeground("#FFFFFF") : themeForeground("#625F78")} />
+                <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: "DMSans_600SemiBold", fontSize: 14, color: selected ? themeForeground("#FFFFFF") : themeForeground("#625F78") }}>{item.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {channel === "In-app inbox"
+          ? <Text style={[S.body, { lineHeight: 20, color: themeForeground("#625F78") }]}>Replies appear in Team conversation, under Support.</Text>
+          : <View style={{ gap: 8 }}>
+              <TextInput
+                key={channel}
+                ref={contactInput}
+                accessibilityLabel={channel === "WhatsApp" ? "Your WhatsApp number" : "Your email address"}
+                placeholder={channel === "WhatsApp" ? "WhatsApp number with country code" : "you@example.com"}
+                placeholderTextColor={C.muted}
+                value={contact}
+                onChangeText={(value) => {
+                  (channel === "WhatsApp" ? setPhone : setEmail)(value.slice(0, supportContactLimit));
+                  if (issue?.field === "contact") setIssue(null);
+                }}
+                onFocus={() => setFocused("contact")}
+                onBlur={() => setFocused(null)}
+                keyboardType={channel === "WhatsApp" ? "phone-pad" : "email-address"}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!submitting}
+                style={[inputStyle("contact"), { minHeight: 52, borderRadius: 26, paddingHorizontal: 18 }]}
+              />
+              {problem("contact")}
+            </View>}
+      </View>
 
-      <Safety onPress={() => n.navigate("Emergency")} />
-      <Txt style={S.small}>
-        Support messaging is not an emergency service. For urgent medical help,
-        use your local emergency services.
-      </Txt>
+      <View style={{ gap: 12 }}>
+        <Button
+          title={submitting ? "Sending…" : "Send to the team"}
+          icon="paper-plane-outline"
+          disabled={submitting}
+          onPress={() => void submit()}
+        />
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
+          <Icon name="lock-closed-outline" size={14} color={themeForeground("#6C6A80")} />
+          <Text style={[S.small, { flexShrink: 1, fontSize: 13, color: themeForeground("#6C6A80") }]}>Only you and EnVizion Life staff can see this.</Text>
+        </View>
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Is this an emergency? Call your local emergency services. Open warning signs"
+        onPress={() => n.navigate("Emergency")}
+        style={({ pressed }) => ({
+          borderRadius: 22, borderWidth: 1, borderColor: themeBorder("#F3DADF"), backgroundColor: themeSurface("#FFF0F1"),
+          paddingHorizontal: 16, paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.75 : 1,
+        })}
+      >
+        <Icon name="alert-circle-outline" size={22} color={C.rose} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[S.h3, { fontSize: 15, color: themeForeground("#983D46") }]}>Is this an emergency?</Text>
+          <Text style={[S.body, { fontSize: 13, lineHeight: 19, color: themeForeground("#8A4A52") }]}>Don’t wait for a reply. Call your local emergency services.</Text>
+        </View>
+        <Icon name="chevron-forward" size={17} color={C.rose} />
+      </Pressable>
     </Page>
   );
 }
@@ -1456,15 +1545,7 @@ export function TeamConversationScreen() {
       <View style={styles.header}>
         <Text style={S.h3}>EnVizion Life support</Text>
         <Badge
-          text={
-            request.status === "closed"
-              ? "Closed"
-              : request.status === "responded"
-                ? "Response available"
-                : request.status === "in_review"
-                  ? "In review"
-                  : "Submitted"
-          }
+          text={supportStatusLabel(request.status)}
         />
         <Text style={S.small}>
           Preferred channel: {request.preferred_channel}
@@ -1532,8 +1613,8 @@ export function TeamConversationScreen() {
             <Icon name="time-outline" />
             <Text style={S.h3}>Your request has been submitted.</Text>
             <Txt>
-              It is stored securely with your account. Team responses will
-              appear here once the staff workspace is connected.
+              It is saved to your account. Replies from the team will appear
+              here.
             </Txt>
           </Card>
         )}
