@@ -81,10 +81,13 @@ test("Support no longer duplicates clinical care tools", () => {
 });
 
 test("Support check-in leads to real destinations and makes no live-availability claim", () => {
-  for (const route of ["Handoff", "CareTeamChat", "TeamConversation"]) {
+  for (const route of ["Handoff", "TeamConversation"]) {
     assert.ok(support.includes(`n.navigate("${route}")`), `${route} is reachable from Support`);
   }
   assert.equal((support.match(/n\.navigate\("Assistant"\)/g) ?? []).length, 1);
+  // The check-in always leads to the Assistant; the advocate has one button, in the card below it.
+  assert.match(support, />Talk to EnVizion Virtual Assistant</);
+  assert.equal((support.match(/n\.navigate\("Handoff"\)/g) ?? []).length, 1);
   assert.doesNotMatch(support, /online now/i);
 });
 
