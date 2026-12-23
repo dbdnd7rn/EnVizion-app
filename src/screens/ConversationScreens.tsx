@@ -1237,14 +1237,14 @@ const supportChannels: { value: SupportChannel; label: string; summary: string }
   { value: "Email", label: "Email", summary: "Reply by email" },
 ];
 
-/** One message box and one button. Topic and reply choices stay small because both are optional. */
+/** One message box and one button. The reply choice starts open, on WhatsApp. */
 export function HandoffScreen() {
   const n = useNav();
   const { user } = useAuth();
-  const [topic, setTopic] = useState("");
+  const [topic, setTopic] = useState(supportTopics[0].value);
   const [context, setContext] = useState("");
-  const [channel, setChannel] = useState<SupportChannel>("In-app inbox");
-  const [choosingReply, setChoosingReply] = useState(false);
+  const [channel, setChannel] = useState<SupportChannel>("WhatsApp");
+  const [choosingReply, setChoosingReply] = useState(true);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState(user?.email ?? "");
   const [focused, setFocused] = useState(false);
@@ -1258,9 +1258,9 @@ export function HandoffScreen() {
 
   useEffect(() => {
     let active = true;
-    // An open request is only a shortcut here, so a failed load leaves the page as it is.
+    // The last request is only a shortcut here, so a failed load leaves the page as it is.
     loadLatestSupportRequest()
-      .then((result) => { if (active) setLatest(result.request?.status === "closed" ? null : result.request); })
+      .then((result) => { if (active) setLatest(result.request); })
       .catch(() => undefined);
     return () => { active = false; };
   }, []);
@@ -1366,7 +1366,6 @@ export function HandoffScreen() {
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingBottom: 14 }}>
               {supportChannels.map((item) => chip(item.label, item.value === channel, () => {
                 setChannel(item.value);
-                setChoosingReply(false);
                 setIssue("");
               }))}
             </View>
