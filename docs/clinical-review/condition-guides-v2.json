@@ -1,0 +1,1336 @@
+{
+  "format": "envizion-clinical-review-v2",
+  "status": "draft",
+  "intended_audience": "Adult family/informal caregivers",
+  "prepared_on": "2026-12-23",
+  "instructions": "Review candidate only. Do not import automatically into production, do not overwrite published content, and never mark approved or published without clinical authorization. Use the exact slug to reconcile records. Only title/body within sections and supported fields belong in clinical_content; references, section_sources and visual_review are editorial metadata. Appointment planning remains outside condition Learn guides. Preserve original approved wording if a published record exists.",
+  "guides": [
+    {
+      "slug": "stroke",
+      "title": "Stroke recovery and warning signs",
+      "category": "Condition guide",
+      "description": "Understand stroke, recognize emergency symptoms and support recovery at home.",
+      "icon": "pulse-outline",
+      "read_time": "5 min read",
+      "status": "draft",
+      "sections": [
+        {
+          "title": "What is a stroke?",
+          "body": "A stroke happens when part of the brain loses its blood supply because a vessel is blocked, or when a vessel bursts and bleeding harms brain tissue. Different brain areas control different abilities, so the effects vary. Stroke is a medical emergency."
+        },
+        {
+          "title": "How stroke can affect daily life",
+          "body": "A stroke survivor may experience weakness on one side, difficulty walking, changes in speech, memory or vision, and trouble swallowing. Recovery is different for every person; rehabilitation may help them regain skills or learn new ways to manage daily tasks."
+        },
+        {
+          "title": "B — Balance",
+          "body": "Sudden difficulty walking, loss of balance or unusual dizziness can be a warning sign."
+        },
+        {
+          "title": "E — Eyes",
+          "body": "A sudden change in vision, including loss of vision or double vision, needs emergency attention."
+        },
+        {
+          "title": "F — Face",
+          "body": "One side of the face may suddenly droop or feel numb. A smile may become uneven."
+        },
+        {
+          "title": "A — Arms",
+          "body": "Sudden weakness or numbness in an arm, especially on one side, is a warning sign."
+        },
+        {
+          "title": "S — Speech",
+          "body": "Sudden slurred speech, difficulty speaking or difficulty understanding speech can indicate stroke."
+        },
+        {
+          "title": "T — Time",
+          "body": "If even one sudden stroke warning sign appears, call local emergency services immediately. Note when symptoms began or when the person was last known well. Do not wait for symptoms to disappear."
+        },
+        {
+          "title": "Daily caregiving",
+          "body": "Follow the individual rehabilitation and medication instructions. Keep walkways clear, offer the level of help recommended by the therapist, and give the person time to do tasks independently where safe. Follow the swallowing specialist's food and drink recommendations rather than changing textures yourself."
+        },
+        {
+          "title": "Recognize a change from baseline",
+          "body": "Notice new or worsening movement, speech, balance, swallowing, mood or ability to complete tasks. Record everyday changes in Track, but never use a check-in to decide whether sudden stroke symptoms are safe. Sudden new stroke signs require emergency help."
+        },
+        {
+          "title": "Other emergency warning signs",
+          "body": "Sudden severe headache without an obvious cause, sudden numbness, or sudden confusion can also be stroke warning signs. Do not assume that stroke is just a person's usual disability or wait for an appointment."
+        }
+      ],
+      "source_url": "https://www.stroke.org/en/about-stroke/types-of-stroke",
+      "references": [
+        {
+          "id": "strokeTypes",
+          "label": "American Stroke Association — types of stroke",
+          "url": "https://www.stroke.org/en/about-stroke/types-of-stroke"
+        },
+        {
+          "id": "strokeRecovery",
+          "label": "American Stroke Association — caregiver recovery guidance",
+          "url": "https://www.stroke.org/en/help-and-support/for-family-caregivers/15-things-caregivers-Should-know-after-a-loved-one-has-had-a-stroke"
+        },
+        {
+          "id": "swallow",
+          "label": "American Stroke Association — swallowing difficulties after stroke",
+          "url": "https://www.stroke.org/en/about-stroke/effects-of-stroke/physical-effects/dysphagia"
+        },
+        {
+          "id": "strokeSigns",
+          "label": "American Stroke Association — stroke warning signs",
+          "url": "https://www.stroke.org/en/about-stroke/stroke-symptoms"
+        },
+        {
+          "id": "tia",
+          "label": "American Stroke Association — transient ischemic attack",
+          "url": "https://www.stroke.org/en/about-stroke/types-of-stroke/tia-transient-ischemic-attack"
+        }
+      ],
+      "section_sources": [
+        {
+          "title": "What is a stroke?",
+          "reference_ids": [
+            "strokeTypes"
+          ]
+        },
+        {
+          "title": "How stroke can affect daily life",
+          "reference_ids": [
+            "strokeRecovery",
+            "swallow"
+          ]
+        },
+        {
+          "title": "B — Balance",
+          "reference_ids": [
+            "strokeSigns"
+          ]
+        },
+        {
+          "title": "E — Eyes",
+          "reference_ids": [
+            "strokeSigns"
+          ]
+        },
+        {
+          "title": "F — Face",
+          "reference_ids": [
+            "strokeSigns"
+          ]
+        },
+        {
+          "title": "A — Arms",
+          "reference_ids": [
+            "strokeSigns"
+          ]
+        },
+        {
+          "title": "S — Speech",
+          "reference_ids": [
+            "strokeSigns"
+          ]
+        },
+        {
+          "title": "T — Time",
+          "reference_ids": [
+            "strokeSigns",
+            "tia"
+          ]
+        },
+        {
+          "title": "Daily caregiving",
+          "reference_ids": [
+            "strokeRecovery",
+            "swallow"
+          ]
+        },
+        {
+          "title": "Recognize a change from baseline",
+          "reference_ids": [
+            "strokeRecovery",
+            "strokeSigns"
+          ]
+        },
+        {
+          "title": "Other emergency warning signs",
+          "reference_ids": [
+            "strokeSigns"
+          ]
+        }
+      ],
+      "visual_review": [
+        {
+          "type": "existing_interactive",
+          "name": "B.E. F.A.S.T.",
+          "match": "B — Balance through T — Time",
+          "note": "All six sections use the existing interactive cards."
+        },
+        {
+          "type": "proposed_illustration",
+          "name": "Blocked blood vessel versus bleeding",
+          "note": "Two labeled conceptual brain-vessel illustrations; do not imply a home diagnosis."
+        }
+      ],
+      "review_notes": "DRAFT — requires clinician review of accuracy, escalation wording and suitability for intended adult caregiver population. Verify source links, patient-specific instructions, and visual labels. No clinical approval or publication is implied."
+    },
+    {
+      "slug": "tia",
+      "title": "Transient ischemic attack (TIA)",
+      "category": "Condition guide",
+      "description": "Understand why temporary stroke-like symptoms require emergency assessment.",
+      "icon": "pulse-outline",
+      "read_time": "5 min read",
+      "status": "draft",
+      "sections": [
+        {
+          "title": "What is a TIA?",
+          "body": "A transient ischemic attack is a temporary interruption of blood flow to the brain. Its symptoms can resemble a stroke and may resolve, but a caregiver cannot safely distinguish TIA from stroke at home."
+        },
+        {
+          "title": "Why it is urgent",
+          "body": "TIA can be a warning of future stroke. Even if symptoms have completely disappeared, urgent medical evaluation is needed. Do not wait for a routine visit or use an app check-in to decide what happened."
+        },
+        {
+          "title": "B — Balance",
+          "body": "Sudden difficulty walking, loss of balance or unusual dizziness can be a warning sign."
+        },
+        {
+          "title": "E — Eyes",
+          "body": "A sudden change in vision, including loss of vision or double vision, needs emergency attention."
+        },
+        {
+          "title": "F — Face",
+          "body": "One side of the face may suddenly droop or feel numb. A smile may become uneven."
+        },
+        {
+          "title": "A — Arms",
+          "body": "Sudden weakness or numbness in an arm, especially on one side, is a warning sign."
+        },
+        {
+          "title": "S — Speech",
+          "body": "Sudden slurred speech, difficulty speaking or difficulty understanding speech can indicate stroke."
+        },
+        {
+          "title": "T — Time",
+          "body": "If even one sudden stroke warning sign appears, call local emergency services immediately. Note when symptoms began or when the person was last known well. Do not wait for symptoms to disappear."
+        },
+        {
+          "title": "After emergency evaluation",
+          "body": "Support the treatment and follow-up instructions given by the healthcare team. Keep an accurate medication list and note any new symptoms. Never start or stop blood-thinning medications based on this lesson."
+        }
+      ],
+      "source_url": "https://www.stroke.org/en/about-stroke/types-of-stroke/tia-transient-ischemic-attack",
+      "references": [
+        {
+          "id": "tia",
+          "label": "American Stroke Association — transient ischemic attack",
+          "url": "https://www.stroke.org/en/about-stroke/types-of-stroke/tia-transient-ischemic-attack"
+        },
+        {
+          "id": "strokeTypes",
+          "label": "American Stroke Association — types of stroke",
+          "url": "https://www.stroke.org/en/about-stroke/types-of-stroke"
+        },
+        {
+          "id": "strokeSigns",
+          "label": "American Stroke Association — stroke warning signs",
+          "url": "https://www.stroke.org/en/about-stroke/stroke-symptoms"
+        },
+        {
+          "id": "strokeRecovery",
+          "label": "American Stroke Association — caregiver recovery guidance",
+          "url": "https://www.stroke.org/en/help-and-support/for-family-caregivers/15-things-caregivers-Should-know-after-a-loved-one-has-had-a-stroke"
+        }
+      ],
+      "section_sources": [
+        {
+          "title": "What is a TIA?",
+          "reference_ids": [
+            "tia",
+            "strokeTypes"
+          ]
+        },
+        {
+          "title": "Why it is urgent",
+          "reference_ids": [
+            "tia"
+          ]
+        },
+        {
+          "title": "B — Balance",
+          "reference_ids": [
+            "strokeSigns"
+          ]
+        },
+        {
+          "title": "E — Eyes",
+          "reference_ids": [
+            "strokeSigns"
+          ]
+        },
+        {
+          "title": "F — Face",
+          "reference_ids": [
+            "strokeSigns"
+          ]
+        },
+        {
+          "title": "A — Arms",
+          "reference_ids": [
+            "strokeSigns"
+          ]
+        },
+        {
+          "title": "S — Speech",
+          "reference_ids": [
+            "strokeSigns"
+          ]
+        },
+        {
+          "title": "T — Time",
+          "reference_ids": [
+            "strokeSigns",
+            "tia"
+          ]
+        },
+        {
+          "title": "After emergency evaluation",
+          "reference_ids": [
+            "tia",
+            "strokeRecovery"
+          ]
+        }
+      ],
+      "visual_review": [
+        {
+          "type": "existing_interactive",
+          "name": "B.E. F.A.S.T.",
+          "match": "B — Balance through T — Time",
+          "note": "Use the same warning signs but emphasize symptoms resolving does not make TIA safe."
+        }
+      ],
+      "review_notes": "DRAFT — requires clinician review of accuracy, escalation wording and suitability for intended adult caregiver population. Verify source links, patient-specific instructions, and visual labels. No clinical approval or publication is implied."
+    },
+    {
+      "slug": "heart",
+      "title": "Congestive heart failure (CHF)",
+      "category": "Condition guide",
+      "description": "Understand congestive heart failure, everyday changes and when to get help.",
+      "icon": "heart-outline",
+      "read_time": "5 min read",
+      "status": "draft",
+      "sections": [
+        {
+          "title": "What is heart failure?",
+          "body": "Heart failure means the heart cannot fill or pump well enough to meet the body's needs. It does not mean the heart has stopped. Congestive heart failure includes fluid buildup, which may cause swelling or breathlessness."
+        },
+        {
+          "title": "Why symptoms occur",
+          "body": "When circulation is affected, a person may tire more easily. Fluid collecting in the lungs can make breathing harder, while fluid in body tissues can lead to swollen ankles, legs or abdomen and weight changes."
+        },
+        {
+          "title": "Daily caregiving",
+          "body": "Help the person follow their prescribed medications and the healthcare team's individualized activity, salt and fluid guidance. Do not impose generic fluid limits or adjust water pills without professional instructions. Support rest and suitable activities as advised."
+        },
+        {
+          "title": "What caregivers can observe",
+          "body": "If the care plan requests it, record weight consistently, swelling, breathing changes, sleep, blood pressure or pulse. Ask the clinician which changes warrant a call; targets differ for each person."
+        },
+        {
+          "title": "Green zone — Usual baseline",
+          "body": "Breathing, energy and swelling are similar to the person's usual condition.\nContinue the individualized care plan and routine observations.\nThis does not guarantee that the person is medically safe."
+        },
+        {
+          "title": "Yellow zone — Contact the care team",
+          "body": "New or increasing swelling, breathlessness during activity or when lying down, unusual fatigue or unexpected weight changes need prompt advice.\nUse the person's clinician-agreed instructions and report the change.\nIf symptoms are sudden or severe, get emergency help instead."
+        },
+        {
+          "title": "Red zone — Emergency help",
+          "body": "Severe breathlessness at rest, chest pain, collapse, or sudden severe symptoms can be an emergency.\nCall local emergency services immediately. Do not wait for the app or a routine appointment."
+        }
+      ],
+      "source_url": "https://www.heart.org/en/health-topics/heart-failure/what-is-heart-failure",
+      "references": [
+        {
+          "id": "heart",
+          "label": "American Heart Association — what is heart failure",
+          "url": "https://www.heart.org/en/health-topics/heart-failure/what-is-heart-failure"
+        },
+        {
+          "id": "heartTypes",
+          "label": "American Heart Association — types of heart failure",
+          "url": "https://www.heart.org/en/health-topics/heart-failure/what-is-heart-failure/types-of-heart-failure/"
+        },
+        {
+          "id": "heartSigns",
+          "label": "American Heart Association — heart failure signs and symptoms",
+          "url": "https://www.heart.org/en/health-topics/heart-failure/warning-signs-of-heart-failure"
+        },
+        {
+          "id": "heartChange",
+          "label": "American Heart Association — physical changes to report",
+          "url": "https://www.heart.org/en/health-topics/heart-failure/living-with-heart-failure-and-managing-advanced-hf/physical-changes-to-report-for-heart-failure"
+        }
+      ],
+      "section_sources": [
+        {
+          "title": "What is heart failure?",
+          "reference_ids": [
+            "heart",
+            "heartTypes"
+          ]
+        },
+        {
+          "title": "Why symptoms occur",
+          "reference_ids": [
+            "heartSigns",
+            "heartTypes"
+          ]
+        },
+        {
+          "title": "Daily caregiving",
+          "reference_ids": [
+            "heart",
+            "heartChange"
+          ]
+        },
+        {
+          "title": "What caregivers can observe",
+          "reference_ids": [
+            "heartSigns",
+            "heartChange"
+          ]
+        },
+        {
+          "title": "Green zone — Usual baseline",
+          "reference_ids": [
+            "heartSigns",
+            "heartChange"
+          ]
+        },
+        {
+          "title": "Yellow zone — Contact the care team",
+          "reference_ids": [
+            "heartSigns",
+            "heartChange"
+          ]
+        },
+        {
+          "title": "Red zone — Emergency help",
+          "reference_ids": [
+            "heartSigns",
+            "heartTypes"
+          ]
+        }
+      ],
+      "visual_review": [
+        {
+          "type": "existing_interactive",
+          "name": "Heart failure action zones",
+          "match": "Green zone through Red zone",
+          "note": "Reviewer checks red/yellow wording and individualized thresholds."
+        },
+        {
+          "type": "proposed_illustration",
+          "name": "Heart and fluid buildup",
+          "note": "Heart pumping blood; separately show lungs and ankles as possible fluid buildup locations."
+        }
+      ],
+      "review_notes": "DRAFT — requires clinician review of accuracy, escalation wording and suitability for intended adult caregiver population. Verify source links, patient-specific instructions, and visual labels. No clinical approval or publication is implied."
+    },
+    {
+      "slug": "copd",
+      "title": "Living with COPD",
+      "category": "Condition guide",
+      "description": "Learn how COPD affects breathing and how to recognize worsening symptoms.",
+      "icon": "fitness-outline",
+      "read_time": "5 min read",
+      "status": "draft",
+      "sections": [
+        {
+          "title": "What is COPD?",
+          "body": "Chronic obstructive pulmonary disease (COPD) is a long-term lung condition that makes airflow difficult. Airways may become narrowed or inflamed, and air sacs may be damaged. Symptoms and treatment needs differ from person to person."
+        },
+        {
+          "title": "What caregivers may notice",
+          "body": "A persistent cough, mucus, wheezing, breathlessness and tiring with usual tasks can occur. Knowing the person's usual breathing pattern and activity level helps identify changes worth reporting."
+        },
+        {
+          "title": "Daily support and oxygen safety",
+          "body": "Encourage prescribed medicines and inhaler use as trained by the care team. Keep smoke and other lung irritants away. Follow the prescribed oxygen rate and equipment instructions; oxygen increases fire risk, so avoid flames and smoking nearby."
+        },
+        {
+          "title": "Green zone — Usual baseline",
+          "body": "Breathing, cough, mucus and usual activities are close to the person's baseline.\nFollow the prescribed treatment and activity plan.\nRehabilitation and self-management support may be recommended by the care team."
+        },
+        {
+          "title": "Yellow zone — Contact the care team",
+          "body": "New difficulty breathing, increased cough, changes in mucus or fever may signal a flare-up.\nContact the healthcare provider promptly and follow the individual action plan.\nDo not change oxygen or medicine doses without instructions."
+        },
+        {
+          "title": "Red zone — Emergency help",
+          "body": "Call local emergency services if the person has severe difficulty breathing or speaking, blue or gray lips, unusual reduced alertness, or prescribed emergency treatment is not helping.\nDo not wait to record an observation before seeking help."
+        }
+      ],
+      "source_url": "https://www.nhlbi.nih.gov/health/copd/treatment",
+      "references": [
+        {
+          "id": "copdTreatment",
+          "label": "NHLBI — COPD treatment",
+          "url": "https://www.nhlbi.nih.gov/health/copd/treatment"
+        },
+        {
+          "id": "copdSymptoms",
+          "label": "NHLBI — COPD symptoms and when to seek help",
+          "url": "https://www.nhlbi.nih.gov/health/copd/symptoms"
+        },
+        {
+          "id": "copd",
+          "label": "NHLBI — COPD at home",
+          "url": "https://www.nhlbi.nih.gov/health/copd/living-with"
+        },
+        {
+          "id": "oxygen",
+          "label": "NHLBI — lung treatments and oxygen safety",
+          "url": "https://www.nhlbi.nih.gov/health/lung-treatments"
+        }
+      ],
+      "section_sources": [
+        {
+          "title": "What is COPD?",
+          "reference_ids": [
+            "copdTreatment",
+            "copdSymptoms"
+          ]
+        },
+        {
+          "title": "What caregivers may notice",
+          "reference_ids": [
+            "copdSymptoms",
+            "copd"
+          ]
+        },
+        {
+          "title": "Daily support and oxygen safety",
+          "reference_ids": [
+            "copd",
+            "copdTreatment",
+            "oxygen"
+          ]
+        },
+        {
+          "title": "Green zone — Usual baseline",
+          "reference_ids": [
+            "copd",
+            "copdSymptoms"
+          ]
+        },
+        {
+          "title": "Yellow zone — Contact the care team",
+          "reference_ids": [
+            "copdSymptoms",
+            "copdTreatment"
+          ]
+        },
+        {
+          "title": "Red zone — Emergency help",
+          "reference_ids": [
+            "copdSymptoms"
+          ]
+        }
+      ],
+      "visual_review": [
+        {
+          "type": "existing_interactive",
+          "name": "COPD action zones",
+          "match": "Green zone through Red zone",
+          "note": "Not a diagnostic tool or a universal oxygen threshold."
+        },
+        {
+          "type": "proposed_illustration",
+          "name": "Airway and air sac changes",
+          "note": "Compare open and narrowed airways, with a separate simplified air-sac panel."
+        }
+      ],
+      "review_notes": "DRAFT — requires clinician review of accuracy, escalation wording and suitability for intended adult caregiver population. Verify source links, patient-specific instructions, and visual labels. No clinical approval or publication is implied."
+    },
+    {
+      "slug": "diabetes",
+      "title": "Diabetes",
+      "category": "Condition guide",
+      "description": "Understand glucose, insulin, caregiving routines and urgent symptoms.",
+      "icon": "water-outline",
+      "read_time": "5 min read",
+      "status": "draft",
+      "sections": [
+        {
+          "title": "What is diabetes?",
+          "body": "Glucose is a type of sugar the body uses for energy. Insulin helps glucose move out of the bloodstream into cells. Diabetes develops when the body makes too little insulin or cannot use it effectively, so glucose can build up in the blood."
+        },
+        {
+          "title": "Type 1 and type 2",
+          "body": "In type 1 diabetes, the body makes little or no insulin and prescribed insulin is essential. In type 2 diabetes, the body does not respond well to insulin and may later make too little. Treatments are individualized; do not assume everyone uses the same medicine."
+        },
+        {
+          "title": "Daily caregiving",
+          "body": "Follow the person's prescribed medication, glucose monitoring, meal and activity instructions. Note the time, value and unit of glucose readings, along with symptoms if requested. Help the person keep appointments and check feet and skin as advised."
+        },
+        {
+          "title": "Low blood glucose",
+          "body": "Shaking, sweating, dizziness, unusual hunger, confusion or weakness can occur when glucose is too low. Follow the person's clinician-approved low-glucose plan if they are awake and can swallow. If unconscious, seizing, unable to swallow safely or severely confused, call emergency services; do not give anything by mouth. Use prescribed rescue medicine only if trained and directed."
+        },
+        {
+          "title": "High glucose and urgent changes",
+          "body": "Persistent high glucose can cause problems. Severe illness with vomiting, inability to keep fluids down, fruity-smelling breath or difficulty breathing can indicate a dangerous complication such as diabetic ketoacidosis. Seek emergency care. Follow the individualized sick-day plan for other changes; never use the app to calculate insulin doses."
+        },
+        {
+          "title": "Understanding common records",
+          "body": "A finger-stick meter or continuous glucose monitor provides readings. A1C is a lab result reflecting average glucose over recent months. Ask the care team which readings and personal targets matter; numbers alone do not establish a diagnosis or determine dosing."
+        }
+      ],
+      "source_url": "https://www.cdc.gov/diabetes/about/",
+      "references": [
+        {
+          "id": "diabetes",
+          "label": "CDC — diabetes basics",
+          "url": "https://www.cdc.gov/diabetes/about/"
+        },
+        {
+          "id": "diabetesManage",
+          "label": "NIDDK — managing diabetes",
+          "url": "https://www.niddk.nih.gov/health-information/diabetes/overview/managing-diabetes"
+        },
+        {
+          "id": "hypo",
+          "label": "NIDDK — low blood glucose",
+          "url": "https://www.niddk.nih.gov/health-information/diabetes/overview/preventing-problems/low-blood-glucose-hypoglycemia"
+        },
+        {
+          "id": "dka",
+          "label": "CDC — diabetic ketoacidosis",
+          "url": "https://www.cdc.gov/diabetes/about/diabetic-ketoacidosis.html"
+        }
+      ],
+      "section_sources": [
+        {
+          "title": "What is diabetes?",
+          "reference_ids": [
+            "diabetes"
+          ]
+        },
+        {
+          "title": "Type 1 and type 2",
+          "reference_ids": [
+            "diabetes",
+            "diabetesManage"
+          ]
+        },
+        {
+          "title": "Daily caregiving",
+          "reference_ids": [
+            "diabetesManage"
+          ]
+        },
+        {
+          "title": "Low blood glucose",
+          "reference_ids": [
+            "hypo",
+            "diabetesManage"
+          ]
+        },
+        {
+          "title": "High glucose and urgent changes",
+          "reference_ids": [
+            "dka",
+            "diabetesManage"
+          ]
+        },
+        {
+          "title": "Understanding common records",
+          "reference_ids": [
+            "diabetesManage"
+          ]
+        }
+      ],
+      "visual_review": [
+        {
+          "type": "proposed_illustration",
+          "name": "Glucose and insulin",
+          "note": "Show glucose in blood, insulin-assisted movement into a cell, and reduced insulin action. Not a dosing diagram."
+        },
+        {
+          "type": "proposed_illustration",
+          "name": "Low versus high glucose awareness",
+          "note": "Separate side-by-side warning cards; clinician verifies wording, no universal thresholds."
+        }
+      ],
+      "review_notes": "DRAFT — requires clinician review of accuracy, escalation wording and suitability for intended adult caregiver population. Verify source links, patient-specific instructions, and visual labels. No clinical approval or publication is implied."
+    },
+    {
+      "slug": "kidney",
+      "title": "Kidney disease",
+      "category": "Condition guide",
+      "description": "Understand chronic kidney disease and safe daily support.",
+      "icon": "leaf-outline",
+      "read_time": "5 min read",
+      "status": "draft",
+      "sections": [
+        {
+          "title": "What do kidneys do?",
+          "body": "The kidneys filter the blood, remove waste and extra water, and help balance minerals and blood pressure. Chronic kidney disease (CKD) means the kidneys are damaged or do not filter normally over time."
+        },
+        {
+          "title": "Why monitoring matters",
+          "body": "Early kidney disease may have no obvious symptoms. Blood and urine tests help the healthcare team monitor kidney function. The eGFR estimates filtration, while urine albumin testing can reveal protein leakage."
+        },
+        {
+          "title": "Daily caregiving",
+          "body": "Help the person take medications as prescribed and attend kidney-care appointments. Ask the care team before using over-the-counter medicines, supplements or herbal products. Food, salt, potassium and fluid guidance depend on test results and treatment; follow an individualized plan rather than a generic kidney diet."
+        },
+        {
+          "title": "What caregivers can observe",
+          "body": "Report changes in urination, swelling, appetite, energy or nausea to the kidney team, especially if symptoms are new or worsening. Record blood pressure or weight only as directed. A lack of symptoms does not show that kidney function is normal."
+        },
+        {
+          "title": "When to seek help",
+          "body": "Contact the care team promptly for concerning new symptoms or a marked change in urine output. Severe breathing difficulty, chest pain, collapse or sudden confusion need emergency medical help. Do not delay while tracking symptoms."
+        }
+      ],
+      "source_url": "https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/what-is-chronic-kidney-disease",
+      "references": [
+        {
+          "id": "ckd",
+          "label": "NIDDK — chronic kidney disease",
+          "url": "https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/what-is-chronic-kidney-disease"
+        },
+        {
+          "id": "kidneyFailure",
+          "label": "NIDDK — what is kidney failure",
+          "url": "https://www.niddk.nih.gov/health-information/kidney-disease/kidney-failure/what-is-kidney-failure"
+        },
+        {
+          "id": "ckdManage",
+          "label": "NIDDK — managing chronic kidney disease",
+          "url": "https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/managing"
+        },
+        {
+          "id": "confusion",
+          "label": "NHS — sudden confusion",
+          "url": "https://www.nhs.uk/symptoms/confusion/"
+        }
+      ],
+      "section_sources": [
+        {
+          "title": "What do kidneys do?",
+          "reference_ids": [
+            "ckd",
+            "kidneyFailure"
+          ]
+        },
+        {
+          "title": "Why monitoring matters",
+          "reference_ids": [
+            "ckd",
+            "ckdManage"
+          ]
+        },
+        {
+          "title": "Daily caregiving",
+          "reference_ids": [
+            "ckdManage",
+            "kidneyFailure"
+          ]
+        },
+        {
+          "title": "What caregivers can observe",
+          "reference_ids": [
+            "ckd",
+            "kidneyFailure",
+            "ckdManage"
+          ]
+        },
+        {
+          "title": "When to seek help",
+          "reference_ids": [
+            "kidneyFailure",
+            "confusion"
+          ]
+        }
+      ],
+      "visual_review": [
+        {
+          "type": "proposed_illustration",
+          "name": "Kidney filtering",
+          "note": "Show kidneys receiving blood, filtered blood returning, and urine going to bladder; simplified rather than anatomical at scale."
+        }
+      ],
+      "review_notes": "DRAFT — requires clinician review of accuracy, escalation wording and suitability for intended adult caregiver population. Verify source links, patient-specific instructions, and visual labels. No clinical approval or publication is implied."
+    },
+    {
+      "slug": "renal-failure",
+      "title": "Renal failure (kidney failure)",
+      "category": "Condition guide",
+      "description": "Learn what kidney failure means and how to support the kidney care team.",
+      "icon": "leaf-outline",
+      "read_time": "5 min read",
+      "status": "draft",
+      "sections": [
+        {
+          "title": "What is kidney failure?",
+          "body": "Kidney failure means the kidneys cannot do enough of their usual work. Wastes and extra fluid may accumulate and mineral levels may become unsafe. Kidney failure can follow advanced chronic disease or occur rapidly in acute kidney injury; only professionals can assess the cause."
+        },
+        {
+          "title": "Treatment options",
+          "body": "Depending on the cause, kidney function and the person's goals, treatment may include dialysis, kidney transplantation or supportive kidney care. The healthcare team explains the benefits, risks and options. The caregiver does not choose treatment based on symptoms alone."
+        },
+        {
+          "title": "Daily caregiving",
+          "body": "Support the agreed medication and follow-up routine. Ask the kidney team for individualized food and fluid recommendations because needs depend on lab results and treatment. Do not change medicines, fluid intake or dialysis schedules on your own."
+        },
+        {
+          "title": "Changes to report",
+          "body": "New or worsening swelling, changes in urination, reduced appetite, nausea, tiredness or increasing breathlessness should be reported promptly. Severe breathlessness, chest pain, collapse or new severe confusion require emergency care."
+        },
+        {
+          "title": "What Track is for",
+          "body": "Use Track to note how the person's usual comfort and daily function change. Readings and symptoms can help professionals understand the situation, but this tool cannot estimate kidney function or replace blood tests and clinical assessment."
+        }
+      ],
+      "source_url": "https://www.niddk.nih.gov/health-information/kidney-disease/kidney-failure/what-is-kidney-failure",
+      "references": [
+        {
+          "id": "kidneyFailure",
+          "label": "NIDDK — what is kidney failure",
+          "url": "https://www.niddk.nih.gov/health-information/kidney-disease/kidney-failure/what-is-kidney-failure"
+        },
+        {
+          "id": "ckdManage",
+          "label": "NIDDK — managing chronic kidney disease",
+          "url": "https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/managing"
+        },
+        {
+          "id": "confusion",
+          "label": "NHS — sudden confusion",
+          "url": "https://www.nhs.uk/symptoms/confusion/"
+        }
+      ],
+      "section_sources": [
+        {
+          "title": "What is kidney failure?",
+          "reference_ids": [
+            "kidneyFailure"
+          ]
+        },
+        {
+          "title": "Treatment options",
+          "reference_ids": [
+            "kidneyFailure"
+          ]
+        },
+        {
+          "title": "Daily caregiving",
+          "reference_ids": [
+            "kidneyFailure",
+            "ckdManage"
+          ]
+        },
+        {
+          "title": "Changes to report",
+          "reference_ids": [
+            "kidneyFailure",
+            "confusion"
+          ]
+        },
+        {
+          "title": "What Track is for",
+          "reference_ids": [
+            "kidneyFailure",
+            "ckdManage"
+          ]
+        }
+      ],
+      "visual_review": [
+        {
+          "type": "proposed_illustration",
+          "name": "Reduced kidney filtering",
+          "note": "A conceptual healthy-vs-reduced-filtration comparison showing waste and fluid accumulation; no quantitative prognosis."
+        }
+      ],
+      "review_notes": "DRAFT — requires clinician review of accuracy, escalation wording and suitability for intended adult caregiver population. Verify source links, patient-specific instructions, and visual labels. No clinical approval or publication is implied."
+    },
+    {
+      "slug": "dialysis",
+      "title": "Dialysis caregiver guide",
+      "category": "Condition guide",
+      "description": "Understand dialysis methods, everyday support and treatment warning signs.",
+      "icon": "leaf-outline",
+      "read_time": "5 min read",
+      "status": "draft",
+      "sections": [
+        {
+          "title": "What is dialysis?",
+          "body": "Dialysis removes some waste and extra fluid when kidneys cannot do enough. It also helps manage blood mineral balance. Dialysis does not replace every kidney function or cure the underlying disease."
+        },
+        {
+          "title": "Two common methods",
+          "body": "Hemodialysis filters blood through a machine and returns it to the body. Peritoneal dialysis uses fluid and the lining inside the abdomen to remove waste and fluid. Each person has a prescribed schedule and access method."
+        },
+        {
+          "title": "Daily support",
+          "body": "Support treatment attendance, prescribed medication and the dialysis team's food/fluid instructions. Keep the contact numbers for the dialysis team available. Only perform equipment or access care if trained and instructed; do not adjust machine settings or skip a session."
+        },
+        {
+          "title": "Protecting the access",
+          "body": "A vascular access carries blood during hemodialysis; a catheter may be used for peritoneal dialysis. Follow the team's hygiene and access-care instructions. Report signs of infection or changes in the access promptly. For home dialysis, use only the technique you were trained to use."
+        },
+        {
+          "title": "When dialysis problems need help",
+          "body": "Contact the dialysis team urgently if there is fever, redness, swelling, drainage or pain around the access, or cloudy drained peritoneal fluid. Severe breathlessness, serious uncontrolled bleeding, collapse or severe illness require emergency help."
+        },
+        {
+          "title": "Observing daily function",
+          "body": "Note changes in comfort, swelling, appetite, energy or symptoms after treatments. If requested, record weight and blood pressure as instructed. An app note does not replace contacting the dialysis unit when a problem occurs."
+        }
+      ],
+      "source_url": "https://www.niddk.nih.gov/health-information/kidney-disease/kidney-failure/hemodialysis",
+      "references": [
+        {
+          "id": "hd",
+          "label": "NIDDK — hemodialysis",
+          "url": "https://www.niddk.nih.gov/health-information/kidney-disease/kidney-failure/hemodialysis"
+        },
+        {
+          "id": "pd",
+          "label": "NIDDK — peritoneal dialysis",
+          "url": "https://www.niddk.nih.gov/health-information/kidney-disease/kidney-failure/peritoneal-dialysis"
+        },
+        {
+          "id": "kidneyFailure",
+          "label": "NIDDK — what is kidney failure",
+          "url": "https://www.niddk.nih.gov/health-information/kidney-disease/kidney-failure/what-is-kidney-failure"
+        }
+      ],
+      "section_sources": [
+        {
+          "title": "What is dialysis?",
+          "reference_ids": [
+            "hd",
+            "pd",
+            "kidneyFailure"
+          ]
+        },
+        {
+          "title": "Two common methods",
+          "reference_ids": [
+            "hd",
+            "pd"
+          ]
+        },
+        {
+          "title": "Daily support",
+          "reference_ids": [
+            "hd",
+            "pd",
+            "kidneyFailure"
+          ]
+        },
+        {
+          "title": "Protecting the access",
+          "reference_ids": [
+            "hd",
+            "pd"
+          ]
+        },
+        {
+          "title": "When dialysis problems need help",
+          "reference_ids": [
+            "hd",
+            "pd",
+            "kidneyFailure"
+          ]
+        },
+        {
+          "title": "Observing daily function",
+          "reference_ids": [
+            "hd",
+            "kidneyFailure"
+          ]
+        }
+      ],
+      "visual_review": [
+        {
+          "type": "proposed_illustration",
+          "name": "Hemodialysis versus peritoneal dialysis",
+          "note": "Two conceptual panels, no procedural steps or needle placement instructions."
+        }
+      ],
+      "review_notes": "DRAFT — requires clinician review of accuracy, escalation wording and suitability for intended adult caregiver population. Verify source links, patient-specific instructions, and visual labels. No clinical approval or publication is implied."
+    },
+    {
+      "slug": "dementia",
+      "title": "Dementia",
+      "category": "Condition guide",
+      "description": "Understand dementia and support communication, routine, safety and dignity.",
+      "icon": "flower-outline",
+      "read_time": "5 min read",
+      "status": "draft",
+      "sections": [
+        {
+          "title": "What is dementia?",
+          "body": "Dementia is a group of symptoms that affect memory, thinking, communication and daily function. It has several possible causes, including Alzheimer’s disease and vascular dementia. Dementia is not an inevitable part of normal aging."
+        },
+        {
+          "title": "What may change",
+          "body": "A person may have a harder time remembering information, finding words, completing familiar tasks or navigating places. Behavior and abilities may vary. A healthcare professional can assess new or worsening concerns."
+        },
+        {
+          "title": "Communication with dignity",
+          "body": "Speak directly to the person in a calm voice. Use short phrases and one question at a time. Give time to respond, offer choices, and reassure instead of arguing or repeatedly correcting. Include the person in decisions as much as possible."
+        },
+        {
+          "title": "Daily support and home safety",
+          "body": "Try familiar, flexible routines, meaningful activities and adequate rest. Reduce clutter, improve lighting and discuss supervision or wandering concerns with the care team. Support safe independence instead of assuming the person cannot participate."
+        },
+        {
+          "title": "Recognize distress",
+          "body": "Agitation or changes in behavior may reflect discomfort, pain, tiredness, unmet needs or environmental stress. Note what happened beforehand and seek advice for persistent or concerning changes. Do not use restraint or sedation on the basis of this lesson."
+        },
+        {
+          "title": "Sudden changes are different",
+          "body": "Sudden confusion, new weakness, severe illness or a sudden change in alertness should not be assumed to be dementia. Seek immediate medical help for sudden confusion or other acute warning signs."
+        }
+      ],
+      "source_url": "https://www.alz.org/alzheimers-dementia/difference-between-dementia-and-alzheimer-s",
+      "references": [
+        {
+          "id": "dementia",
+          "label": "Alzheimer’s Association — dementia versus Alzheimer’s disease",
+          "url": "https://www.alz.org/alzheimers-dementia/difference-between-dementia-and-alzheimer-s"
+        },
+        {
+          "id": "communication",
+          "label": "Alzheimer’s Association — communication",
+          "url": "https://www.alz.org/help-support/caregiving/daily-care/communications"
+        },
+        {
+          "id": "routine",
+          "label": "Alzheimer’s Association — daily care routines",
+          "url": "https://www.alz.org/help-support/caregiving/daily-care/daily-care-plan"
+        },
+        {
+          "id": "homeSafety",
+          "label": "National Institute on Aging — Alzheimer’s home safety",
+          "url": "https://www.nia.nih.gov/health/safety/home-safety-checklist-alzheimers-disease"
+        },
+        {
+          "id": "behavior",
+          "label": "National Institute on Aging — Alzheimer’s behavior changes",
+          "url": "https://www.nia.nih.gov/alzheimers/publication/caring-person-ad/understanding-how-ad-changes-people-challenges-and-coping"
+        },
+        {
+          "id": "confusion",
+          "label": "NHS — sudden confusion",
+          "url": "https://www.nhs.uk/symptoms/confusion/"
+        },
+        {
+          "id": "strokeSigns",
+          "label": "American Stroke Association — stroke warning signs",
+          "url": "https://www.stroke.org/en/about-stroke/stroke-symptoms"
+        }
+      ],
+      "section_sources": [
+        {
+          "title": "What is dementia?",
+          "reference_ids": [
+            "dementia"
+          ]
+        },
+        {
+          "title": "What may change",
+          "reference_ids": [
+            "dementia",
+            "communication"
+          ]
+        },
+        {
+          "title": "Communication with dignity",
+          "reference_ids": [
+            "communication"
+          ]
+        },
+        {
+          "title": "Daily support and home safety",
+          "reference_ids": [
+            "routine",
+            "homeSafety"
+          ]
+        },
+        {
+          "title": "Recognize distress",
+          "reference_ids": [
+            "behavior"
+          ]
+        },
+        {
+          "title": "Sudden changes are different",
+          "reference_ids": [
+            "confusion",
+            "strokeSigns"
+          ]
+        }
+      ],
+      "visual_review": [
+        {
+          "type": "proposed_illustration",
+          "name": "Supportive communication and routines",
+          "note": "Show caregiver at eye level, one visual cue, a simple familiar routine and a well-lit uncluttered room."
+        }
+      ],
+      "review_notes": "DRAFT — requires clinician review of accuracy, escalation wording and suitability for intended adult caregiver population. Verify source links, patient-specific instructions, and visual labels. No clinical approval or publication is implied."
+    },
+    {
+      "slug": "alzheimers",
+      "title": "Alzheimer’s disease",
+      "category": "Condition guide",
+      "description": "Learn about Alzheimer’s disease and ways to support changing abilities over time.",
+      "icon": "flower-outline",
+      "read_time": "5 min read",
+      "status": "draft",
+      "sections": [
+        {
+          "title": "What is Alzheimer’s disease?",
+          "body": "Alzheimer’s is a progressive brain disease and a common cause of dementia. It can affect memory, language, judgment and everyday skills. Alzheimer’s disease is not the same as all dementia, and each person's progression is different."
+        },
+        {
+          "title": "Early and later changes",
+          "body": "Changes may begin with forgetfulness or difficulty learning new information. Over time, a person may need more help with familiar tasks, communication, eating or personal care. Treat the person with respect and encourage capabilities that remain."
+        },
+        {
+          "title": "Helpful routines",
+          "body": "Use predictable but flexible daily routines. Offer familiar activities, allow rest, and avoid rushing. Break tasks into manageable steps and use a calm environment to reduce frustration."
+        },
+        {
+          "title": "Safer care at home",
+          "body": "Improve lighting, remove tripping hazards, address risks around appliances and medications, and discuss wandering or supervision concerns with the healthcare team. Revisit safety needs as abilities change."
+        },
+        {
+          "title": "Understanding behavior changes",
+          "body": "Fear, frustration, restlessness and sleep changes can occur. Look for discomfort or unmet needs, calmly reassure the person and contact the care team for persistent problems. Sudden confusion or a rapid change in alertness is not something to assume is part of gradual Alzheimer's progression; seek urgent medical help."
+        },
+        {
+          "title": "Support for caregivers",
+          "body": "Caregiving can be demanding. Ask trusted people and the healthcare team about respite and caregiver education. Record everyday changes in memory, mood, sleep, function or safety to share when appropriate."
+        }
+      ],
+      "source_url": "https://www.alz.org/alzheimers-dementia/difference-between-dementia-and-alzheimer-s",
+      "references": [
+        {
+          "id": "dementia",
+          "label": "Alzheimer’s Association — dementia versus Alzheimer’s disease",
+          "url": "https://www.alz.org/alzheimers-dementia/difference-between-dementia-and-alzheimer-s"
+        },
+        {
+          "id": "communication",
+          "label": "Alzheimer’s Association — communication",
+          "url": "https://www.alz.org/help-support/caregiving/daily-care/communications"
+        },
+        {
+          "id": "routine",
+          "label": "Alzheimer’s Association — daily care routines",
+          "url": "https://www.alz.org/help-support/caregiving/daily-care/daily-care-plan"
+        },
+        {
+          "id": "homeSafety",
+          "label": "National Institute on Aging — Alzheimer’s home safety",
+          "url": "https://www.nia.nih.gov/health/safety/home-safety-checklist-alzheimers-disease"
+        },
+        {
+          "id": "behavior",
+          "label": "National Institute on Aging — Alzheimer’s behavior changes",
+          "url": "https://www.nia.nih.gov/alzheimers/publication/caring-person-ad/understanding-how-ad-changes-people-challenges-and-coping"
+        },
+        {
+          "id": "confusion",
+          "label": "NHS — sudden confusion",
+          "url": "https://www.nhs.uk/symptoms/confusion/"
+        }
+      ],
+      "section_sources": [
+        {
+          "title": "What is Alzheimer’s disease?",
+          "reference_ids": [
+            "dementia"
+          ]
+        },
+        {
+          "title": "Early and later changes",
+          "reference_ids": [
+            "dementia",
+            "communication"
+          ]
+        },
+        {
+          "title": "Helpful routines",
+          "reference_ids": [
+            "routine",
+            "communication"
+          ]
+        },
+        {
+          "title": "Safer care at home",
+          "reference_ids": [
+            "homeSafety"
+          ]
+        },
+        {
+          "title": "Understanding behavior changes",
+          "reference_ids": [
+            "behavior",
+            "confusion"
+          ]
+        },
+        {
+          "title": "Support for caregivers",
+          "reference_ids": [
+            "routine",
+            "behavior"
+          ]
+        }
+      ],
+      "visual_review": [
+        {
+          "type": "proposed_illustration",
+          "name": "A familiar day",
+          "note": "A morning-to-evening routine with accessible labels, examples rather than prescriptive schedule."
+        }
+      ],
+      "review_notes": "DRAFT — requires clinician review of accuracy, escalation wording and suitability for intended adult caregiver population. Verify source links, patient-specific instructions, and visual labels. No clinical approval or publication is implied."
+    },
+    {
+      "slug": "parkinsons",
+      "title": "Parkinson’s disease",
+      "category": "Condition guide",
+      "description": "Understand Parkinson’s movement and non-movement symptoms and the caregiver’s role.",
+      "icon": "flower-outline",
+      "read_time": "5 min read",
+      "status": "draft",
+      "sections": [
+        {
+          "title": "What is Parkinson’s disease?",
+          "body": "Parkinson’s is a progressive disorder of the brain that affects nerve cells involved in movement, including dopamine-producing cells. Symptoms can affect much more than movement and vary from person to person."
+        },
+        {
+          "title": "Movement and non-movement changes",
+          "body": "Slow movement, stiffness, tremor and balance problems can occur. People may also experience sleep difficulties, constipation, mood changes or problems with thinking. Not everyone has tremor or the same progression."
+        },
+        {
+          "title": "Daily mobility and medication support",
+          "body": "Offer the type of mobility assistance recommended by the professional care team, reduce fall hazards and allow enough time for movement. Help keep prescribed Parkinson’s medicines on their individual schedule; do not stop or change doses without clinical guidance."
+        },
+        {
+          "title": "Speech and swallowing",
+          "body": "Parkinson’s may affect speaking and swallowing muscles. Encourage communication at the person's own pace. Report coughing during meals, repeated choking, or new speech or swallowing difficulty to the care team. Follow professional swallowing recommendations; breathing difficulty from choking requires emergency help."
+        },
+        {
+          "title": "What caregivers can observe",
+          "body": "Note changes in mobility, balance, falls, sleep, mood, ability to eat and daily function. If requested, record the timing of symptoms relative to prescribed medication; let the clinician interpret patterns."
+        },
+        {
+          "title": "When to seek help",
+          "body": "Contact the care team about persistent new or worsening symptoms, falls, or swallowing difficulties. Sudden stroke-like symptoms, sudden confusion, severe breathing difficulty or collapse need emergency help; do not assume they are usual Parkinson’s symptoms."
+        }
+      ],
+      "source_url": "https://www.parkinson.org/understanding-parkinsons/what-is-parkinsons",
+      "references": [
+        {
+          "id": "parkinsons",
+          "label": "Parkinson’s Foundation — what is Parkinson’s",
+          "url": "https://www.parkinson.org/understanding-parkinsons/what-is-parkinsons"
+        },
+        {
+          "id": "pdCare",
+          "label": "Parkinson’s Foundation — care partner resources",
+          "url": "https://www.parkinson.org/resources-support/carepartners/resources"
+        },
+        {
+          "id": "pdMedication",
+          "label": "Parkinson’s Foundation — hospital care initiative",
+          "url": "https://www.parkinson.org/resources-support/professionals/our-care-strategy/hospital-care-initiative"
+        },
+        {
+          "id": "homeSafety",
+          "label": "National Institute on Aging — Alzheimer’s home safety",
+          "url": "https://www.nia.nih.gov/health/safety/home-safety-checklist-alzheimers-disease"
+        },
+        {
+          "id": "pdSwallow",
+          "label": "Parkinson’s Foundation — speech and swallowing",
+          "url": "https://www.parkinson.org/understanding-parkinsons/non-movement-symptoms/speech-swallowing"
+        },
+        {
+          "id": "strokeSigns",
+          "label": "American Stroke Association — stroke warning signs",
+          "url": "https://www.stroke.org/en/about-stroke/stroke-symptoms"
+        },
+        {
+          "id": "confusion",
+          "label": "NHS — sudden confusion",
+          "url": "https://www.nhs.uk/symptoms/confusion/"
+        }
+      ],
+      "section_sources": [
+        {
+          "title": "What is Parkinson’s disease?",
+          "reference_ids": [
+            "parkinsons"
+          ]
+        },
+        {
+          "title": "Movement and non-movement changes",
+          "reference_ids": [
+            "parkinsons"
+          ]
+        },
+        {
+          "title": "Daily mobility and medication support",
+          "reference_ids": [
+            "pdCare",
+            "pdMedication",
+            "homeSafety"
+          ]
+        },
+        {
+          "title": "Speech and swallowing",
+          "reference_ids": [
+            "pdSwallow"
+          ]
+        },
+        {
+          "title": "What caregivers can observe",
+          "reference_ids": [
+            "parkinsons",
+            "pdCare",
+            "pdSwallow"
+          ]
+        },
+        {
+          "title": "When to seek help",
+          "reference_ids": [
+            "pdSwallow",
+            "strokeSigns",
+            "confusion"
+          ]
+        }
+      ],
+      "visual_review": [
+        {
+          "type": "proposed_illustration",
+          "name": "Movement and non-movement changes",
+          "note": "Separate walking/hand movement cues from sleep, mood, and swallowing; avoid depicting tremor as universal."
+        }
+      ],
+      "review_notes": "DRAFT — requires clinician review of accuracy, escalation wording and suitability for intended adult caregiver population. Verify source links, patient-specific instructions, and visual labels. No clinical approval or publication is implied."
+    }
+  ]
+}
