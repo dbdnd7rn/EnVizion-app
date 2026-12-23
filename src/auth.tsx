@@ -16,8 +16,10 @@ import {
   Platform,
   Pressable,
   Text,
+  ScrollView,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import * as WebBrowser from "expo-web-browser";
@@ -82,8 +84,6 @@ const AUTH_DARK = {
   googleBorder: "#685773",
   googleText: "#F3EAF8",
   divider: "#5B4C66",
-  decorationOne: "#362B45",
-  decorationTwo: "#453451",
 } as const;
 
 function GoogleLogo({ size = 20 }: { size?: number }) {
@@ -574,29 +574,106 @@ export function PasswordRecoveryScreen() {
 }
 
 
-function AuthBrandStatic() {
-  const { dark } = useAppearance();
-  // Login decoration stays motionless on mobile and web.
+/** From this window width the sign-in pages use the whole screen, not the phone column. */
+export const AUTH_WIDE_MIN_WIDTH = 1000;
+
+const AUTH_TILES = [
+  { title: "Medicines", detail: "What to give, and when", icon: "pill",
+    light: ["#FFE4D6", "#C24A25"], dark: ["#3D2C2A", "#F0B49C"] },
+  { title: "Visits", detail: "Every appointment in one place", icon: "calendar-outline",
+    light: ["#E1EBFC", "#3563B5"], dark: ["#27313F", "#A3CAFA"] },
+  { title: "Care team", detail: "Family helping together", icon: "people-outline",
+    light: ["#DBF0E6", "#1F7A52"], dark: ["#253731", "#89D6B5"] },
+] as const;
+
+// Ionicons has no pill.
+function PillIcon({ size, color }: { size: number; color: string }) {
   return (
-    <View style={{ alignItems: "center", gap: 9, paddingTop: 26, paddingBottom: 8, overflow: "hidden" }}>
-      <View pointerEvents="none" style={{ position: "absolute", top: -28, left: -20, width: 176, height: 98 }}>
-        <Svg width="100%" height="100%" viewBox="0 0 176 98" preserveAspectRatio="none">
-          <Path d="M0 0H176C155 24 137 35 103 37C65 40 59 81 0 98Z" fill={themeBackground("#F0DDF9")} />
-          <Path d="M0 0H139C106 41 74 24 44 68C30 85 18 90 0 96Z" fill={themeBackground("#E9C9F5")} />
-        </Svg>
-      </View>
-      <Image source={require("../assets/envizion-original.png")} resizeMode="contain"
-        accessibilityLabel="EnVizion Life logo" style={{ width: 218, height: 116 }} />
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" />
+      <Path d="m8.5 8.5 7 7" />
+    </Svg>
+  );
+}
+
+function AuthTile({ tile, large, height }: {
+  tile: (typeof AUTH_TILES)[number]; large?: boolean; height?: number;
+}) {
+  const { dark } = useAppearance();
+  const [background, accent] = dark ? tile.dark : tile.light;
+  const box = large ? 68 : 38;
+  return (
+    <View style={{
+      flex: 1, minWidth: 0, height, justifyContent: "space-between",
+      backgroundColor: background,
+      borderRadius: large ? 40 : 24, padding: large ? 30 : 11,
+    }}>
       <View style={{
-        flexDirection: "row", alignItems: "center", gap: 8,
-        paddingHorizontal: 15, paddingVertical: 8, borderRadius: 30,
-        backgroundColor: dark ? AUTH_DARK.chip : themeBackground("#F5E9FA"), borderColor: dark ? AUTH_DARK.chipBorder : themeBorder("#E9D8F0"), borderWidth: 1,
+        width: box, height: box, borderRadius: large ? 22 : 13,
+        alignItems: "center", justifyContent: "center",
+        backgroundColor: dark ? "#191720" : "#FFFFFF",
       }}>
-        <Icon name="shield-checkmark-outline" size={14} color={C.purple} />
-        <Text style={[S.eyebrow, { fontSize: 10, letterSpacing: 1.6, color: C.purple }]}>
-          YOUR CARE. CONNECTED.
-        </Text>
+        {tile.icon === "pill"
+          ? <PillIcon size={large ? 34 : 21} color={accent} />
+          : <Icon name={tile.icon} size={large ? 34 : 21} color={accent} />}
       </View>
+      <View style={{ gap: 4 }}>
+        <Text style={{
+          fontFamily: "DMSans_700Bold", fontSize: large ? 28 : 14, lineHeight: large ? 34 : 18,
+          letterSpacing: large ? -0.8 : -0.2, color: dark ? AUTH_DARK.heading : C.ink,
+        }}>{tile.title}</Text>
+        {large && <Text style={{
+          fontFamily: "DMSans_400Regular", fontSize: 18, lineHeight: 25,
+          color: dark ? AUTH_DARK.label : "#4F4A66",
+        }}>{tile.detail}</Text>}
+      </View>
+    </View>
+  );
+}
+
+function AuthLogoTile({ large, height }: { large?: boolean; height?: number }) {
+  const { dark } = useAppearance();
+  // The logo's purple disappears on a dark surface, so its tile stays lilac.
+  return (
+    <View style={{
+      flex: large ? 1 : undefined, minWidth: 0, padding: large ? 30 : 0, height, alignItems: "center", justifyContent: "center",
+      backgroundColor: dark ? "#CDBBDD" : "#EDE3F7", borderRadius: large ? 40 : 26,
+    }}>
+      <Image source={require("../assets/envizion-original.png")} resizeMode="contain"
+        accessibilityLabel="EnVizion Life logo"
+        style={large ? { width: "94%", height: "80%" } : { width: "56%", height: "78%" }} />
+    </View>
+  );
+}
+
+function AuthTiles({ wide, compact, showTools }: {
+  wide: boolean; compact: boolean; showTools: boolean;
+}) {
+  if (wide) {
+    return (
+      <View style={{ flex: 1.5, padding: 28, gap: 18 }}>
+        <View style={{ flex: 1, flexDirection: "row", gap: 18 }}>
+          <AuthLogoTile large />
+          <AuthTile large tile={AUTH_TILES[0]} />
+        </View>
+        <View style={{ flex: 1, flexDirection: "row", gap: 18 }}>
+          <AuthTile large tile={AUTH_TILES[1]} />
+          <AuthTile large tile={AUTH_TILES[2]} />
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      <AuthLogoTile height={compact ? 88 : 150} />
+      {showTools && (
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          {AUTH_TILES.map((tile) => (
+            <AuthTile key={tile.title} tile={tile} height={compact ? 78 : 116} />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -612,6 +689,11 @@ export function AuthScreen() {
     clearAuthMessage,
   } = useAuth();
   const { dark } = useAppearance();
+  const { width, height } = useWindowDimensions();
+  const wide = width >= AUTH_WIDE_MIN_WIDTH;
+  // Decided once per width: a phone keyboard shortens the window and must not move the form.
+  const [sized, setSized] = useState({ width, compact: height < 780 });
+  if (sized.width !== width) setSized({ width, compact: height < 780 });
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
@@ -759,61 +841,34 @@ export function AuthScreen() {
     message.toLowerCase().includes("request accepted");
 
   const authInputStyle = {
-    borderRadius: 23, minHeight: 56,
-    backgroundColor: dark ? AUTH_DARK.input : themeBackground("#FFFAFF"),
-    borderColor: dark ? AUTH_DARK.inputBorder : themeBorder("#E2CDEB"),
+    borderRadius: 18, minHeight: 52,
+    backgroundColor: dark ? AUTH_DARK.input : themeBackground("#FFFFFF"),
+    borderColor: dark ? AUTH_DARK.inputBorder : themeBorder("#A48DB3"),
     color: dark ? AUTH_DARK.inputText : C.ink,
-    shadowOpacity: dark ? 0 : 0.025, fontSize: 16, paddingHorizontal: 18,
+    shadowOpacity: 0, elevation: 0, fontSize: 16, paddingHorizontal: 18,
   };
-  const authPlaceholderColor = dark ? AUTH_DARK.placeholder : themeForeground("#AAA0AF");
+  const authPlaceholderColor = dark ? AUTH_DARK.placeholder : themeForeground("#716A82");
+  const labelStyle = [S.h3, { fontSize: 15, color: dark ? AUTH_DARK.label : C.ink }];
 
-  return (
-    <Page>
-      <AuthBrandStatic />
-      <PageGrow value={mode} style={{ gap: 20 }}>
-
-      <View style={{ alignItems: "center", paddingBottom: 5 }}>
+  const form = (
+    <PageGrow value={mode} style={{ gap: 14 }}>
         <Text accessibilityRole="header" style={{
-          fontFamily: "Lora_500Medium", fontSize: 33, lineHeight: 46,
-          textAlign: "center", letterSpacing: -1, color: dark ? AUTH_DARK.heading : C.ink,
+          fontFamily: "DMSans_700Bold", fontSize: wide ? 42 : 31, lineHeight: wide ? 48 : 38,
+          letterSpacing: wide ? -1.5 : -1, color: dark ? AUTH_DARK.heading : C.ink,
         }}>
-          {mode === "signin" ? (
-            <>Care starts <Text style={{ color: C.purple }}>here.</Text></>
-          ) : mode === "signup" ? (
-            <>Join your <Text style={{ color: C.purple }}>care circle.</Text></>
-          ) : (
-            <>Welcome <Text style={{ color: C.purple }}>back.</Text></>
-          )}
+          {mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Forgot your password?"}
         </Text>
-      </View>
-      <Card style={{
-        gap: 18, padding: 22, paddingTop: 30, borderRadius: 34,
-        backgroundColor: dark ? AUTH_DARK.panel : themeBackground("#FFFCFF"),
-        borderColor: dark ? AUTH_DARK.panelBorder : themeBorder("#EBD7F3"),
-        shadowColor: dark ? "#000000" : "#35223F",
-        shadowOpacity: dark ? 0.21 : 0.10, shadowRadius: 26, shadowOffset: { width: 0, height: 12 },
-        elevation: 3,
-      }}>
-        <View pointerEvents="none" style={{ position: "absolute", right: 0, top: 0, width: 240, height: 118 }}>
-          <Svg width="100%" height="100%" viewBox="0 0 240 118" preserveAspectRatio="none">
-            <Path d="M36 0H240V116C205 78 174 84 150 66C113 39 90 0 36 0Z" fill={dark ? AUTH_DARK.decorationOne : themeBackground("#F3E5FA")} />
-            <Path d="M136 0H240V66C205 58 193 34 177 23C166 15 151 7 136 0Z" fill={dark ? AUTH_DARK.decorationTwo : themeBackground("#ECD5F8")} />
-          </Svg>
-        </View>
-        <View style={[S.between, { marginBottom: 4 }]}>
-          <Text style={[S.h3, { fontSize: 23, lineHeight: 29, letterSpacing: -0.6, color: dark ? AUTH_DARK.heading : C.ink }]}>
-            {mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Account recovery"}
-          </Text>
-          <View style={{
-            width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center",
-            backgroundColor: dark ? "#42344F" : themeBackground("#F0DAFA"),
+        {mode === "forgot" && (
+          <Text style={{
+            fontFamily: "DMSans_400Regular", fontSize: 16, lineHeight: 24,
+            color: dark ? AUTH_DARK.label : "#4F4A66",
           }}>
-            <Icon name="lock-closed-outline" size={20} color={C.purple} />
-          </View>
-        </View>
+            Type your email and we'll send you a link to make a new one.
+          </Text>
+        )}
         {mode === "signup" && (
           <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><Icon name="person-outline" size={18} color={C.purple} /><Text style={[S.h3, { fontSize: 14, color: dark ? AUTH_DARK.label : C.ink }]}>Your name</Text></View>
+            <Text style={labelStyle}>Your name</Text>
             <TextInput
               accessibilityLabel="Your name"
               value={fullName}
@@ -827,7 +882,7 @@ export function AuthScreen() {
         )}
 
         <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><Icon name="mail-outline" size={18} color={C.purple} /><Text style={[S.h3, { fontSize: 14, color: dark ? AUTH_DARK.label : C.ink }]}>Email address</Text></View>
+          <Text style={labelStyle}>Email address</Text>
           <TextInput
             accessibilityLabel="Email address"
             value={email}
@@ -844,7 +899,7 @@ export function AuthScreen() {
 
         {mode !== "forgot" && (
           <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><Icon name="lock-closed-outline" size={18} color={C.purple} /><Text style={[S.h3, { fontSize: 14, color: dark ? AUTH_DARK.label : C.ink }]}>Password</Text></View>
+            <Text style={labelStyle}>Password</Text>
             <View style={{ position: "relative" }}>
             <TextInput
               accessibilityLabel="Password"
@@ -870,6 +925,13 @@ export function AuthScreen() {
               <Icon name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={C.muted} />
             </Pressable>
             </View>
+            {/* Drawn beside the label, but after the field so Tab goes email, password, link. */}
+            {mode === "signin" && (
+              <Pressable accessibilityRole="button" onPress={() => switchMode("forgot")}
+                style={{ position: "absolute", right: 0, top: -12, minHeight: 44, justifyContent: "center" }}>
+                <Text style={[S.h3, { color: C.purple, fontSize: 15 }]}>Forgot password?</Text>
+              </Pressable>
+            )}
           </View>
         )}
 
@@ -884,43 +946,23 @@ export function AuthScreen() {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send recovery link"}
+          accessibilityLabel={mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Email me the link"}
           accessibilityState={{ disabled: busy || googleBusy }}
           disabled={busy || googleBusy}
           onPress={() => void submit()}
           style={({ pressed }) => ({
-            minHeight: 58, borderRadius: 30, overflow: "hidden",
-            flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 11,
-            backgroundColor: themeAction("#7D218E"),
+            minHeight: 54, borderRadius: 28, justifyContent: "center", alignItems: "center",
+            backgroundColor: themeAction(C.purple),
             opacity: busy || googleBusy ? 0.5 : pressed ? 0.82 : 1,
-            shadowColor: themeForeground("#70338F"), shadowOpacity: 0.14,
-            shadowOffset: { width: 0, height: 6 }, shadowRadius: 10, elevation: 2,
           })}
         >
-          <View pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, left: 0, bottom: 0 }}>
-            <Svg width="100%" height="100%" viewBox="0 0 360 58" preserveAspectRatio="none">
-              <Path d="M0 0H360V58H0Z" fill={dark ? "#8253AD" : themeAction("#791787")} />
-              <Path d="M0 0H150C117 14 107 32 62 35C35 37 24 48 0 58Z" fill={dark ? "#9866BB" : themeAction("#8B34A2")} />
-              <Path d="M260 58C305 27 330 44 360 12V58Z" fill={dark ? "#73499D" : themeAction("#9B38B0")} />
-            </Svg>
-          </View>
-          <Icon name="arrow-forward" size={21} color={themeForeground("#FFFFFF")} />
           <Text style={[S.h3, { fontSize: 16, color: themeForeground("#FFFFFF") }]}>
-            {busy ? mode === "signin" ? "Signing in…" : mode === "signup" ? "Creating account…" : "Sending recovery link…"
-              : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send recovery link"}
+            {busy ? mode === "signin" ? "Signing in…" : mode === "signup" ? "Creating account…" : "Sending the link…"
+              : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Email me the link"}
           </Text>
         </Pressable>
 
         {mode !== "forgot" && (
-          <>
-            <View
-              accessibilityElementsHidden
-              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
-            >
-              <View style={{ height: 1, flex: 1, backgroundColor: dark ? AUTH_DARK.divider : C.line }} />
-              <Text style={[S.small, { color: C.muted }]}>or</Text>
-              <View style={{ height: 1, flex: 1, backgroundColor: dark ? AUTH_DARK.divider : C.line }} />
-            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -929,11 +971,11 @@ export function AuthScreen() {
               disabled={busy || googleBusy}
               onPress={() => void continueWithGoogle()}
               style={({ pressed }) => ({
-                minHeight: 56,
-                borderRadius: 26,
+                minHeight: 54,
+                borderRadius: 28,
                 borderWidth: 1,
                 borderColor: dark ? AUTH_DARK.googleBorder : themeBorder("#DFC4EE"),
-                backgroundColor: dark ? (pressed ? AUTH_DARK.googlePressed : AUTH_DARK.google) : (pressed ? themeBackground("#F5E9FA") : themeBackground("#FFFAFF")),
+                backgroundColor: dark ? (pressed ? AUTH_DARK.googlePressed : AUTH_DARK.google) : (pressed ? themeBackground("#F5E9FA") : themeBackground("#FFFFFF")),
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
@@ -951,7 +993,7 @@ export function AuthScreen() {
               >
                 <GoogleLogo size={22} />
               </View>
-              <Text style={[S.h3, { color: dark ? AUTH_DARK.googleText : C.ink, fontSize: 14 }]}>
+              <Text style={[S.h3, { color: dark ? AUTH_DARK.googleText : C.ink, fontSize: 16 }]}>
                 {googleBusy
                   ? "Opening Google…"
                   : mode === "signup"
@@ -959,7 +1001,6 @@ export function AuthScreen() {
                     : "Sign in with Google"}
               </Text>
             </Pressable>
-          </>
         )}
 
         {mode === "signin" && pendingConfirmationEmail && (
@@ -970,73 +1011,40 @@ export function AuthScreen() {
             onPress={() => void resend()}
           />
         )}
-      </Card>
 
-      {mode === "signin" && (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => switchMode("forgot")}
-            style={{
-              minHeight: 44,
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-          >
-            <Text style={[S.h3, { color: C.purple, fontSize: 14 }]}>Forgot your password?</Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => switchMode("signup")}
-            style={{
-              minHeight: 44,
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-          >
-            <Text style={[S.body, { color: C.ink, fontSize: 14 }]}>
-              New to EnVizion Life? <Text style={{ color: C.purple, fontFamily: "DMSans_700Bold" }}>Create an account</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => mode === "signin" ? switchMode("signup") : switchMode("signin")}
+          style={{ minHeight: 44, justifyContent: "center", alignItems: "center" }}
+        >
+          <Text style={[S.body, { color: C.ink, fontSize: 16, textAlign: "center" }]}>
+            {mode === "signin" ? "New here? " : mode === "signup" ? "Already have an account? " : ""}
+            <Text style={{ color: C.purple, fontFamily: "DMSans_700Bold" }}>
+              {mode === "signin" ? "Create an account" : mode === "signup" ? "Sign in" : "Back to sign in"}
             </Text>
-          </Pressable>
-        </>
-      )}
-
-      {mode === "signup" && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => switchMode("signin")}
-          style={{
-            minHeight: 44,
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-        >
-          <Text style={[S.h3, { color: C.purple, fontSize: 13 }]}>
-            Already have an account? Sign in
           </Text>
         </Pressable>
-      )}
-
-      {mode === "forgot" && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => switchMode("signin")}
-          style={{
-            minHeight: 44,
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-        >
-          <Text style={[S.h3, { color: C.purple, fontSize: 13 }]}>
-            Back to sign in
-          </Text>
-        </Pressable>
-      )}
 
       {(busy || googleBusy) && <ActivityIndicator color={C.purple} />}
-      </PageGrow>
+    </PageGrow>
+  );
 
+  if (wide) {
+    return (
+      <View style={{ flex: 1, flexDirection: "row", backgroundColor: C.paper }}>
+        <AuthTiles wide compact={false} showTools />
+        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "center", padding: 28 }}>
+          <View style={{ width: "100%", maxWidth: 400 }}>{form}</View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <Page layout={{ side: 16, top: 16, bottom: sized.compact ? 8 : 24, gap: sized.compact ? 14 : 20 }}>
+      <AuthTiles wide={false} compact={sized.compact} showTools={mode !== "signup"} />
+      <View style={{ paddingHorizontal: 8 }}>{form}</View>
     </Page>
   );
 }
