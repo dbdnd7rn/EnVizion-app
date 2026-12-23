@@ -15,7 +15,7 @@ import { ActionZoneCards, BeFastLearning } from "../components/LearnBlocks";
 import { assistantPromptsFor, categoryForGuide, learningParts } from "../learnPresentation";
 import { ConditionObservation } from "../components/ConditionObservation";
 import { conditionTrackers, isQuestionSection } from "../conditionJourney";
-import { topicById, referencesForCondition, questionsForCondition, safeReference } from "../conditionReferences";
+import { topicById, referencesForCondition, safeReference } from "../conditionReferences";
 import { learningPromptForGuide } from "../assistant/conditionLearning";
 import {
   Brand,
@@ -835,11 +835,10 @@ export function OnboardingScreen() {
     </Page>
   );
 }
-const guideStages = ["Learn","Track","Plan"] as const;
+const guideStages = ["Learn","Track"] as const;
 const stageHints: Record<typeof guideStages[number], string> = {
   Learn: "Understand the condition",
   Track: "Note how they are today",
-  Plan: "Get ready for the next visit",
 };
 // The last guide looked up, so moving between its steps does not flash a loading screen.
 let recentGuide: { id: string; record: ClinicalContentRecord | null } | null = null;
@@ -934,15 +933,15 @@ export function GuideScreen({
     </View>
   );
 
-  // Overview: the condition and its three steps, nothing else.
-  if (isCondition && !route.params.step) {
+  // Overview: the condition and its two steps. Old or invalid step links also return here.
+  if (isCondition && !guideStages.some((step) => step === route.params.step)) {
     return (
       <Page>
         <OrganPanel id={g.id} title={g.title} icon={g.icon} tint={tint}>
           <View style={{ gap: 4, paddingBottom: 6 }}>
             <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 27, lineHeight: 34, color: C.ink }}>{g.title}</Text>
             {reviewed}
-            <Text style={[S.body, { fontSize: 15 }]}>Three short steps, one at a time.</Text>
+            <Text style={[S.body, { fontSize: 15 }]}>Two short steps, one at a time.</Text>
           </View>
           {guideStages.map((item, index) => (
             <ChoiceRow key={item} number={index + 1} accent={accent} title={item} hint={stageHints[item]} divider
@@ -956,7 +955,7 @@ export function GuideScreen({
     );
   }
 
-  const stage = route.params.step ?? "Learn";
+  const stage = isCondition && route.params.step === "Track" ? "Track" : "Learn";
   const goTo = (step: typeof guideStages[number]) => n.push("Guide", { id: g.id, step });
   const questionSections = (guide?.sections ?? []).filter(isQuestionSection);
   const learningSections = (guide?.sections ?? []).filter((section) => !questionSections.includes(section));
@@ -966,7 +965,6 @@ export function GuideScreen({
   const lastPart = current === parts.length;
   const sourceUrl = safeReference(guide?.url);
   const references = isCondition ? referencesForCondition(g.id).filter(item => item.url !== sourceUrl) : [];
-  const visitQuestions = isCondition ? questionsForCondition(g.id) : [];
   const openReference = (url: string) => Linking.openURL(url).catch(() => setMessage("The source could not open. Please try again."));
   const topicLabel = learningPromptForGuide(g).replace(/^Learn about\s+/i, "");
 
@@ -1076,33 +1074,7 @@ export function GuideScreen({
           {conditionTrackers(g).map(kind => <Row key={kind} title={kind} subtitle="Open the care journal" icon="pulse-outline" onPress={() => n.navigate("Tracker", { kind })}/>)}
           <Row title="Care timeline & insights" subtitle="Review the care history" icon="stats-chart-outline" onPress={() => n.navigate("Insights")}/>
         </MoreOptions>
-        <Button title={unsaved ? "Skip without saving" : "Next step: Plan"} secondary={unsaved} icon="arrow-forward-outline" onPress={() => goTo("Plan")} />
-      </>}
-
-      {isCondition && stage === "Plan" && <>
-        <View style={{ gap: 4 }}>
-          <Text accessibilityRole="header" style={[S.h2, { fontSize: 20 }]}>Questions to ask your healthcare provider</Text>
-          <Txt>Tap one to add it to your next visit. You can edit it first.</Txt>
-        </View>
-        <View style={{ gap: 10 }}>
-        {visitQuestions.map(question => <Pressable key={question} accessibilityRole="button" accessibilityLabel={"Prepare visit question: " + question}
-          onPress={() => n.navigate("DoctorVisitCompanion", { learningQuestion: question })}
-          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, borderRadius: 20, padding: 15, borderWidth: 1,
-            borderColor: themeBorder("#EEE8F0"), backgroundColor: themeBackground(C.white), opacity: pressed ? 0.75 : 1 })}>
-          <Text style={[S.body, { flex: 1, fontSize: 15, color: C.ink }]}>{question}</Text><Icon name="add-circle" size={26} />
-        </Pressable>)}
-        </View>
-        {publishedQuestions}
-        <MoreOptions title="More planning tools" icon="clipboard-outline">
-          <Txt>Follow the plan agreed with your healthcare team and contact them when concerned. This app does not decide whether a situation is safe or set medication or oxygen targets.</Txt>
-          <Row title="Daily care plan" icon="clipboard-outline" onPress={() => n.navigate("CarePlan")}/>
-          <Row title="Visit questions and notes" subtitle="Doctor Visit Companion" icon="chatbubbles-outline" onPress={() => n.navigate("DoctorVisitCompanion")}/>
-          {!!category && <Row title={"About the " + category.specialistRole.toLowerCase()} subtitle="What this specialist does" icon="medkit-outline" onPress={() => n.navigate("Specialist", { index: category.specialistIndex })}/>}
-          <Row title="Medications" icon="medical-outline" onPress={() => n.navigate("Medications")}/>
-          <Row title="Healthcare contacts" icon="call-outline" onPress={() => n.navigate("CareContacts")}/>
-          <Row title="Appointments" icon="calendar-outline" onPress={() => n.navigate("Appointments")}/>
-        </MoreOptions>
-        <Button title="Finish" icon="checkmark-outline" onPress={() => n.popTo("Main", { screen: "Library" })} />
+        <Button title={unsaved ? "Skip without saving" : "Finish"} secondary={unsaved} icon="checkmark-outline" onPress={() => n.popTo("Main", { screen: "Library" })} />
       </>}
 
       {Boolean(message) && <Text accessibilityRole="alert" style={S.body}>{message}</Text>}
