@@ -69,8 +69,8 @@ export type RootStack = {
   };
   Guide: {
     id: string;
-    /** Opens one step of a condition guide. Without it, the guide opens on its three-step overview. */
-    step?: "Learn" | "Track" | "Plan";
+    /** Opens one step of a condition guide. Without it, the guide opens on its two-step overview. */
+    step?: "Learn" | "Track";
   };
   LearnCategory: {
     focus: FocusId;
