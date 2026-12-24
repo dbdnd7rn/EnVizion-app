@@ -138,3 +138,18 @@ test("a tool with a plainer name is found by its new and old names", () => {
   assert.equal(find("my shift")[0], tool.title);
   assert.ok(find("caregiver mode").includes(tool.title));
 });
+
+test("a tool kept inside another is left off lists but search, pins and recents find it", () => {
+  const tools: SearchableCareTool[] = [
+    { title: "Schedule", subtitle: "Plan shifts", category: "Care team" },
+    { title: "Weekly plan", subtitle: "Plan the week", category: "Care team", inside: "Schedule" },
+  ];
+  const saved = { pinned: ["Weekly plan"], recent: ["Weekly plan"], usage: {} };
+  const found = (query: string, scope: "all" | "pinned" | "recent" | `category:${string}`) =>
+    findCareTools(tools, query, scope, "relevance", saved).map((item) => item.title);
+  assert.deepEqual(found("", "all"), ["Schedule"]);
+  assert.deepEqual(found("", "category:Care team"), ["Schedule"]);
+  assert.deepEqual(found("weekly", "all"), ["Weekly plan"]);
+  assert.deepEqual(found("", "pinned"), ["Weekly plan"]);
+  assert.deepEqual(found("", "recent"), ["Weekly plan"]);
+});

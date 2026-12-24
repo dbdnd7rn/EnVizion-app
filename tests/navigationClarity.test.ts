@@ -52,7 +52,7 @@ test("Care directory opens four categories with real tool counts and a way back"
   const categories = [...care.matchAll(/title: "([^"]+)",\s+blurb: "/g)].map((match) => match[1]);
   assert.deepEqual(categories, ["Daily care", "Plan & prepare", "Care team", "Documents"]);
   assert.match(care, /<CareCategoryGrid/);
-  assert.match(care, /count: items\.length/);
+  assert.match(care, /count: items\.filter\(\(item\) => !item\.inside\)\.length/);
   assert.match(care, /onBack=\{\(\) => setOpenCategory\(null\)\}/);
   assert.equal((care.match(/accessibilityLabel="Emergency and warning signs"/g) ?? []).length, 1);
   assert.doesNotMatch(care, /All care tools/);
@@ -103,4 +103,23 @@ test("Home has contextual shortcuts without re-listing care and support", () => 
 test("custom Care Plan header and Care Team expose a single back/profile route", () => {
   assert.match(app, /options=\{\{ title: "Daily care plan", headerShown: false \}\}/);
   assert.equal((careTeam.match(/n\.navigate\("Profile"\)/g) ?? []).length, 1);
+});
+
+test("Care team lists eight tools and every other one opens from the tool that holds it", () => {
+  const team = care.slice(care.indexOf('title: "Care team",\n      blurb'), care.indexOf('title: "Documents",\n      blurb'));
+  const tools = [...team.matchAll(/label: "([^"]+)",\s+(section|inside): "([^"]+)"[\s\S]*?navigate\("([^"]+)"\)/g)]
+    .map(([, label, kind, place, route]) => ({ label, kind, place, route }));
+  const listed = tools.filter((tool) => tool.kind === "section");
+  const tucked = tools.filter((tool) => tool.kind === "inside");
+  assert.deepEqual(listed.map((tool) => tool.label), [
+    "Today’s shifts", "My shift", "Care tasks", "Care calendar",
+    "Schedule", "Care team", "Team chat", "Family updates",
+  ]);
+  assert.equal(tucked.length, 8);
+  for (const tool of tucked) {
+    const holder = listed.find((item) => item.label === tool.place);
+    assert.ok(holder, `${tool.place} is on the list`);
+    const page = readFileSync(new URL(`../src/screens/${holder.route}Screen.tsx`, import.meta.url), "utf8");
+    assert.ok(page.includes(`n.navigate("${tool.route}")`), `${tool.place} opens ${tool.label}`);
+  }
 });

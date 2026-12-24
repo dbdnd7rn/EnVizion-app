@@ -1356,6 +1356,8 @@ type ToolItem = {
   label?: string;
   /** Heading above the first tool of each part of a long list. */
   section?: string;
+  /** The tool whose page opens this one, so the list leaves it out. */
+  inside?: string;
   subtitle: string;
   icon: string;
   keywords?: string;
@@ -1440,6 +1442,18 @@ function ToolItemRow({
           >
             {item.subtitle}
           </Text>
+          {item.inside && (
+            <Text
+              style={{
+                fontFamily: "DMSans_600SemiBold",
+                fontSize: 12,
+                lineHeight: 17,
+                color: themeForeground("#7F2FA1"),
+              }}
+            >
+              Also inside {item.inside}
+            </Text>
+          )}
         </View>
 
         <View
@@ -1488,22 +1502,134 @@ type ToolCategory = {
   /** Fuller description, also used by search. */
   subtitle: string;
   tone: CareCategoryTone;
+  /** Tiles suit a category with short names, so all of it fits on one screen. */
+  layout?: "tiles";
   items: ToolItem[];
 };
+
+function ToolTile({
+  item,
+  width,
+  pinned,
+  onOpen,
+  onTogglePin,
+}: {
+  item: ToolItem;
+  width: number;
+  pinned: boolean;
+  onOpen: (item: ToolItem) => void;
+  onTogglePin: (title: string) => void;
+}) {
+  return (
+    <View
+      style={{
+        width,
+        borderRadius: 24,
+        overflow: "hidden",
+        backgroundColor: themeBackground("#FFFFFF"),
+        borderWidth: 1,
+        borderColor: themeBorder("#ECE6F0"),
+        shadowColor: themeShadow("#44334E"),
+        shadowOpacity: 0.035,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 7 },
+        elevation: 2,
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${careToolName(item)}. ${item.subtitle}`}
+        onPress={() => onOpen(item)}
+        style={({ pressed }) => ({
+          flex: 1,
+          minHeight: 112,
+          padding: 13,
+          gap: 8,
+          opacity: pressed ? 0.72 : 1,
+        })}
+      >
+        <View
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: 14,
+            backgroundColor: themeBackground("#F3EAFB"),
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon name={item.icon} size={23} color={themeForeground("#8233A6")} />
+        </View>
+        <View style={{ gap: 3 }}>
+          <Text
+            style={{
+              fontFamily: "DMSans_700Bold",
+              fontSize: 16,
+              lineHeight: 21,
+              color: themeForeground("#15153D"),
+            }}
+          >
+            {careToolName(item)}
+          </Text>
+          <Text
+            style={{
+              fontFamily: "DMSans_400Regular",
+              fontSize: 12.5,
+              lineHeight: 17,
+              color: themeForeground("#6F6884"),
+            }}
+          >
+            {item.subtitle}
+          </Text>
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={pinned ? `Unpin ${careToolName(item)}` : `Pin ${careToolName(item)}`}
+        accessibilityState={{ selected: pinned }}
+        onPress={() => onTogglePin(item.title)}
+        style={({ pressed }) => ({
+          position: "absolute",
+          top: 6,
+          right: 6,
+          width: 46,
+          height: 46,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Icon
+          name={pinned ? "star" : "star-outline"}
+          color={pinned ? "#8D3CAA" : "#7D7B95"}
+          size={21}
+        />
+      </Pressable>
+    </View>
+  );
+}
 
 function ToolGroup({
   group,
   preferences,
   onBack,
+  onSearch,
   onOpenTool,
   onTogglePin,
 }: {
   group: ToolCategory;
   preferences: ToolPreferences;
   onBack: () => void;
+  onSearch: () => void;
   onOpenTool: (item: ToolItem) => void;
   onTogglePin: (title: string) => void;
 }) {
+  const { fontScale } = useWindowDimensions();
+  const [listWidth, setListWidth] = useState(0);
+  const listed = group.items.filter((item) => !item.inside);
+  // Large text or a very narrow screen goes back to one tool per line.
+  const tiles = group.layout === "tiles" && fontScale <= 1.2 && listWidth >= 280;
+  const tileWidth = Math.floor((listWidth - 10) / 2);
   return (
     <Fade>
       <View style={{ gap: 18 }}>
@@ -1556,31 +1682,70 @@ function ToolGroup({
                 color: themeForeground("#6F6884"),
               }}
             >
-              {toolCountLabel(group.items.length)} · {group.blurb}
+              {toolCountLabel(listed.length)} · {group.blurb}
             </Text>
           </View>
         </View>
 
-        <View style={{ gap: 10 }}>
-          {group.items.map((item, index) => (
-            <React.Fragment key={item.title}>
-              {item.section && item.section !== group.items[index - 1]?.section && (
-                <Text
-                  accessibilityRole="header"
-                  style={[S.h2, { fontSize: 18, marginTop: index ? 14 : 0 }]}
-                >
-                  {item.section}
-                </Text>
-              )}
-              <ToolItemRow
-                item={item}
-                pinned={preferences.pinned.includes(item.title)}
-                onOpen={onOpenTool}
-                onTogglePin={onTogglePin}
-              />
-            </React.Fragment>
-          ))}
+        <View
+          onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}
+          style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}
+        >
+          {listed.map((item, index) => {
+            const tool = {
+              item,
+              pinned: preferences.pinned.includes(item.title),
+              onOpen: onOpenTool,
+              onTogglePin,
+            };
+            return (
+              <React.Fragment key={item.title}>
+                {item.section && item.section !== listed[index - 1]?.section && (
+                  <Text
+                    accessibilityRole="header"
+                    style={[S.h2, { width: "100%", fontSize: 18, marginTop: index ? 8 : 0 }]}
+                  >
+                    {item.section}
+                  </Text>
+                )}
+                {tiles ? (
+                  <ToolTile {...tool} width={tileWidth} />
+                ) : (
+                  <View style={{ width: "100%" }}>
+                    <ToolItemRow {...tool} />
+                  </View>
+                )}
+              </React.Fragment>
+            );
+          })}
         </View>
+
+        {listed.length < group.items.length && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Looking for something else? Search all care tools"
+            onPress={onSearch}
+            style={({ pressed }) => ({
+              minHeight: 48,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <Icon name="search-outline" size={18} color={themeForeground("#7F2FA1")} />
+            <Text
+              style={{
+                fontFamily: "DMSans_600SemiBold",
+                fontSize: 14,
+                color: themeForeground("#7F2FA1"),
+              }}
+            >
+              Looking for something else?
+            </Text>
+          </Pressable>
+        )}
       </View>
     </Fade>
   );
@@ -1595,6 +1760,8 @@ export function ToolkitScreen() {
   const [openCategory, setOpenCategory] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
+  // Set when a category sends someone here to search, so they can type at once.
+  const [focusSearch, setFocusSearch] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [scope, setScope] = useState<CareToolScope>("all");
   const [sort, setSort] = useState<CareToolSort>("relevance");
@@ -1745,13 +1912,14 @@ export function ToolkitScreen() {
       blurb: "People, shifts and messages",
       subtitle: "People, shifts, tasks, schedule, messages and handoffs",
       tone: "team",
+      layout: "tiles",
       items: [
         {
           title: "Today & caregiver shift board",
           label: "Today’s shifts",
           section: "Today",
-          subtitle: "Who is on, what to do, and notes",
-          icon: "people-outline",
+          subtitle: "Who is here today",
+          icon: "sunny-outline",
           keywords: "today shift board handoff caregiver",
           onPress: () => n.navigate("CareShiftBoard"),
         },
@@ -1759,25 +1927,16 @@ export function ToolkitScreen() {
           title: "On-shift caregiver mode",
           label: "My shift",
           section: "Today",
-          subtitle: "Start, write things down, and finish",
-          icon: "pulse-outline",
+          subtitle: "Start and finish",
+          icon: "person-outline",
           keywords: "shift caregiver work takeover closeout",
           onPress: () => n.navigate("OnShiftCaregiver"),
-        },
-        {
-          title: "Live care team & continuity",
-          label: "Who is here now",
-          section: "Today",
-          subtitle: "And who comes next",
-          icon: "git-compare-outline",
-          keywords: "continuity current caregiver handoff next shift",
-          onPress: () => n.navigate("CareContinuity"),
         },
         {
           title: "Care tasks & shared care plan",
           label: "Care tasks",
           section: "Today",
-          subtitle: "What to do and who does it",
+          subtitle: "What needs doing",
           icon: "checkbox-outline",
           keywords: "tasks assign responsibilities follow up",
           onPress: () => n.navigate("CareTasks"),
@@ -1786,42 +1945,79 @@ export function ToolkitScreen() {
           title: "Family care calendar & agenda",
           label: "Care calendar",
           section: "Today",
-          subtitle: "Visits, tasks, shifts and reminders",
-          icon: "notifications-outline",
+          subtitle: "Visits and reminders",
+          icon: "calendar-outline",
           keywords: "calendar agenda day week reminder",
           onPress: () => n.navigate("CareCalendar"),
         },
         {
+          title: "Caregiver availability & schedule",
+          label: "Schedule",
+          section: "Plan and talk",
+          subtitle: "Plan and ask for help",
+          icon: "time-outline",
+          keywords: "availability schedule shifts swap attendance",
+          onPress: () => n.navigate("CareSchedule"),
+        },
+        {
+          title: "Care team & sharing",
+          label: "Care team",
+          section: "Plan and talk",
+          subtitle: "Who can help",
+          icon: "people-outline",
+          keywords: "family invite access roles team share",
+          onPress: () => n.navigate("CareTeam"),
+        },
+        {
+          title: "Care Team Chat",
+          label: "Team chat",
+          section: "Plan and talk",
+          subtitle: "Message each other",
+          icon: "chatbubbles-outline",
+          keywords: "chat message caregiver family group private conversation",
+          onPress: () => n.navigate("CareTeamChat"),
+        },
+        {
+          title: "Family communication center",
+          label: "Family updates",
+          section: "Plan and talk",
+          subtitle: "News and call notes",
+          icon: "heart-outline",
+          keywords: "family communication updates acknowledgement",
+          onPress: () => n.navigate("FamilyCommunication"),
+        },
+        // Each of these opens from the tool named in `inside`.
+        {
+          title: "Live care team & continuity",
+          label: "Who is here now",
+          inside: "Today’s shifts",
+          subtitle: "And who comes next",
+          icon: "git-compare-outline",
+          keywords: "continuity current caregiver handoff next shift",
+          onPress: () => n.navigate("CareContinuity"),
+        },
+        {
           title: "Needs coordination",
           label: "Things to sort out",
-          section: "Today",
+          inside: "Care calendar",
           subtitle: "Clashes and gaps in the plan",
           icon: "warning-outline",
           keywords: "conflicts inbox coordination overlap uncovered",
           onPress: () => n.navigate("CareCoordinationInbox"),
         },
         {
-          title: "Caregiver availability & schedule",
-          label: "Schedule",
-          section: "Plan who comes",
-          subtitle: "Shifts and when people can help",
-          icon: "calendar-outline",
-          keywords: "availability schedule shifts swap attendance",
-          onPress: () => n.navigate("CareSchedule"),
-        },
-        {
           title: "Recurring care coverage",
           label: "Times that need someone",
-          section: "Plan who comes",
+          inside: "Schedule",
           subtitle: "When someone must be there",
-          icon: "time-outline",
+          icon: "repeat-outline",
           keywords: "recurring coverage requirement schedule",
           onPress: () => n.navigate("CareCoverageRequirements"),
         },
         {
           title: "Weekly coverage approval",
           label: "Weekly plan",
-          section: "Plan who comes",
+          inside: "Schedule",
           subtitle: "Plan the week and send it to everyone",
           icon: "checkmark-done-outline",
           keywords: "weekly approval publish assignment response deadline",
@@ -1830,7 +2026,7 @@ export function ToolkitScreen() {
         {
           title: "Smart Coverage Planner",
           label: "Find someone",
-          section: "Plan who comes",
+          inside: "Schedule",
           subtitle: "See who is free when no one is planned",
           icon: "sparkles-outline",
           keywords: "smart planner match caregiver suggestions coverage",
@@ -1839,56 +2035,29 @@ export function ToolkitScreen() {
         {
           title: "Open caregiver coverage",
           label: "Ask for help",
-          section: "Plan who comes",
+          inside: "Schedule",
           subtitle: "Ask the team to take a shift",
           icon: "megaphone-outline",
           keywords: "open coverage uncovered request claim backup",
           onPress: () => n.navigate("CareCoverageRequests"),
         },
         {
-          title: "Care team & sharing",
-          label: "Care team",
-          section: "Talk and share",
-          subtitle: "Who can help, and invite people",
-          icon: "people-outline",
-          keywords: "family invite access roles team share",
-          onPress: () => n.navigate("CareTeam"),
-        },
-        {
-          title: "Care Team Chat",
-          label: "Team chat",
-          section: "Talk and share",
-          subtitle: "Message everyone or one person",
-          icon: "chatbubbles-outline",
-          keywords: "chat message caregiver family group private conversation",
-          onPress: () => n.navigate("CareTeamChat"),
-        },
-        {
-          title: "Family communication center",
-          label: "Family updates",
-          section: "Talk and share",
-          subtitle: "Share news with the family",
-          icon: "chatbubbles-outline",
-          keywords: "family communication updates acknowledgement",
-          onPress: () => n.navigate("FamilyCommunication"),
-        },
-        {
-          title: "Provider & insurance communication",
-          label: "Calls and messages",
-          section: "Talk and share",
-          subtitle: "What doctors and insurance told you",
-          icon: "document-text-outline",
-          keywords: "provider insurance calls messages portal follow up",
-          onPress: () => n.navigate("CareCommunicationLog"),
-        },
-        {
           title: "Care coordination analytics",
           label: "How the week went",
-          section: "Talk and share",
+          inside: "Schedule",
           subtitle: "Hours, tasks and check-ins",
           icon: "bar-chart-outline",
           keywords: "analytics workload coverage attendance trends",
           onPress: () => n.navigate("CareAnalytics"),
+        },
+        {
+          title: "Provider & insurance communication",
+          label: "Calls and messages",
+          inside: "Family updates",
+          subtitle: "What doctors and insurance told you",
+          icon: "document-text-outline",
+          keywords: "provider insurance calls messages portal follow up",
+          onPress: () => n.navigate("CareCommunicationLog"),
         },
       ],
     },
@@ -1934,7 +2103,7 @@ export function ToolkitScreen() {
   );
   const categoryOptions = groups.map((group) => ({
     title: group.title,
-    count: group.items.length,
+    count: group.items.filter((item) => !item.inside).length,
   }));
 
   function openTool(item: ToolItem) {
@@ -1964,6 +2133,13 @@ export function ToolkitScreen() {
           group={activeGroup}
           preferences={preferences}
           onBack={() => setOpenCategory(null)}
+          onSearch={() => {
+            setScope("all");
+            setSort("relevance");
+            setQuery("");
+            setFocusSearch(true);
+            setOpenCategory(null);
+          }}
           onOpenTool={openTool}
           onTogglePin={togglePin}
         />
@@ -2046,6 +2222,7 @@ export function ToolkitScreen() {
             <Icon name="search-outline" size={24} color={themeForeground("#7F2FA1")} />
             <TextInput
               accessibilityLabel="Search care tools"
+              autoFocus={focusSearch}
               placeholder={contentWidth >= 320 && fontScale <= 1.05 ? "Try “medication”, “vitals”…" : "Search care tools"}
               placeholderTextColor={themeForeground("#AAA0B2")}
               value={query}
@@ -2055,7 +2232,10 @@ export function ToolkitScreen() {
               returnKeyType="search"
               onSubmitEditing={() => Keyboard.dismiss()}
               onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
+              onBlur={() => {
+                setSearchFocused(false);
+                setFocusSearch(false);
+              }}
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -2304,7 +2484,7 @@ export function ToolkitScreen() {
               title,
               blurb,
               tone,
-              count: items.length,
+              count: items.filter((item) => !item.inside).length,
             }))}
             onOpen={(title) => {
               Keyboard.dismiss();
