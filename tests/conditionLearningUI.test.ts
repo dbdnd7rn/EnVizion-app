@@ -15,11 +15,9 @@ test("learning screens use published records rather than static draft content", 
   assert.match(guide, /<OrganPanel/);
   assert.match(read("src/components/LearnSteps.tsx"), /<ConditionArtwork/);
 });
-test("More topics and each guide expose the existing assistant and references", () => {
-  for (const screen of [read("src/screens/LearnMoreScreen.tsx"), guide]) {
-    assert.match(screen, /n\.navigate\("Assistant"(?:,|\))/);
-    assert.match(screen, /n\.navigate\("Resources"\)/);
-  }
+test("Learn and each guide expose the existing assistant and references", () => {
+  for (const screen of [library, guide]) assert.match(screen, /n\.navigate\("Assistant"(?:,|\))/);
+  for (const screen of [read("src/screens/LearnMoreScreen.tsx"), guide]) assert.match(screen, /n\.navigate\("Resources"\)/);
   assert.match(read("src/screens/LearnMoreScreen.tsx"), /n\.navigate\("DoctorVisitCompanion"\)/);
   assert.doesNotMatch(guide, /n\.navigate\("DoctorVisitCompanion"|Questions to ask your healthcare provider|More planning tools/);
   assert.match(guide, /questionSections\.map/);
