@@ -59,6 +59,12 @@ export function referencesForCondition(id: string): Reference[] {
   if (id === "memory") return memoryLinks;
   return topicById(id)?.references ?? [];
 }
+const samePage = (url: string) => url.toLowerCase().replace(/\/+$/, "");
+/** Each page once, without the guide's own source. Capital letters or a final slash do not make a new page. */
+export function otherReferences(references: Reference[], source?: string): Reference[] {
+  const seen = new Set(source ? [samePage(source)] : []);
+  return references.filter(({ url }) => !seen.has(samePage(url)) && seen.add(samePage(url)));
+}
 export function questionsForCondition(id: string): string[] {
   if (id === "memory") return topicById("dementia")!.questions;
   return topicById(id)?.questions ?? [];
