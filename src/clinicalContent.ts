@@ -72,13 +72,14 @@ function mapContent(row: any): ClinicalContentRecord {
 const contentSelect =
   "id, slug, title, category, description, icon, read_time, sections, source_url, status, version, review_notes, reviewed_at, approved_at, published_at, updated_at";
 
-export async function loadPublishedGuides(): Promise<ClinicalContentRecord[]> {
-  const { data, error } = await supabase
+export async function loadPublishedGuides(signal?: AbortSignal): Promise<ClinicalContentRecord[]> {
+  const query = supabase
     .from("clinical_content")
     .select(contentSelect)
     .eq("status", "published")
     .order("category", { ascending: true })
     .order("title", { ascending: true });
+  const { data, error } = await (signal ? query.abortSignal(signal) : query);
 
   if (error) throw error;
   return (data ?? []).map(mapContent);

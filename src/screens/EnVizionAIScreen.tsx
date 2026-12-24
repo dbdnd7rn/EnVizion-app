@@ -8,6 +8,9 @@ import {
 } from "react-native";
 import { useCare } from "../store";
 import { makeMessage } from "../assistant/model";
+import { parseLearningRequest } from "../assistant/conditionLearning";
+import { specialistIndex } from "../assistant/tutorTopics";
+import { TutorLesson } from "../components/TutorLesson";
 import { profileRequestGate } from "../assistant/profileRequestGate";
 import {
   askCareAI, validateAssistantDraft,
@@ -49,7 +52,7 @@ function ActionButton({ title, icon, onPress, disabled = false, secondary = fals
       })}>
       {icon && <Icon name={icon} color={secondary ? themeForeground(PURPLE) : themeForeground("#FFFFFF")} size={18}/>}
       <Text style={{
-        fontFamily: "DMSans_600SemiBold", fontSize: 13.5,
+        fontFamily: "DMSans_600SemiBold", fontSize: 13.5, flexShrink: 1, textAlign: "center",
         color: secondary ? themeForeground(PURPLE) : themeForeground("#FFFFFF"),
       }}>{title}</Text>
     </Pressable>
@@ -93,8 +96,9 @@ export function EnVizionAIScreen() {
   const { state, dispatch } = useCare();
   const scroll = useRef<ScrollView>(null);
   const [keyboardInset, setKeyboardInset] = useState(0);
-  const [draftText, setDraftText] = useState(learningPrompt ?? "");
-  useEffect(() => { if (learningPrompt) setDraftText(learningPrompt); }, [learningPrompt]);
+  const [draftText, setDraftText] = useState("");
+  const started = useRef<string | undefined>(undefined);
+  const lastLesson = useRef<string | null>(null);
   const [careDataAllowed, setCareDataAllowed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profilePrompt, setProfilePrompt] = useState<string | null>(null);
@@ -152,7 +156,9 @@ export function EnVizionAIScreen() {
     // The ref locks synchronously, so double-clicks before React re-renders cannot send twice.
     if (!value || busy || sendingRef.current) return;
     const includeCareData = explicitlyApprovedProfile || careDataAllowed;
-    const gate = profileRequestGate(value, { careRecipientId: state.careRecipientId, includeCareData });
+    const previous = retry && messages.at(-1)?.role === "user" ? messages.at(-2) : messages.at(-1);
+    const lesson = explicitlyApprovedProfile ? undefined : previous?.learning?.tutor?.context;
+    const gate = profileRequestGate(value, { careRecipientId: state.careRecipientId, includeCareData, lesson });
     if (gate !== "ready") {
       // The same blocked shortcut must not generate another pair of chat bubbles.
       const blockedKey = `${state.careRecipientId ?? "none"}:${gate}:${value.toLowerCase()}`;
@@ -180,7 +186,10 @@ export function EnVizionAIScreen() {
     // A new consent scope must NEVER inherit messages collected before permission was granted.
     const priorMessages = explicitlyApprovedProfile ? [] :
       retry && messages.at(-1)?.role === "user" ? messages.slice(0, -1) : messages;
-    const history: AssistantHistory[] = priorMessages.slice(-12)
+    // End the toolkit history at the last local lesson. Never send a Learn
+    // question or a quoted guide to the profile service as chat history.
+    const cutoff = priorMessages.map(m => Boolean(m.learning?.tutor)).lastIndexOf(true);
+    const history: AssistantHistory[] = priorMessages.slice(cutoff + 1).slice(-12)
       .filter(m => m.role === "user" || m.role === "assistant")
       .map(m => ({ role: m.role as "user" | "assistant", content: m.text }));
     if (!retry) dispatch({ type: "conversation-turn", messages: [makeMessage("user", value)] });
@@ -188,7 +197,7 @@ export function EnVizionAIScreen() {
     setBusy(true);
     try {
       const response = await askCareAI({
-        message: value, history,
+        message: value, history, lesson,
         careRecipientId: state.careRecipientId,
         includeCareData,
       });
@@ -203,6 +212,15 @@ export function EnVizionAIScreen() {
       if (id === requestId.current) setBusy(false);
     }
   }, [busy, careDataAllowed, dispatch, messages, pending, profilePrompt, state.careRecipientId]);
+
+  useEffect(() => {
+    // Learn routes carry only an education shortcut. Never auto-send arbitrary
+    // route text to the authenticated care assistant.
+    if (!learningPrompt || busy || saving || pending || started.current === learningPrompt) return;
+    started.current = learningPrompt;
+    if (parseLearningRequest(learningPrompt)) void send(learningPrompt);
+    else setDraftText(learningPrompt);
+  }, [learningPrompt, busy, saving, pending, send]);
 
   const editPending = (changes: Partial<Record<string,string>>) => {
     if (!pending) return;
@@ -288,7 +306,10 @@ export function EnVizionAIScreen() {
 
       <ScrollView ref={scroll} style={{ flex: 1 }} automaticallyAdjustKeyboardInsets={Platform.OS !== "ios"}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
-        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+        onContentSizeChange={() => {
+          if (!busy && messages.at(-1)?.learning?.tutor) return;
+          scroll.current?.scrollToEnd({ animated: false });
+        }}
         contentContainerStyle={{ paddingHorizontal: 17, paddingVertical: 16, gap: 13 }}>
         {!messages.length && (
           <View style={[glass(), { backgroundColor: themeBackground("#F8F0FCEC"), padding: 22, gap: 15 }]}>
@@ -382,8 +403,14 @@ export function EnVizionAIScreen() {
         </View>
 
         {messages.map(item => (
-          <View key={item.id} style={[glass(), {
-            maxWidth: "94%", alignSelf: item.role === "user" ? "flex-end" : "flex-start",
+          <View key={item.id} onLayout={({nativeEvent}) => {
+            if (!item.learning?.tutor || item.id !== messages.at(-1)?.id || lastLesson.current === item.id) return;
+            const y = Math.max(0, nativeEvent.layout.y - 10);
+            lastLesson.current = item.id;
+            requestAnimationFrame(() => scroll.current?.scrollTo({ y, animated:false }));
+          }} style={[glass(), {
+            ...(item.learning?.tutor ? { width: "100%" as const } : {}),
+            maxWidth: item.learning?.tutor ? "100%" : "94%", alignSelf: item.role === "user" ? "flex-end" : "flex-start",
             backgroundColor: item.role === "user" ? themeAction(PURPLE) : themeBackground("#FFFDFFF0"),
             borderBottomRightRadius: item.role === "user" ? 7 : 22,
             borderBottomLeftRadius: item.role === "user" ? 22 : 7,
@@ -393,10 +420,15 @@ export function EnVizionAIScreen() {
               letterSpacing: 1.2, color: item.role === "user" ? "#F0E3F8" : themeForeground(PURPLE) }}>
               {item.role === "user" ? "YOU" : "ENVIZION AI"}
             </Text>
-            <Text selectable style={{ fontFamily: "DMSans_400Regular", fontSize: 14,
+            {item.learning?.tutor ? <TutorLesson card={item.learning.tutor}
+              ask={item.id === messages.at(-1)?.id && !busy && !pending ? (s) => void send(s) : undefined}
+              onEmergency={() => n.navigate("Emergency")}
+              onTrack={item.learning.topicId || item.learning.guideId ? () => n.navigate("Guide", { id: item.learning!.guideId ?? item.learning!.topicId!, step: "Track" }) : undefined}
+              onSpecialist={() => n.navigate("Specialist", { index: specialistIndex(item.learning!.tutor!.context.id) })}/>
+            : <Text selectable style={{ fontFamily: "DMSans_400Regular", fontSize: 14,
               lineHeight: 22, color: item.role === "user" ? "#FFFFFF" : themeForeground(INK) }}>
               {item.text}
-            </Text>
+            </Text>}
             {item.trends && careDataAllowed && previousProfile.current === state.careRecipientId && state.careRecipientId &&
               item.id === [...messages].reverse().find(m => m.trends)?.id && (
               <AICareTrends key={state.careRecipientId + item.id} initial={item.trends} careRecipientId={state.careRecipientId}/>
@@ -421,7 +453,7 @@ export function EnVizionAIScreen() {
                   void send(question, false, true);
                 }}/>
             )}
-            {item.role === "assistant" && item.learning && (
+            {item.role === "assistant" && item.learning && (!item.learning.tutor || (item.learning.guideId || item.learning.topicId) && item.id === messages.at(-1)?.id) && (
               <ActionButton title={item.learning.guideId ? "Open published guide" : item.learning.topicId ? "Open condition resources" : "Browse learning library"} icon="book-outline" secondary
                 onPress={() => {
                   const guideId = item.learning?.guideId ?? item.learning?.topicId;
@@ -534,7 +566,7 @@ export function EnVizionAIScreen() {
           <TextInput value={draftText} onChangeText={setDraftText} multiline
             onFocus={() => requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }))}
             accessibilityLabel="Message EnVizion AI"
-            placeholder="Ask about your toolkit, or set a reminder…"
+            placeholder={messages.at(-1)?.learning?.tutor ? "Ask a follow-up question…" : "Ask about your toolkit, or set a reminder…"}
             placeholderTextColor={themeForeground("#958DA4")} maxLength={1800}
             style={{
               flex: 1, minHeight: 50, maxHeight: 125,

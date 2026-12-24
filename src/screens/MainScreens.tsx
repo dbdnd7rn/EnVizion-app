@@ -20,6 +20,7 @@ import {
   type CareSpace,
 } from "../careTeam";
 import { loadPublishedGuides, type ClinicalContentRecord } from "../clinicalContent";
+import { TutorEntry } from "../components/TutorLesson";
 import { ConditionArtwork } from "../components/ConditionArtwork";
 import { conditionTopics } from "../conditionReferences";
 import { areaConditions, learnCategories, type LearnCategoryMeta } from "../learnPresentation";
@@ -2582,6 +2583,7 @@ export function LibraryScreen() {
           </Text>
           <Text style={[S.body, { fontSize: 16 }]}>What would you like to focus on today?</Text>
         </View>
+        <TutorEntry onPress={() => n.navigate("Assistant", { learningPrompt: "Choose a topic" })} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
           {learnCategories.map(category => tile(category.id, category.short, "Learn about " + category.title, category.tint,
             <ConditionArtwork id={category.artworkKey} title={category.title} size={92} bare />, () => openArea(category)))}

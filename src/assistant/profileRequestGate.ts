@@ -1,3 +1,4 @@
+import { learningSafety, type LessonContext } from "./tutorIntent.ts";
 import { parseLearningRequest } from "./conditionLearning.ts";
 import { requestedToolkitRecords, wantsTrends } from "../../supabase/functions/care-ai/toolkit.ts";
 
@@ -8,10 +9,10 @@ export type ProfileRequestGate = "ready" | "select-profile" | "enable-profile";
  */
 export function profileRequestGate(
   message: string,
-  input: { careRecipientId: string | null; includeCareData: boolean },
+  input: { careRecipientId: string | null; includeCareData: boolean; lesson?: LessonContext },
 ): ProfileRequestGate {
   const text = message.trim();
-  if (parseLearningRequest(text)) return "ready";
+  if (learningSafety(text) || parseLearningRequest(text, input.lesson)) return "ready";
   const needsRecords = wantsTrends(text) || requestedToolkitRecords(text).length > 0 ||
     /\b(?:remind me|set|create|schedule|prepare|draft)\b.{0,35}\breminder\b/i.test(text) ||
     /\b(?:write|add|create|prepare|draft|record)\b.{0,65}\b(?:care |communication )?notes?\b/i.test(text);

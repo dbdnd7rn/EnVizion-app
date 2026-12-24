@@ -1,116 +1,221 @@
-import { topicById, referencesForCondition, questionsForCondition, safeReference } from "../conditionReferences.ts";
-// Bounded education lookup. Only explicit educational requests enter this flow.
-export type LearningGuide = { id: string; title: string; category: string; description: string; status: string; version: number; sections: { title: string; body: string }[]; url?: string };
-export type LearningLink = { guideId?: string; topicId?: string };
+import { questionsForCondition, safeReference, type Reference } from "../conditionReferences.ts";
+import { specialists } from "../content.ts";
+import { availableDoctorVisitSuggestions, doctorVisitSpecialtyOptions } from "../doctorVisitQuestionSuggestions.ts";
+import { learningParts, type LearnPart, type LearnSection } from "../learnPresentation.ts";
+import { clean, intents, parseTutor, terms, type Intent, type LessonContext, type Request } from "./tutorIntent.ts";
+import { subjects, subjectFor, specialistFor, specialistIndex, specialtyIds, titleFor, tutorReferences } from "./tutorTopics.ts";
+
+export type LearningGuide = {
+  id: string; title: string; category: string; description: string; status: string;
+  version: number; sections: LearnSection[]; url?: string;
+};
+export type TutorCard = {
+  context: LessonContext;
+  title: string;
+  text: string;
+  source?: string;
+  links?: Reference[];
+  group?: Exclude<LearnPart, { kind: "section" }>;
+  chapters?: number;
+  choices?: string[];
+  quiz?: { prompt: string; options: string[]; correct: number; reason: string };
+};
+export type LearningLink = { guideId?: string; topicId?: string; tutor?: TutorCard };
 export type LearningAnswer = { reply: string; action: null; learning: LearningLink; suggestions: string[] };
-type Mode = "overview" | "questions" | "references";
-type Request = { mode: Mode; topic: string } | { mode: "menu" };
-
-const normalize = (value: string) => value.toLowerCase().replace(/[’']/g, "").replace(/[‐‑–—-]/g, " ").replace(/\s+/g, " ").trim();
-const topics = [
-  { label: "COPD", aliases: ["copd", "chronic obstructive pulmonary disease", "living with copd"], match: /\bcopd\b|chronic obstructive pulmonary disease/i },
-  { label: "CHF", aliases: ["chf", "heart failure", "congestive heart failure", "understanding heart failure"], match: /\bchf\b|heart failure/i },
-  { label: "Diabetes", aliases: ["diabetes"], match: /diabetes/i },
-  { label: "Type 1 diabetes", aliases: ["type 1 diabetes"], match: /type[ -]?1 diabetes/i },
-  { label: "Type 2 diabetes", aliases: ["type 2 diabetes"], match: /type[ -]?2 diabetes/i },
-  { label: "Kidney disease", aliases: ["kidney disease", "kidney health"], match: /kidney|renal/i },
-  { label: "Renal failure", aliases: ["kidney failure", "renal failure"], match: /kidney failure|renal failure/i },
-  { label: "Dialysis", aliases: ["dialysis", "renal failure and dialysis"], match: /dialysis/i },
-  { label: "Stroke", aliases: ["stroke", "stroke recovery", "after a stroke or tia", "stroke and tia"], match: /\bstroke\b/i },
-  { label: "TIA", aliases: ["tia", "transient ischemic attack"], match: /\btia\b|transient ischemic attack/i },
-  { label: "Dementia", aliases: ["dementia"], match: /dementia/i },
-  { label: "Alzheimer’s disease", aliases: ["alzheimers", "alzheimers disease", "alzheimer disease"], match: /alzheimer/i },
-  { label: "Memory care", aliases: ["memory care", "memory and neurological care", "memory & neurological care"], match: /memory/i },
-  { label: "Parkinson’s disease", aliases: ["parkinsons", "parkinsons disease", "parkinson disease"], match: /parkinson/i },
-];
-function topicFor(value: string) { return topics.find(t => t.aliases.includes(normalize(value))); }
-function catalogId(label: string): string | undefined {
-  const key = normalize(label);
-  const ids: Record<string,string> = {"copd":"copd","chf":"heart","diabetes":"diabetes","kidney disease":"kidney","renal failure":"renal-failure","dialysis":"dialysis","stroke":"stroke","tia":"tia","dementia":"dementia","alzheimers disease":"alzheimers","parkinsons disease":"parkinsons","memory care":"dementia"};
-  return ids[key];
-}
-
+export const parseLearningRequest = parseTutor;
 export function learningPromptForGuide(guide: Pick<LearningGuide, "id" | "title">) {
-  const catalog = topicById(guide.id);
-  if (catalog) {
-    const exact = topics.find(t => catalogId(t.label) === catalog.id);
-    if (exact) return "Learn about " + exact.label;
-  }
-  const explicit = topicFor(guide.title) ?? topicFor(guide.id);
-  const inferred = topics.find(t => t.match.test(guide.title + " " + guide.id));
-  return explicit || inferred ? "Learn about " + (explicit ?? inferred)!.label : "Browse condition guides";
+  const label = titleFor(guide.id);
+  if (label) return "Learn about " + label;
+  const hits = subjects.filter(s => s.match.test(clean(guide.title)));
+  return hits.length === 1 ? "Learn about " + hits[0].label : "Browse condition guides";
 }
 
-export function parseLearningRequest(message: string): Request | null {
-  const text = normalize(message).replace(/[?!.]+$/, "").trim();
-  if (/^(learn about health conditions|browse condition guides|show disease guides|learn about diseases|condition education)$/.test(text)) return { mode: "menu" };
-  const patterns: [Mode, RegExp][] = [
-    ["questions", /^(?:questions (?:to ask|for) (?:my |our |the )?(?:doctor|clinician|healthcare provider|care team) (?:about|for)|questions (?:about|for)|what (?:questions )?should (?:i|we) ask (?:my |our |the )?(?:doctor|clinician|healthcare provider|care team) about) (.+)$/],
-    ["references", /^(?:references (?:for|about)|resources (?:for|about)|trusted (?:references|resources) (?:for|about)|where can i learn (?:more )?about) (.+)$/],
-    ["overview", /^(?:learn (?:more )?about|tell me about|explain|what is|what are|what does) (.+?)(?: mean)?$/],
-  ];
-  for (const [mode, pattern] of patterns) {
-    const match = text.match(pattern);
-    if (match && topicFor(match[1])) return { mode, topic: match[1] };
-  }
-  // Bare stroke/TIA may describe an emergency; require explicit education wording.
-  if (topicFor(text) && !/\bstroke\b|\btia\b|transient ischemic attack/.test(text)) return { mode: "overview", topic: text };
-  return null; // symptoms, diagnosis, treatment and open-ended clinical requests remain with the existing assistant.
-}
+const aliases: Partial<Record<Intent, RegExp>> = {
+  overview: /\b(overview|basics|what is|what happens|what does|understand|introduction|meaning|in brief)\b/,
+  care: /\b(daily|home|communication|routine|caregiv\w*|support|safety|living with|care at home|care tips|help)\b/,
+  treatment: /\b(treatment|rehab\w*|management|recovery|therap\w*|medication|medicines|procedures?|care options|inhalers)\b/,
+  causes: /\b(causes?|risks?|triggers?|prevention|why|prevent)\b/,
+  tests: /\b(tests?|labs?|diagnos\w*|screening|evaluation|assessment|examination|scans?|spirometry|imaging)\b/,
+  symptoms: /\b(notice|symptoms?|common signs|what changes|recognizing|changes to watch)\b/,
+  warning: /\b(emergency|red zone|urgent|contact|call|warning|help now|seek help|red flags)\b/,
+  track: /\b(observe|observations?|baseline|tracking|track|monitor\w*|keep notes|record|log|notice)\b/,
+  advocate: /\b(advoca\w*|speak up|coordinate|respite|care coordination)\b/,
+  team: /\b(specialist|team|role)\b/,
+};
+const questionHeading = /^(?:.*\bquestions (?:for|to|you|caregivers)|questions$|prepare for|your next visit|what to ask|bring your notes)/i;
+const isQuestion = (p: LearnPart) => p.kind === "section" && questionHeading.test(p.section.title);
+const heading = (p: LearnPart) => p.kind === "section" ? p.section.title : p.kind === "zones" ? "Action zones" : "B.E. F.A.S.T.";
+const body = (p: LearnPart) => p.kind === "section" ? p.section.body :
+  (p.kind === "zones" ? p.zones : p.signs).map(x => x.section.title + "\n" + x.section.body).join("\n\n");
 
-const questionSection = (s: LearningGuide["sections"][number]) => /question|prepare|next visit|bring your notes|contact plan/i.test(s.title) || s.body.includes("?");
-const disclaimer = "For education only. Ask your healthcare provider about individual care; this assistant cannot assess symptoms, diagnose or recommend treatment.";
-const response = (reply: string, learning: LearningLink = {}, suggestions: string[] = []): LearningAnswer => ({ reply, action: null, learning, suggestions });
-
-export function answerLearningRequest(request: Request, records: LearningGuide[]): LearningAnswer {
-  // Independent publication check: never show drafts, even if a caller supplies them.
-  const guides = records.filter(g => g.status === "published" && g.category === "Condition guide");
-  if (request.mode === "menu") {
-    if (!guides.length) return response("No published condition guides are available right now. Please check the learning library.");
-    const labels = topics.filter(t => guides.some(g => t.match.test(g.title + " " + g.id))).map(t => t.label);
-    return response("Choose a published learning guide:\n\n" + guides.map(g => "• " + g.title).join("\n") + "\n\n" + disclaimer, {}, labels.slice(0, 3).map(label => "Learn about " + label));
+// Only complete, reviewed sections may be returned. A question about a test
+// should get its explanation, not an appointment question mentioning that test.
+function choosePart(parts: LearnPart[], request: Request) {
+  const { mode, part, keywords = [] } = request;
+  if (mode === "next" || mode === "previous") {
+    return Math.min(parts.length - 1, Math.max(0, (part ?? (mode === "next" ? -1 : 1)) + (mode === "next" ? 1 : -1)));
   }
-  const topic = topicFor(request.topic);
-  if (!topic) return response("I could not match that request to a condition. Browse the published learning library.");
-  // Prefer explicit titles, then the related published condition guide. Never infer a
-  // specific diagnosis from a broader guide: its actual title remains visible.
-  const matches = guides.filter(g => topic.match.test(g.title + " " + g.id));
-  const requested = normalize(request.topic);
-  const exact = matches.find(g => normalize(g.title) === requested || normalize(g.id) === requested);
-  const guide = exact ?? (matches.length === 1 ? matches[0] : undefined);
-  const catalog = catalogId(topic.label);
-  const external = catalog ? referencesForCondition(catalog) : [];
-  const starters = catalog ? questionsForCondition(catalog) : [];
-  const listReferences = external.map(r => "• " + r.label + "\n" + r.url).join("\n");
-  if (!guide) {
-    if (matches.length) return response("There is more than one related published guide. Open Learn & Support to choose the right one:\n" + matches.map(g => "• " + g.title).join("\n"), {}, ["Browse condition guides"]);
-    const intro = "I couldn't find a published guide for " + topic.label + " yet. I won't substitute an unreviewed clinical answer.";
-    const content = request.mode === "questions" && starters.length
-      ? "\n\nConversation starters for your clinician:\n" + starters.map(q => "• " + q).join("\n")
-      : listReferences ? "\n\nIndependent educational references:\n" + listReferences : "";
-    return response(intro + content + "\n\n" + disclaimer, catalog ? {topicId: catalog} : {}, ["Browse condition guides"]);
+  if (mode === "simple" || mode === "visual") return part ?? 0;
+  if (mode === "zones" || mode === "signs") return parts.findIndex(p => p.kind === (mode === "zones" ? "zones" : "beFast"));
+  if (mode === "questions") return parts.findIndex(isQuestion);
+  if (mode === "symptoms" && parts.some(p => p.kind === "beFast")) return parts.findIndex(p => p.kind === "beFast");
+  if (mode === "warning") {
+    const grouped = parts.findIndex(p => p.kind !== "section");
+    if (grouped >= 0) return grouped;
   }
-  const source = "Published guide: " + guide.title + " · version " + guide.version;
-  const label = topic.label;
-  const suggestions = ["Learn about " + label, "Questions for my doctor about " + label, "References for " + label].filter(s => s !== (request.mode === "overview" ? "Learn about " + label : request.mode === "questions" ? "Questions for my doctor about " + label : "References for " + label));
-  let body: string;
-  if (request.mode === "references") {
-    const url = safeReference(guide.url);
-    body = (url ? "Published guide reference:\n" + url : "No source link is attached to the published guide.") + (listReferences ? "\n\nAdditional external resources:\n" + listReferences : "") + "\nOpen the guide to follow the links.";
-  } else {
-    const selected = request.mode === "questions" ? guide.sections.filter(questionSection) : guide.sections.filter(s => !questionSection(s));
-    // Whole approved sections only. Do not truncate a medical instruction mid-sentence.
-    const excerpts: string[] = [];
-    let length = 0;
-    for (const section of selected) {
-      const block = section.title + "\n" + section.body;
-      if (length + block.length > 2200) break;
-      excerpts.push(block);
-      length += block.length + 2;
+  const intent = aliases[mode];
+  const weights = keywords.filter(w => !/^(general|alway|usual|typical|care|about|after|before|disease|condition|possible|well|lung|heart|kidney|brain|provider|clinician|daily|home|medical|life|sign|symptom|type|cause|change|test|treat|use|call|watch|track|someone|step|check|everyday|happen|work|patient|caregiver|good|person|people|commonly|patient|stage|lead|need|understand|better|help|affected|should|doe|basic|dail|example|first|teach|keep|problem|support|plan|mean|make|the|different|day|manage)$/.test(w));
+  let best = -1, high = 0;
+  parts.forEach((p,i) => {
+    if (isQuestion(p)) return;
+    const name = clean(heading(p)), content = clean(body(p));
+    const titleTerms = terms(name), contentTerms = terms(content);
+    let score = intent?.test(name) ? 7 : intent?.test(content) ? 2 : 0;
+    if (mode === "warning" && /^when to contact/.test(name)) score += 6;
+    if (mode === "care" && /^(daily care|home care)/.test(name)) score += 5;
+    if (mode === "treatment" && /^treatment/.test(name)) score += 4;
+    if (mode === "overview" && !i) score += 2;
+    if (mode === "search" && p.kind !== "section") score -= 2;
+    let matched = 0;
+    for (const w of weights) {
+      if (titleTerms.includes(w)) { score += 12; matched++; }
+      else if (contentTerms.includes(w)) { score += 5; matched++; }
     }
-    body = excerpts.length ? excerpts.join("\n\n") + (excerpts.length < selected.length ? "\n\nOpen the full guide for more." : "")
-      : "Open the full published guide for the available education and questions. I don't have a short reviewed excerpt for this request.";
-    if (request.mode === "questions" && starters.length) body += "\n\nAdditional conversation starters:\n" + starters.map(q => "• " + q).join("\n");
+    if (weights.length && (mode === "overview" || mode === "causes" || mode === "search") &&
+        (matched === 0 || (mode === "causes" && matched < Math.min(weights.length, 2)))) return;
+    if (score > high) { high = score; best = i; }
+  });
+  if (best < 0 && mode === "overview" && !weights.length) return parts.findIndex(p => !isQuestion(p));
+  return best;
+}
+
+function recordFor(id: string, records: LearningGuide[]) {
+  const condition = !!subjectFor(id);
+  const candidates = records.filter(g => condition ? g.category === "Condition guide" : g.category === "Specialist guide");
+  const exact = candidates.find(g => g.id === id);
+  if (exact || !condition) return exact;
+  const named = candidates.filter(g => !titleFor(g.id) && clean(g.title) === clean(titleFor(id)));
+  return named.length === 1 ? named[0] : undefined;
+}
+const contact = "Use the person’s own care plan. For individual advice, ask their healthcare team.";
+const sources = (id: string, g?: LearningGuide) => {
+  const url = safeReference(g?.url);
+  return [...(url ? [{ label: "Guide source · " + new URL(url).hostname.replace(/^www\./,""), url }] : []), ...tutorReferences(id)]
+    .filter((item,i,all) => safeReference(item.url) && all.findIndex(r => r.url === item.url) === i);
+};
+function buildAnswer(card: TutorCard, guide?: LearningGuide, suggestions: string[] = []): LearningAnswer {
+  const { id, mode } = card.context;
+  const full = [
+    card.source, card.title, card.text, card.group && body(card.group),
+    mode === "references" && card.links?.map(r => r.label + "\n" + r.url).join("\n"),
+    card.quiz?.prompt, ...(card.quiz?.options ?? []), contact,
+  ].filter(Boolean).join("\n\n");
+  return {
+    reply: full, action: null, suggestions,
+    learning: { ...(guide ? { guideId: guide.id } : subjectFor(id) ? { topicId: id } : {}), tutor: card },
+  };
+}
+function localPractice(id: string): TutorCard["quiz"] {
+  const subject = subjectFor(id);
+  const index = specialistIndex(id);
+  const correct = subject ? subjects.indexOf(subject) % 2 : index % 2;
+  const other = (index + 2) % specialists.length;
+  const options = subject ? [subject.note, "It was a difficult day. Things were different."] : [specialists[index][1], specialists[other][1]];
+  return {
+    prompt: subject ? "Which example gives the team a clearer picture?" : "What is the focus of this team?",
+    options: correct ? options.reverse() : options, correct,
+    reason: subject ? "A useful note gives a time and a specific observation, without guessing a diagnosis." : specialists[index][2],
+  };
+}
+
+export function answerLearningRequest(request: Request, records: LearningGuide[], offline = false): LearningAnswer {
+  // Publication is enforced again even if a caller accidentally passes managed records.
+  const live = records.filter(g => g.status === "published");
+  const { id, mode } = request;
+  const context: LessonContext = { id, mode };
+  if (mode === "menu" || mode === "specialties" || !titleFor(id)) {
+    const team = mode === "specialties";
+    const published = live.filter(g => g.category === "Condition guide").map(g => g.title);
+    const result = buildAnswer({ context, title: team ? "Meet your care team" : "What would you like to learn?",
+      text: team ? "Choose a specialist to explore their role." : "Choose a topic or type a question. You can ask for a picture, an example or a quick quiz.",
+      choices: team ? specialtyIds : subjects.map(s => s.id) }, undefined, [team ? "Choose a topic" : "Explore specialists"]);
+    if (published.length) result.reply += "\n" + published.join("\n");
+    return result;
   }
-  return response(source + "\n\n" + body + "\n\n" + disclaimer, { guideId: guide.id }, suggestions);
+  const guide = recordFor(id, live);
+  const title = titleFor(id);
+  const index = specialistIndex(id);
+  const links = sources(id, guide);
+  const parts = learningParts((guide?.sections ?? []).filter(s => s.title.trim() && s.body.trim()));
+  const part = request.version === guide?.version ? request.part : undefined;
+  const at = choosePart(parts, { ...request, part });
+  const selected = parts[at];
+  const source = guide ? "Published guide: " + guide.title + " · version " + guide.version : undefined;
+  const page = (n: number) => ({ ...context, part: n, version: guide?.version });
+  const resume = { ...context, part: guide ? part : request.part, version: guide?.version ?? request.version };
+  const label = id === "heart" ? "CHF" : title;
+  const questions = index >= 0 ? availableDoctorVisitSuggestions(doctorVisitSpecialtyOptions[index], []).map(s => s.question) : questionsForCondition(id);
+  const prompt = "Questions for my doctor about " + label;
+  const defaults = [prompt, "Quick quiz", "Trusted sources"];
+  const unavailable = offline ? "The published library is offline." : "I couldn't find a published guide for " + title + " yet.";
+  const nav = (n: number) => [...(n + 1 < parts.length ? ["Next lesson"] : []), ...(n > 0 ? ["Previous lesson"] : []), ...defaults].slice(0, 3);
+  if (request.compare) {
+    const other = recordFor(request.compare, live);
+    const a = parts[choosePart(parts, { id, mode: "overview" })];
+    const bs = learningParts(other?.sections ?? []);
+    const b = bs[choosePart(bs, { id: request.compare, mode: "overview" })];
+    const both = a?.kind === "section" && b?.kind === "section" && body(a).length + body(b).length <= 2200;
+    return buildAnswer({ context, title: title + " and " + titleFor(request.compare),
+      text: both ? title + "\n" + body(a) + "\n\n" + titleFor(request.compare) + "\n" + body(b) : "I need published introductions for both topics to compare them. You can explore each separately.",
+      source: both ? source + " · " + other?.title + " v" + other?.version : undefined,
+      choices: [id, request.compare], links: [...links.slice(0,1), ...sources(request.compare,other).slice(0,1)] });
+  }
+  if (mode === "references") return buildAnswer({ context: resume, title: "Trusted sources", text: "Open a source to explore " + title + " in more depth.", links }, guide, [prompt, "Quick quiz"]);
+  if (mode === "quiz") {
+    // Use a complete published passage. Distractors are headings only, so
+    // there is no fabricated clinical advice among the answer choices.
+    const choices = parts.filter(p => p.kind === "section" && !isQuestion(p) && !/warning|urgent|emergency/i.test(heading(p)) && body(p).length <= 480);
+    const which = choices.length ? ((part ?? -1) + 1) % choices.length : 0;
+    const target = choices[which];
+    let quiz = localPractice(id);
+    if (choices.length >= 2) {
+      const correct = which % 2;
+      const options = [heading(target), heading(choices[(which + 1) % choices.length])];
+      quiz = { prompt: body(target) + "\n\nWhich topic does this describe?", options: correct ? options.reverse() : options, correct, reason: "The passage comes from “" + heading(target) + "”." };
+    }
+    return buildAnswer({ context: page(choices.length >= 2 ? parts.indexOf(target) : part ?? 0), title: "Quick quiz", text: "", quiz, source: choices.length >= 2 ? source : undefined }, guide, ["Show an example", "Choose a topic"]);
+  }
+  if (mode === "example") return buildAnswer({ context: resume, title: "A practice example",
+    text: subjectFor(id)?.note ?? specialists[index][2], source: "Practice only · no care record is used or saved" }, guide, ["What should I track?", prompt, "Quick quiz"]);
+  if (mode === "questions") {
+    const quote = selected && body(selected).length <= 1200 ? body(selected) + "\n\n" : "";
+    return buildAnswer({ context: resume, title: "Questions for the care team", source: quote ? source : undefined,
+      text: (!guide && index < 0 ? unavailable + "\n\n" : "") + quote + "Conversation starters\n" + questions.map(q => "• " + q).join("\n\n") }, guide, ["What should I track?", "Quick quiz", "Trusted sources"]);
+  }
+  const who = index >= 0 ? index : specialistFor(id);
+  if ((mode === "team" || (index >= 0 && !selected && (mode === "overview" || mode === "care" || mode === "simple" || mode === "visual"))) && who !== undefined) {
+    const [role, focus, tip] = specialists[who];
+    return buildAnswer({ context, title: role, text: focus + ".\n\n" + tip,
+      source: "EnVizion · Care team directory", links: links.slice(0,1) }, guide, defaults);
+  }
+  if (selected) {
+    if (body(selected).length > 2200) return buildAnswer({ context: page(at), title, source,
+      text: "I don't have a short reviewed excerpt for this request. Open the guide for the whole section." }, guide, nav(at));
+    return buildAnswer({ context: page(at), title: heading(selected), source, chapters: parts.length,
+      text: selected.kind === "section" ? (mode === "simple"
+        ? body(selected).replace(/([.!?]) +(?=[A-Z])/g, "$1\n\n") : body(selected)) : "",
+      ...(selected.kind !== "section" ? { group: selected } : {}),
+      links: links.slice(0,1) }, guide, nav(at));
+  }
+  const refScore = (r: Reference) => (request.keywords ?? []).filter(w => terms(r.label).includes(w)).length * 2 +
+    Number((aliases[mode] ?? intents[mode as keyof typeof intents])?.test(clean(r.label)) ?? false);
+  links.sort((a,b) => refScore(b) - refScore(a));
+  const tip = mode === "track" ? subjectFor(id)?.note : undefined;
+  const directoryTip = who !== undefined ? specialists[who][2] : "";
+  const promptIndex = mode === "treatment" ? 1 : mode === "warning" ? questions.length-1 : 0;
+  return buildAnswer({
+    context: resume, title, links: links.slice(0,2),
+    text: (guide ? "I couldn’t find that answer in the published guide." : index >= 0 ? "That detail isn’t in the specialist directory." : unavailable)
+      + "\n\n" + (tip ? "Here’s an example of a factual note.\n" + tip : (guide ? "" : directoryTip + "\n\n") + "One useful question for the team is “" + questions[promptIndex] + "”"),
+  }, guide, defaults);
 }
