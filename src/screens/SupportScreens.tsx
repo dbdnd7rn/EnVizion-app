@@ -1,4 +1,4 @@
-import { PageGrow, TabPanel } from "../navigationMotion";
+import { TabPanel } from "../navigationMotion";
 import { themeBorder, artworkColor, themeSurface } from "../themeColors";
 import { themeBackground, themeForeground, themeShadow, themeAction } from "../themeColors";
 import React, { useEffect, useState } from "react";
@@ -36,7 +36,9 @@ import {
   Section,
   Txt,
 } from "../ui";
-import { OnboardingWelcomeStep } from "../components/OnboardingWelcomeStep";
+import { OnboardingNameStep, OnboardingPersonStep, OnboardingWelcomeStep } from "../components/OnboardingWelcomeStep";
+import { carePeople, caringFor, firstNameOf, type CarePerson } from "../onboardingPeople";
+import { useWideStage } from "../wideStage";
 import { useNav } from "./MainScreens";
 import { printResource } from "../printing";
 import { useAuth } from "../auth";
@@ -133,15 +135,17 @@ function InvitationFamilyArtwork() {
 
 export function OnboardingScreen() {
   const { initialInvite, refresh } = useCare();
+  const { user } = useAuth();
+  const firstName = firstNameOf(user?.user_metadata);
   const [step, setStep] = useState(0);
-  const [careMode, setCareMode] = useState<"advocate" | "self" | null>(null);
-  const [name, setName] = useState("");
+  const [person, setPerson] = useState<CarePerson | null>(null);
+  const [name, setName] = useState(firstName);
   const [careName, setCareName] = useState("");
-  const [relationship, setRelationship] = useState("A parent");
   const [faith, setFaith] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [pendingInvite, setPendingInvite] = useState(initialInvite);
+  useWideStage(!pendingInvite);
 
   async function respondToInvite(response: "accept" | "decline") {
     if (!pendingInvite) return;
@@ -159,7 +163,7 @@ export function OnboardingScreen() {
           return;
         }
         setPendingInvite(null);
-        setMessage("Invitation declined. You can create your own EnVizion Life care profile below.");
+        setMessage("Invitation declined. You can create your own EnVizion Life care profile.");
       }
       await refresh();
     } catch (error) {
@@ -173,48 +177,19 @@ export function OnboardingScreen() {
     }
   }
 
-  function chooseMode(mode: "advocate" | "self") {
-    setCareMode(mode);
-    setMessage("");
-    if (mode === "self") {
-      setRelationship("Myself");
-    } else if (relationship === "Myself") {
-      setRelationship("A parent");
-    }
-  }
-
   async function finish() {
+    const choice = carePeople.find((option) => option.id === person);
+    if (!choice || saving) return;
+    const self = choice.id === "self";
     setMessage("");
-
-    if (!careMode) {
-      setMessage("Choose how you plan to use EnVizion Life.");
-      setStep(1);
-      return;
-    }
-
-    const resolvedRelationship = careMode === "self" ? "Myself" : relationship;
-    const resolvedCareName =
-      careMode === "self"
-        ? careName.trim() || name.trim()
-        : careName.trim();
-
-    if (!name.trim() || !resolvedCareName) {
-      setMessage(
-        careMode === "self"
-          ? "Add your name to create your personal care profile."
-          : "Add your name and the name of the person you are caring for.",
-      );
-      return;
-    }
-
     setSaving(true);
     try {
       await saveOnboarding({
         name,
-        careName: resolvedCareName,
-        relationship: resolvedRelationship,
+        careName: self ? name : careName,
+        relationship: choice.relationship,
         faith,
-        careMode,
+        careMode: self ? "self" : "advocate",
       });
 
       await refresh();
@@ -536,307 +511,19 @@ export function OnboardingScreen() {
     );
   }
 
+  if (step === 0) {
+    return <OnboardingWelcomeStep firstName={firstName} onContinue={() => setStep(1)} />;
+  }
+  if (step === 1 || !person) {
+    return (
+      <OnboardingPersonStep firstName={firstName} person={person} onChoose={setPerson}
+        onBack={() => setStep(0)} onContinue={() => { setMessage(""); setStep(2); }} />
+    );
+  }
   return (
-    <Page>
-      <PageGrow value={step} style={{ gap: 20 }}>
-      {step > 0 && (
-        <View style={S.between}>
-          <Brand />
-          <Text style={S.small}>WELCOME • {step + 1} / 3</Text>
-        </View>
-      )}
-
-      {step === 0 ? (
-        <OnboardingWelcomeStep
-          step={step}
-          totalSteps={3}
-          onContinue={() => setStep(1)}
-        />
-      ) : step === 1 ? (
-        <>
-          <Heading
-            eyebrow="CHOOSE YOUR EXPERIENCE"
-            title="How will you use EnVizion?"
-            body="We’ll personalize the words, dashboard, and care tools around the way you’re using the app."
-          />
-
-          <Pressable
-            accessibilityRole="radio"
-            accessibilityState={{ selected: careMode === "advocate" }}
-            accessibilityLabel="Managing care for a loved one"
-            onPress={() => chooseMode("advocate")}
-            style={({ pressed }) => ({
-              position: "relative",
-              overflow: "hidden",
-              borderRadius: 28,
-              borderWidth: careMode === "advocate" ? 2 : 1,
-              borderColor: careMode === "advocate" ? C.purple : "#E9E0EC",
-              backgroundColor: themeBackground(careMode === "advocate" ? "#F7F0FA" : C.white),
-              padding: 20,
-              gap: 14,
-              opacity: pressed ? 0.86 : 1,
-              transform: [{ scale: pressed ? 0.99 : 1 }],
-            })}
-          >
-            <View style={S.between}>
-              <View
-                style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: 18,
-                  backgroundColor: themeBackground("#EBDDF3"),
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Icon name="people-outline" size={27} color={C.purple} />
-              </View>
-              <View
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 14,
-                  borderWidth: 2,
-                  borderColor: careMode === "advocate" ? C.purple : "#CFC4D3",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: themeBackground(C.white),
-                }}
-              >
-                {careMode === "advocate" && (
-                  <View
-                    style={{
-                      width: 14,
-                      height: 14,
-                      borderRadius: 7,
-                      backgroundColor: themeAction(C.purple),
-                    }}
-                  />
-                )}
-              </View>
-            </View>
-            <View style={{ gap: 5 }}>
-              <Text style={[S.h2, { fontSize: 22 }]}>Managing care for a loved one</Text>
-              <Txt>
-                Coordinate a parent, partner, relative, or another person’s care
-                with the people helping you.
-              </Txt>
-            </View>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="radio"
-            accessibilityState={{ selected: careMode === "self" }}
-            accessibilityLabel="Managing my own care"
-            onPress={() => chooseMode("self")}
-            style={({ pressed }) => ({
-              position: "relative",
-              overflow: "hidden",
-              borderRadius: 28,
-              borderWidth: careMode === "self" ? 2 : 1,
-              borderColor: careMode === "self" ? C.purple : "#E9E0EC",
-              backgroundColor: themeBackground(careMode === "self" ? "#F7F0FA" : C.white),
-              padding: 20,
-              gap: 14,
-              opacity: pressed ? 0.86 : 1,
-              transform: [{ scale: pressed ? 0.99 : 1 }],
-            })}
-          >
-            <View style={S.between}>
-              <View
-                style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: 18,
-                  backgroundColor: themeBackground("#FCEAF1"),
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Icon name="person-outline" size={27} color={themeForeground("#B13D70")} />
-              </View>
-              <View
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 14,
-                  borderWidth: 2,
-                  borderColor: careMode === "self" ? C.purple : "#CFC4D3",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: themeBackground(C.white),
-                }}
-              >
-                {careMode === "self" && (
-                  <View
-                    style={{
-                      width: 14,
-                      height: 14,
-                      borderRadius: 7,
-                      backgroundColor: themeAction(C.purple),
-                    }}
-                  />
-                )}
-              </View>
-            </View>
-            <View style={{ gap: 5 }}>
-              <Text style={[S.h2, { fontSize: 22 }]}>Managing my own care</Text>
-              <Txt>
-                Keep your appointments, medicines, questions, care team, and
-                important information organized for yourself.
-              </Txt>
-            </View>
-          </Pressable>
-
-          {Boolean(message) && (
-            <Text accessibilityRole="alert" style={[S.small, { color: C.rose }]}>
-              {message}
-            </Text>
-          )}
-
-          <Button
-            title="Continue"
-            icon="arrow-forward"
-            disabled={!careMode}
-            onPress={() => setStep(2)}
-          />
-          <Button title="Back" secondary onPress={() => setStep(0)} />
-        </>
-      ) : (
-        <>
-          <Heading
-            eyebrow={careMode === "self" ? "YOUR CARE PROFILE" : "YOUR FAMILY CARE SPACE"}
-            title={
-              careMode === "self"
-                ? "Make this care space yours."
-                : "Tell us who you’re caring for."
-            }
-            body={
-              careMode === "self"
-                ? "We’ll use your name throughout your personal care dashboard."
-                : "This creates the care profile your family and caregivers can coordinate around."
-            }
-          />
-
-          <Field
-            label="What should we call you?"
-            value={name}
-            onChange={(value) => {
-              setName(value);
-              if (careMode === "self" && !careName.trim()) setCareName(value);
-            }}
-          />
-
-          {careMode === "advocate" ? (
-            <>
-              <Field
-                label="What should we call the person you’re caring for?"
-                value={careName}
-                onChange={setCareName}
-              />
-              <Text style={S.h3}>Your relationship to them</Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 9 }}>
-                {["A parent", "My partner", "A loved one", "A friend"].map((r) => (
-                  <Pressable
-                    key={r}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: r === relationship }}
-                    onPress={() => setRelationship(r)}
-                    style={[
-                      S.pill,
-                      {
-                        padding: 14,
-                        backgroundColor: r === relationship ? themeAction(C.purple) : themeSurface(C.lavender),
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        S.h3,
-                        {
-                          fontSize: 13,
-                          color: r === relationship ? C.white : C.deep,
-                        },
-                      ]}
-                    >
-                      {r}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          ) : (
-            <Card style={{ backgroundColor: themeBackground("#F7F1FA") }}>
-              <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-                <View
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 16,
-                    backgroundColor: themeBackground("#E9DCF0"),
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Icon name="person-outline" size={23} color={C.purple} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={S.h3}>Personal care profile</Text>
-                  <Txt>
-                    This profile is for you. You can still invite trusted family
-                    or caregivers later.
-                  </Txt>
-                </View>
-              </View>
-            </Card>
-          )}
-
-          <Card>
-            <View style={S.between}>
-              <View style={{ flex: 1 }}>
-                <Text style={S.h3}>Include spiritual encouragement</Text>
-                <Txt>Optional moments of faith on your home screen.</Txt>
-              </View>
-              <Switch
-                accessibilityLabel="Include spiritual encouragement"
-                value={faith}
-                onValueChange={setFaith}
-                trackColor={{ true: C.purple }}
-              />
-            </View>
-          </Card>
-
-          <Txt style={S.small}>
-            EnVizion Life helps organize care and educational resources. It does
-            not diagnose, monitor emergencies, or replace professional care.
-          </Txt>
-
-          {Boolean(message) && (
-            <Text accessibilityRole="alert" style={[S.small, { color: C.rose }]}>
-              {message}
-            </Text>
-          )}
-
-          <Button
-            title={
-              saving
-                ? "Saving your care profile…"
-                : careMode === "self"
-                  ? "Open my care dashboard"
-                  : "Open our care space"
-            }
-            disabled={saving}
-            onPress={finish}
-          />
-          <Button title="Back" secondary disabled={saving} onPress={() => setStep(1)} />
-        </>
-      )}
-
-      </PageGrow>
-      <Text style={[S.small, { textAlign: "center" }]}>
-        ENVIZION LIFE • CAREGIVER & PATIENT ADVOCATE SUPPORT
-      </Text>
-    </Page>
+    <OnboardingNameStep person={person} name={name} careName={careName} faith={faith}
+      saving={saving} message={message} onName={setName} onCareName={setCareName} onFaith={setFaith}
+      onBack={() => { setMessage(""); setStep(1); }} onFinish={() => void finish()} />
   );
 }
 const guideStages = ["Learn","Track"] as const;
@@ -1612,7 +1299,7 @@ export function ProfileScreen() {
         body={
           state.careMode === "self"
             ? "Your care information, preferences, and support settings live here."
-            : `You’re here caring for ${state.relationship.toLowerCase()}.`
+            : `You’re here caring for ${caringFor(state.relationship)}.`
         }
       />
 

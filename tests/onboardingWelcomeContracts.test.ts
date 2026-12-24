@@ -1,48 +1,49 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { carePeople, caringFor, firstNameOf } from "../src/onboardingPeople.ts";
 
-const welcome = fs.readFileSync("src/components/OnboardingWelcomeStep.tsx", "utf8");
-const onboarding = fs.readFileSync("src/screens/SupportScreens.tsx", "utf8");
+const pages = fs.readFileSync("src/components/OnboardingWelcomeStep.tsx", "utf8");
+const screen = fs.readFileSync("src/screens/SupportScreens.tsx", "utf8")
+  .split("export function OnboardingScreen")[1].split("const guideStages")[0];
 
-test("welcome redesign preserves first-step wording and feature meaning", () => {
-  assert.ok(welcome.includes("Care is a journey."));
-  assert.ok(welcome.includes("Let’s walk together."));
-  assert.ok(welcome.includes("A calmer place to organize care, prepare for appointments, coordinate"));
-  assert.ok(welcome.includes("Organize everyday care"));
-  assert.ok(welcome.includes("Coordinate the people around care"));
-  assert.ok(welcome.includes("Be ready when it matters"));
-  assert.ok(welcome.includes("Let’s get started"));
+test("the first page is the sky photo with one button and its photo credit", () => {
+  const sky = pages.split("function HeartFriend")[0];
+  assert.match(sky, /welcome-sky\.jpg/);
+  assert.match(sky, /Take a breath, \$\{firstName\}\./);
+  assert.match(sky, /Get started/);
+  assert.match(sky, /Darren Moloney, CC BY 2\.0/);
+  assert.equal(sky.match(/accessibilityRole="button"/g)?.length, 1);
 });
 
-test("welcome step uses the real brand and live onboarding step state", () => {
-  assert.ok(welcome.includes("<Brand />"));
-  assert.ok(welcome.includes("WELCOME • {step + 1} / {totalSteps}"));
-  assert.ok(onboarding.includes("<OnboardingWelcomeStep"));
-  assert.ok(onboarding.includes("step={step}"));
-  assert.ok(onboarding.includes("totalSteps={3}"));
+test("the pages run in order: sky, who, names", () => {
+  assert.match(screen, /step === 0[\s\S]*<OnboardingWelcomeStep[\s\S]*setStep\(1\)/);
+  assert.match(screen, /<OnboardingPersonStep[\s\S]*setStep\(0\)[\s\S]*setStep\(2\)/);
+  assert.match(screen, /<OnboardingNameStep[\s\S]*finish\(\)/);
 });
 
-test("welcome start button advances into the existing onboarding flow", () => {
-  assert.ok(onboarding.includes("onContinue={() => setStep(1)}"));
-  assert.ok(onboarding.includes("step === 1"));
-  assert.ok(onboarding.includes("CHOOSE YOUR EXPERIENCE"));
+test("the heart offers the five people to choose from", () => {
+  assert.deepEqual(carePeople.map((option) => option.label), ["Mum", "Dad", "My partner", "Someone else", "Me"]);
 });
 
-test("ambient welcome motion respects reduced motion and focus cleanup", () => {
-  assert.ok(welcome.includes("AccessibilityInfo.isReduceMotionEnabled"));
-  assert.ok(welcome.includes("useIsFocused"));
-  assert.ok(welcome.includes("loop.stop()"));
-  assert.ok(welcome.includes("stopAnimation()"));
-  assert.ok(welcome.includes("useFloatLoop(animate, 8, 2800)"));
+test("only the self choice saves the relationship that marks a self-care account", () => {
+  assert.deepEqual(carePeople.filter((option) => option.relationship === "Myself").map((option) => option.id), ["self"]);
+  assert.match(screen, /careMode: self \? "self" : "advocate"/);
+  assert.match(screen, /careName: self \? name : careName/);
 });
 
-test("welcome artwork is layered rather than a screenshot or blocking loader", () => {
-  assert.ok(welcome.includes("function GlassHeart"));
-  assert.ok(welcome.includes("function GlassTile"));
-  assert.ok(welcome.includes("function WelcomeHeroArtwork"));
-  assert.ok(welcome.includes("welcomeOrbit"));
-  assert.ok(welcome.includes("journeyX"));
-  assert.equal(/require\([^)]*welcome[^)]*\.png/i.test(welcome), false);
-  assert.equal(welcome.includes("ActivityIndicator"), false);
+test("the greeting uses a first name when the account has one", () => {
+  assert.equal(firstNameOf({ full_name: "  Grace Banda " }), "Grace");
+  assert.equal(firstNameOf({ name: "Tom" }), "Tom");
+  assert.equal(firstNameOf({ full_name: "" }), "");
+  assert.equal(firstNameOf(undefined), "");
+});
+
+test("the account page reads naturally for new and older relationships", () => {
+  assert.equal(caringFor("My mum"), "your mum");
+  assert.equal(caringFor("A parent"), "a parent");
+});
+
+test("the medical disclaimer stays on the last page", () => {
+  assert.match(pages, /does not diagnose, watch for emergencies or replace a doctor/);
 });
