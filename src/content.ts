@@ -155,16 +155,24 @@ export const guides: Guide[] = [
     ],
   })),
 ];
-/** Everyday name and job title for each specialist, in the same order as `specialists`. */
-export const specialistNames: { plain: string; role: string }[] = [
-  { plain: "Family doctor", role: "Primary care" },
-  { plain: "Heart doctor", role: "Cardiologist" },
-  { plain: "Blood and cancer doctor", role: "Hematologist or oncologist" },
-  { plain: "Kidney doctor", role: "Nephrologist" },
-  { plain: "Brain and nerve doctor", role: "Neurologist" },
-  { plain: "Hormone and diabetes doctor", role: "Endocrinologist" },
-  { plain: "Lung doctor", role: "Pulmonologist" },
-  { plain: "Joint doctor", role: "Rheumatologist" },
+/** Everyday name, job title and plain description for each specialist, in the same order as `specialists`. General education. */
+export const specialistNames: { plain: string; role: string; does: string }[] = [
+  { plain: "Family doctor", role: "Primary care",
+    does: "Your first stop for everyday health. They look after long-term conditions and help the other doctors work together." },
+  { plain: "Heart doctor", role: "Cardiologist",
+    does: "They care for the heart and blood vessels. They find the cause of heart symptoms and guide treatment to protect the heart." },
+  { plain: "Blood and cancer doctor", role: "Hematologist or oncologist",
+    does: "They treat blood conditions and cancer. They explain the diagnosis, plan treatment and help with side effects." },
+  { plain: "Kidney doctor", role: "Nephrologist",
+    does: "They care for the kidneys. They work to slow kidney damage and explain choices such as dialysis or a transplant." },
+  { plain: "Brain and nerve doctor", role: "Neurologist",
+    does: "They care for the brain, spinal cord and nerves. They look for the cause of changes in memory, movement, speech or feeling." },
+  { plain: "Hormone and diabetes doctor", role: "Endocrinologist",
+    does: "They treat problems with hormones, the body’s chemical messengers. This includes diabetes and thyroid conditions." },
+  { plain: "Lung doctor", role: "Pulmonologist",
+    does: "They care for the lungs and airways. They find out why someone is breathless or coughing, and guide treatment and oxygen use." },
+  { plain: "Joint doctor", role: "Rheumatologist",
+    does: "They treat arthritis and other conditions that cause joint pain, swelling or stiffness. They work to calm swelling and protect the joints." },
 ];
 
 export const specialists = [
