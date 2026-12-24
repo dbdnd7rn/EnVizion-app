@@ -21,6 +21,9 @@ import {
 } from "../careTeam";
 import { loadPublishedGuides, type ClinicalContentRecord } from "../clinicalContent";
 import { TutorEntry } from "../components/TutorLesson";
+import { ContinueLearning } from "../components/ContinueLearning";
+import { forgetPlace, latestPlace } from "../learnProgress";
+import { useLearnProgress } from "../useLearnProgress";
 import { ConditionArtwork } from "../components/ConditionArtwork";
 import { conditionTopics } from "../conditionReferences";
 import { areaConditions, learnCategories, type LearnCategoryMeta } from "../learnPresentation";
@@ -2668,6 +2671,8 @@ export function LibraryScreen() {
   const n = useNav();
   const { state } = useCare();
   const [mode, setMode] = useState<"browse" | "search" | "saved">("browse");
+  const progress = useLearnProgress();
+  const place = latestPlace(progress.places);
   const [guides, setGuides] = useState<ClinicalContentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -2764,6 +2769,8 @@ export function LibraryScreen() {
           </Text>
           <Text style={[S.body, { fontSize: 16 }]}>What would you like to focus on today?</Text>
         </View>
+        {!!place && <ContinueLearning place={place} onContinue={() => n.navigate("Guide", { id: place.id, step: place.step })}
+          onDismiss={() => progress.update(places => forgetPlace(places, place.id))} />}
         <TutorEntry onPress={() => n.navigate("Assistant", { learningPrompt: "Choose a topic" })} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
           {learnCategories.map(category => tile(category.id, category.short, "Learn about " + category.title, category.tint,
