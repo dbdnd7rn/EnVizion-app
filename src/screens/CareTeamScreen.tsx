@@ -756,7 +756,7 @@ export function CareTeamScreen() {
           <TextInput accessibilityLabel="Full name" placeholder="Full name"
             placeholderTextColor={themeForeground("#9A8EA6")} autoCapitalize="words"
             value={inviteName} onChangeText={setInviteName} editable={busyId===null}
-            style={{flex:1,minWidth:0,minHeight:52,fontSize:14,color:themeForeground(INK),
+            style={{flex:1,minWidth:0,minHeight:52,fontSize:16, borderRadius: 14,color:themeForeground(INK),
               fontFamily:"DMSans_400Regular"}}/>
         </View>
         <View style={{flexDirection:"row",alignItems:"center",gap:10,
@@ -767,7 +767,7 @@ export function CareTeamScreen() {
             placeholderTextColor={themeForeground("#9A8EA6")} autoCapitalize="none" autoCorrect={false}
             keyboardType="email-address" value={inviteEmail} onChangeText={setInviteEmail}
             editable={busyId===null}
-            style={{flex:1,minWidth:0,minHeight:52,fontSize:14,color:themeForeground(INK),
+            style={{flex:1,minWidth:0,minHeight:52,fontSize:16, borderRadius: 14,color:themeForeground(INK),
               fontFamily:"DMSans_400Regular"}}/>
         </View>
         <Text style={{fontFamily:"DMSans_700Bold",fontSize:13,color:themeForeground(INK)}}>Access level</Text>

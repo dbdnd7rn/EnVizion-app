@@ -256,7 +256,7 @@ export function StaffManagementScreen() {
           autoCapitalize="none" placeholder="Search by name, email, or role"
           placeholderTextColor={dark ? "#A798B8" : "#95889D"}
           style={{
-            flex: 1, minHeight: 45, fontSize: 13, fontFamily: "DMSans_400Regular",
+            flex: 1, minHeight: 45, fontSize: 16, borderRadius: 14, fontFamily: "DMSans_400Regular",
             color: dark ? "#FAF2FF" : "#1B163F",
           }} />
       </View>
