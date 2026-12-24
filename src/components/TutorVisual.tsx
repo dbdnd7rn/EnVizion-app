@@ -31,8 +31,8 @@ function Model({ id, second }: { id: string; second: boolean }) {
       <Circle cx="76" cy="47" r="39" fill="#F4B7AF" stroke={coral} strokeWidth="2"/>
       <Circle cx="76" cy="47" r={second ? 13 : 29} fill="#D6F0FF" stroke={blue} strokeWidth="2.5"/>
       {[0,60,120,180,240,300].map(a => <Circle key={a} transform={`rotate(${a} 76 47)`} cx="76" cy="13" r="3.5" fill="#DD8882"/>)}
-      {second && <Path d="M64 43Q76 50 81 35Q68 29 64 43" fill={gold}/>}
-      <Arrow x={76} y={47}/>
+      {second ? <Path d="M69 47H82M78 43L83 47 78 51" fill="none" stroke={blue} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+        : <Arrow x={76} y={47}/>}
     </>;
     case "heart": return <>
       <Path d="M76 84C52 67 31 49 36 29C41 8 66 10 76 25C87 10 111 8 116 29C121 49 100 67 76 84Z" fill="#F6B1BE" stroke={coral} strokeWidth="3"/>

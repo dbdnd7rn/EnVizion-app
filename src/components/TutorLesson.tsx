@@ -51,7 +51,7 @@ export function TutorLesson({ card, ask, onEmergency, onTrack, onSpecialist }: {
     } catch { setError(true); }
   };
   return <View style={{gap:12}}>
-    {!!id && <Text style={[S.small, { color:C.purple, fontFamily:"DMSans_700Bold" }]}>{titleFor(id)}{lessonHeader}</Text>}
+    {!!id && (!!lessonHeader || !!group || titleFor(id) !== card.title) && <Text style={[S.small, { color:C.purple, fontFamily:"DMSans_700Bold" }]}>{titleFor(id)}{lessonHeader}</Text>}
     {!group && <Text accessibilityRole="header" style={{fontFamily:"Lora_500Medium",fontSize:22,lineHeight:29,color:C.ink}}>{card.title}</Text>}
     {showModel && <TutorVisual id={id} interactive={!!card.chapters && active}/>}
     {!!card.text && <Text selectable style={[S.body,{fontSize:15,lineHeight:23,color:C.ink}]}>{card.text}</Text>}
