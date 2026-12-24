@@ -7,7 +7,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import type { RootStack } from "../navigation";
 import { useCare } from "../store";
-import { specialists, trustedResources } from "../content";
+import { specialistNames, specialists, trustedResources } from "../content";
 import { SpecialistArtwork, SPECIALIST_PALETTES, SPECIALIST_QUESTIONS, SPECIALIST_NOTES } from "../components/SpecialistArtwork";
 import { loadPublishedGuide, type ClinicalContentRecord } from "../clinicalContent";
 import { ChoiceRow, EmergencyLink, MoreOptions, OrganPanel, StepHeader } from "../components/LearnSteps";
@@ -936,7 +936,7 @@ export function GuideScreen({
   const reviewed = !!guide && (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
       <Icon name="shield-checkmark" size={14} color={themeForeground("#1C6E50")} />
-      <Text style={[S.small, { fontFamily: "DMSans_600SemiBold", color: themeForeground("#1C6E50") }]}>Clinically reviewed · v{guide.version}</Text>
+      <Text style={[S.small, { fontFamily: "DMSans_600SemiBold", color: themeForeground("#1C6E50") }]}>Clinically reviewed</Text>
     </View>
   );
 
@@ -1151,7 +1151,7 @@ export function SpecialistsScreen() {
   return <Page>
     <View style={{gap:11,marginBottom:7}}>
       <Text style={[S.eyebrow,{color:themeForeground("#7639A5"),letterSpacing:2.7}]}>
-        HEALTHCARE NAVIGATION
+        WHO DOES WHAT
       </Text>
       <View style={{flexDirection:"row",alignItems:"center",gap:5,minHeight:166}}>
         <View style={{flex:1,justifyContent:"center",gap:10,zIndex:1}}>
@@ -1161,7 +1161,7 @@ export function SpecialistsScreen() {
           }}>Understand your care team</Text>
           <Text style={{fontFamily:"DMSans_400Regular",fontSize:14,lineHeight:21,
             color:themeForeground("#777187")}}>
-            Different specialists, one shared goal: care for your loved one.
+            Many doctors, one shared goal: care for your loved one.
           </Text>
         </View>
         <View style={{width:narrow?116:148,height:160,marginRight:-9}} pointerEvents="none">
@@ -1169,19 +1169,17 @@ export function SpecialistsScreen() {
         </View>
       </View>
       <Text style={[S.small,{color:themeForeground("#777187")}]}>
-        Choose a specialty to explore visit preparation and helpful questions.
+        Pick a doctor to see what they do and what to ask.
       </Text>
     </View>
     {specialists.map(([title,subtitle],i)=>{
+      const name=specialistNames[i];
       const palette=SPECIALIST_PALETTES[i]??SPECIALIST_PALETTES[0];
       return <Pressable key={title} accessibilityRole="button"
-        accessibilityLabel={`Open ${title} specialist guide`}
+        accessibilityLabel={`${name.plain}, ${title}`}
         onPress={()=>n.navigate("Specialist",{index:i})}
         style={({pressed})=>({opacity:pressed?.82:1,transform:[{scale:pressed?.994:1}]})}>
         <SpecialtyGlass accent={palette.accent} style={{minHeight:112}}>
-          <View pointerEvents="none" style={{position:"absolute",top:0,right:0,bottom:0,width:"48%",opacity:.47}}>
-            <SpecialistArtwork index={i} height={128} compact/>
-          </View>
           <View style={{flexDirection:"row",alignItems:"center",gap:14,
             paddingHorizontal:17,paddingVertical:17,minHeight:112}}>
             <View style={{width:58,height:58,borderRadius:20,
@@ -1190,10 +1188,10 @@ export function SpecialistsScreen() {
               <SpecialistArtwork index={i} height={54} compact/>
             </View>
             <View style={{flex:1,justifyContent:"center",gap:5}}>
-              <Text style={{fontFamily:"DMSans_700Bold",fontSize:16.5,lineHeight:22,
-                color:themeForeground("#17143D")}}>{title}</Text>
-              <Text style={{fontFamily:"DMSans_400Regular",fontSize:12.5,lineHeight:18,
-                color:themeForeground("#777187")}}>{subtitle}</Text>
+              <Text style={{fontFamily:"DMSans_700Bold",fontSize:17.5,lineHeight:23,
+                color:themeForeground("#17143D")}}>{name.plain}</Text>
+              <Text style={{fontFamily:"DMSans_400Regular",fontSize:13.5,lineHeight:19,
+                color:themeForeground("#6C6A80")}}>{name.role + " · " + subtitle.charAt(0).toLowerCase() + subtitle.slice(1)}</Text>
             </View>
             <View style={{width:35,height:35,borderRadius:19,alignItems:"center",
               justifyContent:"center",backgroundColor:themeBackground(palette.pale)}}>
@@ -1220,6 +1218,7 @@ export function SpecialistScreen({route}:NativeStackScreenProps<RootStack,"Speci
   const specialtyNote=SPECIALIST_NOTES[index]??SPECIALIST_NOTES[0];
   const compact=width<380;
   // Make room for long names rather than compressing them beside an image.
+  const name=specialistNames[index];
   const stackedHero=compact && item[0].length>19;
   const toAppointments=()=>n.navigate("Appointments");
 
@@ -1236,9 +1235,9 @@ export function SpecialistScreen({route}:NativeStackScreenProps<RootStack,"Speci
         <Text accessibilityRole="header" style={{
           fontFamily:"Lora_500Medium",fontSize:compact?30:37,
           lineHeight:compact?39:46,letterSpacing:-1.05,
-          color:themeForeground("#17143D")}}>{item[0]}</Text>
+          color:themeForeground("#17143D")}}>{name.plain}</Text>
         <Text style={{fontFamily:"DMSans_400Regular",fontSize:14.5,
-          lineHeight:22,color:themeForeground("#777187")}}>{item[1]}</Text>
+          lineHeight:22,color:themeForeground("#777187")}}>{name.role}</Text>
         <View style={{width:45,height:3,borderRadius:3,
           backgroundColor:themeBackground(palette.accent),marginTop:5}}/>
       </View>
@@ -1252,14 +1251,11 @@ export function SpecialistScreen({route}:NativeStackScreenProps<RootStack,"Speci
       </View>
     </View>
 
-    <TutorEntry label={"Explore " + item[0]} onPress={() => n.navigate("Assistant", { learningPrompt: "Teach me about " + titleFor(specialtyIds[index]) })} />
+    <TutorEntry label={"What does a " + name.plain.toLowerCase() + " do?"} onPress={() => n.navigate("Assistant", { learningPrompt: "Teach me about " + titleFor(specialtyIds[index]) })} />
     <Pressable accessibilityRole="button" accessibilityLabel={`Before your ${item[0]} visit`}
       onPress={toAppointments} style={({pressed})=>({opacity:pressed?.82:1})}>
       <SpecialtyGlass accent={palette.accent} style={{
         backgroundColor:themeBackground(palette.pale)}}>
-        <View style={{position:"absolute",right:-38,bottom:-32,width:152,opacity:.24}} pointerEvents="none">
-          <SpecialistArtwork index={index} height={154} compact/>
-        </View>
         <View style={{flexDirection:"row",alignItems:"center",gap:15,padding:19,minHeight:137}}>
           <View style={{width:64,height:64,borderRadius:21,
             backgroundColor:themeBackground("#FFFFFF"),justifyContent:"center",
@@ -1287,10 +1283,6 @@ export function SpecialistScreen({route}:NativeStackScreenProps<RootStack,"Speci
         accessibilityRole="button" accessibilityLabel={question.text}
         onPress={toAppointments} style={({pressed})=>({opacity:pressed?.8:1})}>
         <SpecialtyGlass accent={palette.accent} style={{minHeight:90}}>
-          <View pointerEvents="none" style={{position:"absolute",right:7,bottom:-32,
-            width:125,opacity:.15}}>
-            <SpecialistArtwork index={index} height={125} compact/>
-          </View>
           <View style={{flexDirection:"row",gap:14,alignItems:"center",
             paddingVertical:17,paddingHorizontal:15}}>
             <View style={{width:54,height:54,borderRadius:19,backgroundColor:

@@ -25,7 +25,7 @@ export const conditionTopics: ConditionTopic[] = [
   { id:"kidney", title:"Kidney disease", icon:"water-outline", keywords:"chronic kidney health ckd renal nephrology",
     references:[ref("NIDDK · kidney disease", "https://www.niddk.nih.gov/health-information/kidney-disease"), ref("National Kidney Foundation · CKD stages", "https://www.kidney.org/kidney-topics/stages-chronic-kidney-disease-ckd")],
     questions:["How would you describe their current kidney function?", "Which test results should we bring to visits?", "What individualized food, fluid and medication instructions should we follow?", "Who should we call about changes?"] },
-  { id:"renal-failure", title:"Renal failure (kidney failure)", icon:"water-outline", keywords:"renal kidney failure nephrology",
+  { id:"renal-failure", title:"Kidney failure", icon:"water-outline", keywords:"renal kidney failure nephrology",
     references:[ref("National Kidney Foundation · kidney failure", "https://www.kidney.org/kidney-topics/stage-g5-chronic-kidney-disease-ckd")],
     questions:["What is the cause and expected course of their kidney failure?", "What treatment options should we discuss?", "Which medication or diet instructions need clarification?", "What follow-up and contact plan should we keep at home?"] },
   { id:"dialysis", title:"Dialysis", icon:"water-outline", keywords:"kidney renal hemodialysis peritoneal dialysis",

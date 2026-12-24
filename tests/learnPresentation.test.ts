@@ -154,7 +154,7 @@ test("the guide moves Learn, Track, Finish as separate screens with emergency he
 test("everyday topics and support stay reachable under More topics", () => {
   assert.deepEqual(everydayTopics.map((topic) => topic.title), ["Medications", "Symptoms", "Home care", "Appointments"]);
   for (const route of ["Specialists", "DoctorVisitCompanion", "Resources", "Assistant"]) {
-    assert.ok(more.includes('n.navigate("' + route + '")'), route);
+    assert.ok(more.includes('n.navigate("' + route + '"'), route);
   }
   for (const topic of everydayTopics) assert.ok(app.includes('name="' + topic.route + '"'), topic.route);
 });

@@ -82,3 +82,11 @@ No database migration, provider key, function deployment or change to account pe
 - Draft and in-review database records are still never shown.
 
 This replaces the earlier rule that clinical text comes from published records only. To move a lesson into the reviewed library, use the existing staff editor, review and publication steps.
+
+## Plain language in Learn
+
+- `src/learnEverydayWords.ts` maps everyday words (“forgetting”, “swelling”, “pills”) to guides that talk about them. Results say they cannot tell the cause. This replaces the earlier rule that search never links a symptom to a condition guide.
+- Words that may describe an emergency (“chest pain”, “weak arm”) show emergency help above every result.
+- `src/lessons/everydayLessons.ts` fills Medications, Symptoms, Home care and Appointments. It is general education and has not been through the staff clinical review workflow.
+- Specialists show an everyday name first (“Kidney doctor”) with the medical name beneath. Stored names and tutor matching are unchanged.
+- Published guide wording is unchanged. Simpler wording needs clinical approval first.

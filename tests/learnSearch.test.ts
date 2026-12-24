@@ -34,7 +34,7 @@ test("common misspellings still find the condition", () => {
 
 test("a correctly typed word never brings in lookalike words", () => {
   // "heart" is one letter from the start of "health", which appears in every area name.
-  assert.deepEqual(searchLearn(index, "heart").items.map((item) => item.title), ["Congestive heart failure (CHF)", "Cardiology"]);
+  assert.deepEqual(searchLearn(index, "heart").items.map((item) => item.title), ["Congestive heart failure (CHF)", "Heart doctor"]);
 });
 
 test("partial matches are labelled as close, and nonsense finds nothing", () => {
@@ -56,7 +56,8 @@ test("published guides replace catalog topics, and specialists and everyday care
   assert.equal(new Set(mixed.map((item) => item.key)).size, mixed.length);
   const kinds = groupLearnResults(searchLearn(mixed, "kidney").items).map((group) => group.title);
   assert.deepEqual(kinds, ["Conditions", "Specialists"]);
-  assert.equal(searchLearn(mixed, "cardiologist").items[0].title, "Cardiology");
+  assert.equal(searchLearn(mixed, "cardiologist").items[0].title, "Heart doctor");
+  assert.equal(searchLearn(mixed, "cardiology").items[0].title, "Heart doctor");
   assert.equal(searchLearn(mixed, "medication").items[0].kind, "topic");
 });
 

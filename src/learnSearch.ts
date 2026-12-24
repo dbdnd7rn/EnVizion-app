@@ -2,7 +2,8 @@
 // catalog topics, everyday care topics and specialists. It never maps a symptom to a condition.
 import { normalizeCareToolSearch } from "./careToolSearch.ts";
 import { categoryForGuide, everydayTopics, learnCategories } from "./learnPresentation.ts";
-import { specialists } from "./content.ts";
+import { specialistNames, specialists } from "./content.ts";
+import { everydayHelp } from "./learnEverydayWords.ts";
 
 export type LearnSearchKind = "condition" | "guide" | "topic" | "specialist";
 export type LearnSearchItem = {
@@ -11,6 +12,8 @@ export type LearnSearchItem = {
   id: string;
   title: string;
   subtitle: string;
+  /** Another name that counts as the title, such as the medical name of a specialist. */
+  alias?: string;
   icon: string;
   tint?: string;
   keywords: string;
@@ -49,8 +52,9 @@ export function learnSearchIndex(guides: GuideInput[], topics: TopicInput[]): Le
     subtitle: "Guides and care tools", keywords: topic.term + " " + topic.tool, description: "",
   }));
   const team = specialists.map(([title, focus], index): LearnSearchItem => ({
-    key: "specialist-" + index, kind: "specialist", id: String(index), title, subtitle: focus, icon: "people-outline", tint: "#F3ECF9",
-    keywords: ["doctor specialist", focus, learnCategories.find((category) => category.specialistIndex === index)?.specialistRole].filter(Boolean).join(" "),
+    key: "specialist-" + index, kind: "specialist", id: String(index), title: specialistNames[index].plain, alias: title + " " + specialistNames[index].role,
+    subtitle: specialistNames[index].role + " · " + focus.charAt(0).toLowerCase() + focus.slice(1), icon: "people-outline", tint: "#F3ECF9",
+    keywords: ["doctor specialist", title, specialistNames[index].role, focus, learnCategories.find((category) => category.specialistIndex === index)?.specialistRole].filter(Boolean).join(" "),
     description: "",
   }));
   return [...[...published, ...catalog].sort(byTitle), ...everyday, ...team];
@@ -97,6 +101,21 @@ const best = (token: string, list: string[], forgiving: boolean) =>
   list.reduce((top, word) => Math.max(top, wordScore(token, word, forgiving)), 0);
 
 export type LearnSearchResult = { items: LearnSearchItem[]; exact: boolean };
+export type LearnHelpResult = LearnSearchResult & { emergency?: string; everyday: boolean };
+
+/** Search for the Learn screen: names first, then everyday words, with emergency advice kept apart. */
+export function searchLearnHelp(index: LearnSearchItem[], query: string): LearnHelpResult {
+  const named = searchLearn(index, query);
+  const { emergency, targets } = everydayHelp(query);
+  const related = targets.map((target) => {
+    const [kind, id] = target.split(":");
+    return index.find((item) => item.id === id && (item.kind === kind || (kind === "condition" && item.kind === "guide")));
+  }).filter((item): item is LearnSearchItem => Boolean(item));
+  // Loose spelling matches would only distract from guides that really cover the words.
+  const first = named.exact ? named.items : [];
+  const items = related.length ? [...first, ...related.filter((item) => !first.includes(item))] : emergency ? first : named.items;
+  return { items, exact: named.exact, emergency, everyday: related.length > 0 && first.length < items.length };
+}
 
 /** Best match first. When no item contains every word, `exact` is false and the closest few are returned. */
 export function searchLearn(index: LearnSearchItem[], query: string): LearnSearchResult {
@@ -104,7 +123,7 @@ export function searchLearn(index: LearnSearchItem[], query: string): LearnSearc
   if (!tokens.length) return { items: [], exact: true };
   const phrase = tokens.join(" ");
   const entries = index.map((item, order) => ({
-    item, order, title: words(item.title), keywords: words(item.keywords), description: words(item.description),
+    item, order, title: words(item.title + " " + (item.alias ?? "")), keywords: words(item.keywords), description: words(item.description),
   }));
   // Forgive a slip only when the word matches nothing as typed, so "heart" never brings in "health".
   const forgive = tokens.map((token) => !entries.some((entry) =>
@@ -113,7 +132,7 @@ export function searchLearn(index: LearnSearchItem[], query: string): LearnSearc
     const scores = tokens.map((token, place) => token.length === 1
       ? 10 * best(token, title, false)
       : Math.max(10 * best(token, title, forgive[place]), 5 * best(token, keywords, forgive[place]), 2 * best(token, description, false)));
-    const total = scores.reduce((sum, score) => sum + score, 0) + (title.join(" ").startsWith(phrase) ? 8 : 0);
+    const total = scores.reduce((sum, score) => sum + score, 0) + (item.kind !== "specialist" && title.join(" ").startsWith(phrase) ? 8 : 0);
     return { item, order, total, matched: scores.filter(Boolean).length };
   }).filter((entry) => entry.matched > 0).sort((a, b) => b.matched - a.matched || b.total - a.total || a.order - b.order);
   const full = scored.filter((entry) => entry.matched === tokens.length);

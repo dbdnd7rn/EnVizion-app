@@ -294,6 +294,15 @@ function SignedInApp() {
   );
 }
 
+function WebBackButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={onPress}
+      style={({ pressed }) => ({ width: 48, height: 48, marginLeft: 6, borderRadius: 24, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+      <Icon name="arrow-back" size={26} color={C.purple} />
+    </Pressable>
+  );
+}
+
 function SignedInNavigation() {
   const reducedMotion = React.useContext(ReducedMotion);
   const { dark } = useAppearance();
@@ -328,7 +337,7 @@ function SignedInNavigation() {
         <Stack.Navigator
           {...stackMotion}
           initialRouteName={state.hydrated ? "Main" : "Onboarding"}
-          screenOptions={{
+          screenOptions={({ navigation }) => ({
             headerStyle: { backgroundColor: C.paper },
             headerShadowVisible: false,
             headerTintColor: C.purple,
@@ -339,7 +348,10 @@ function SignedInNavigation() {
             headerBackTitle: "Back",
             contentStyle: { backgroundColor: C.paper },
             animation: reducedMotion ? "none" : "fade",
-          }}
+            // Phones draw their own back button. The browser's one is too small to tap comfortably.
+            ...(Platform.OS === "web" ? { headerLeft: ({ canGoBack }: { canGoBack?: boolean }) =>
+              canGoBack ? <WebBackButton onPress={navigation.goBack} /> : null } : {}),
+          })}
         >
           <Stack.Screen
             name="Onboarding"
@@ -527,12 +539,12 @@ function SignedInNavigation() {
           <Stack.Screen
             name="Specialists"
             component={themedScreen(SpecialistsScreen)}
-            options={{ title: "Healthcare navigation" }}
+            options={{ title: "Your care team" }}
           />
           <Stack.Screen
             name="Specialist"
             component={themedScreen(SpecialistScreen)}
-            options={{ title: "Specialist guide" }}
+            options={{ title: "Your care team" }}
           />
           <Stack.Screen
             name="Coaching"
@@ -547,7 +559,7 @@ function SignedInNavigation() {
           <Stack.Screen
             name="Resources"
             component={themedScreen(ResourcesScreen)}
-            options={{ title: "Trusted resources" }}
+            options={{ title: "Trusted websites" }}
           />
           <Stack.Screen
             name="Profile"
