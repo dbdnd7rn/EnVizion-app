@@ -81,6 +81,8 @@ export function appearanceColor(source: string, role: ColorRole = "foreground") 
       if (isBlue(r, g, b)) return "#A3CAFA";
       if (isAmber(r, g, b)) return "#F1CD8D";
       if (v > 0.86) return "#EFE9F4";
+      // Pale lavender copy is only authored on filled purple cards, so it must stay light.
+      if (v > 0.70) return "#E6DDEE";
       if (isPurple(r, g, b) && v < 0.73) return "#CBA6E7";
       return v < 0.34 ? "#E0D9E8" : v < 0.60 ? "#B9B1C6" : "#ACA4BB";
     }
@@ -159,6 +161,8 @@ export function themeSurface(source: string) {
 export const themeBackground = (value: string) => appearanceColor(value, "background");
 /** Filled primary actions stay deep enough for white labels in dark mode. */
 export const themeAction = (value: string) => activeMode === "dark" ? "#774A9F" : value;
+/** Filled urgent badges and delete buttons: a deeper rose, so white labels stay readable. */
+export const themeDanger = (value: string) => activeMode === "dark" ? "#A63A55" : value;
 export const themeForeground = (value: string) => appearanceColor(value, "foreground");
 export const themeBorder = (value: string) => appearanceColor(value, "border");
 export const themeTint = (value: string) => appearanceColor(value, "tint");

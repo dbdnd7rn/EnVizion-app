@@ -1,4 +1,4 @@
-import { themeAction, themeSurface } from "../themeColors";
+import { themeAction, themeSurface, themeBorder } from "../themeColors";
 import { themeForeground, themeBackground, themeIconSurface } from "../themeColors";
 import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -54,7 +54,7 @@ function toneStyle(tone: CareTeamActivityItem["tone"]) {
   if (tone === "purple") {
     return { backgroundColor: themeSurface("#F3EAF7"), color: C.purple };
   }
-  return { backgroundColor: themeSurface("#F4F1F5"), color: "#746C78" };
+  return { backgroundColor: themeSurface("#F4F1F5"), color: themeForeground("#746C78") };
 }
 
 function filterLabel(
@@ -162,7 +162,7 @@ export function CareTeamActivityScreen() {
       <Card style={{ backgroundColor: themeAction(C.deep), borderWidth: 0, gap: 10 }}>
         <View style={S.between}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[S.eyebrow, { color: "#DDC8E5" }]}>
+            <Text style={[S.eyebrow, { color: themeForeground("#DDC8E5") }]}>
               {state.careRecipientName || "CARE PROFILE"}
             </Text>
             <Text style={[S.h2, { color: C.white }]}>
@@ -182,7 +182,7 @@ export function CareTeamActivityScreen() {
             <Icon name="shield-checkmark-outline" size={24} color="#F2E5F5" />
           </View>
         </View>
-        <Txt style={{ color: "#E8DCEA" }}>
+        <Txt style={{ color: themeForeground("#E8DCEA") }}>
           {canManage
             ? "As Primary Advocate, you can review the full sharing history available for this care profile."
             : "You will only see access history involving you, plus shared activity permitted by your role."}
@@ -203,7 +203,7 @@ export function CareTeamActivityScreen() {
           label="Create Care Team Access Report"
           style={{
             backgroundColor: themeBackground("#FAF7FB"),
-            borderColor: "#E4D9E8",
+            borderColor: themeBorder("#E4D9E8"),
             gap: 11,
           }}
         >
@@ -446,14 +446,14 @@ export function CareTeamActivityScreen() {
                   <View
                     style={[
                       S.pill,
-                      { backgroundColor: themeBackground(tone.backgroundColor) },
+                      { backgroundColor: tone.backgroundColor },
                     ]}
                   >
                     <Text
                       style={[
                         S.small,
                         {
-                          color: themeForeground(tone.color),
+                          color: tone.color,
                           fontFamily: "DMSans_600SemiBold",
                         },
                       ]}

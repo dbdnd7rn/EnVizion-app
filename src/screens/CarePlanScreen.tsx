@@ -465,7 +465,7 @@ function Shortcut({
         minHeight: 74,
         borderRadius: 22,
         borderWidth: 1,
-        borderColor: LINE,
+        borderColor: themeBorder(LINE),
         backgroundColor: themeBackground("#FFFFFF"),
         paddingHorizontal: 16,
         paddingVertical: 14,
@@ -963,7 +963,7 @@ export function CarePlanScreen() {
               style={{
                 borderRadius: 24,
                 borderWidth: 1,
-                borderColor: LINE,
+                borderColor: themeBorder(LINE),
                 backgroundColor: themeBackground("#FFFFFF"),
                 padding: 22,
                 alignItems: "center",
@@ -1011,10 +1011,10 @@ export function CarePlanScreen() {
                       borderRadius: 23,
                       borderWidth: 1,
                       borderColor: completion
-                        ? "#D8E8DF"
+                        ? themeBorder("#D8E8DF")
                         : item.priority === "important"
-                          ? "#E8D3C2"
-                          : LINE,
+                          ? themeBorder("#E8D3C2")
+                          : themeBorder(LINE),
                       backgroundColor: themeBackground(completion ? "#F8FCFA" : "#FFFFFF"),
                       padding: 17,
                       gap: 13,
@@ -1045,7 +1045,7 @@ export function CarePlanScreen() {
                         <Icon
                           name={meta.icon}
                           size={20}
-                          color={completion ? C.green : PURPLE}
+                          color={completion ? C.green : themeForeground(PURPLE)}
                         />
                       </View>
                       <View style={{ flex: 1, gap: 3 }}>
@@ -1075,7 +1075,7 @@ export function CarePlanScreen() {
                       <Icon
                         name={completion ? "checkmark-circle" : "ellipse-outline"}
                         size={27}
-                        color={completion ? C.green : "#B9AFC0"}
+                        color={completion ? C.green : themeForeground("#B9AFC0")}
                       />
                     </View>
 
@@ -1128,13 +1128,13 @@ export function CarePlanScreen() {
                                 : "checkmark-outline"
                             }
                             size={18}
-                            color={completion ? C.green : PURPLE}
+                            color={completion ? C.green : themeForeground(PURPLE)}
                           />
                           <Text
                             style={{
                               fontFamily: "DMSans_600SemiBold",
                               fontSize: 13,
-                              color: completion ? C.green : PURPLE,
+                              color: completion ? C.green : themeForeground(PURPLE),
                             }}
                           >
                             {completion ? "Mark not done" : "Mark done"}
@@ -1241,7 +1241,7 @@ export function CarePlanScreen() {
                       style={{
                         borderRadius: 999,
                         borderWidth: 1,
-                        borderColor: selected ? PURPLE : "#E2D8E6",
+                        borderColor: selected ? themeBorder(PURPLE) : themeBorder("#E2D8E6"),
                         backgroundColor: selected ? PURPLE : themeBackground("#FFFFFF"),
                         paddingHorizontal: 13,
                         paddingVertical: 8,
@@ -1253,13 +1253,13 @@ export function CarePlanScreen() {
                       <Icon
                         name={item.icon}
                         size={15}
-                        color={selected ? "#FFFFFF" : PURPLE}
+                        color={selected ? "#FFFFFF" : themeForeground(PURPLE)}
                       />
                       <Text
                         style={{
                           fontFamily: "DMSans_500Medium",
                           fontSize: 12,
-                          color: selected ? "#FFFFFF" : INK,
+                          color: selected ? "#FFFFFF" : themeForeground(INK),
                         }}
                       >
                         {item.label}
@@ -1292,7 +1292,7 @@ export function CarePlanScreen() {
                         height: 38,
                         borderRadius: 19,
                         borderWidth: 1,
-                        borderColor: selected ? PURPLE : "#E2D8E6",
+                        borderColor: selected ? themeBorder(PURPLE) : themeBorder("#E2D8E6"),
                         backgroundColor: selected ? PURPLE : themeBackground("#FFFFFF"),
                         alignItems: "center",
                         justifyContent: "center",
@@ -1303,7 +1303,7 @@ export function CarePlanScreen() {
                         style={{
                           fontFamily: "DMSans_600SemiBold",
                           fontSize: 11,
-                          color: selected ? "#FFFFFF" : MUTED,
+                          color: selected ? "#FFFFFF" : themeForeground(MUTED),
                         }}
                       >
                         {day.label}
@@ -1330,7 +1330,7 @@ export function CarePlanScreen() {
                         minHeight: 46,
                         borderRadius: 23,
                         borderWidth: 1,
-                        borderColor: selected ? PURPLE : "#E2D8E6",
+                        borderColor: selected ? themeBorder(PURPLE) : themeBorder("#E2D8E6"),
                         backgroundColor: selected ? themeBackground(LAVENDER) : themeBackground("#FFFFFF"),
                         alignItems: "center",
                         justifyContent: "center",
@@ -1340,7 +1340,7 @@ export function CarePlanScreen() {
                         style={{
                           fontFamily: "DMSans_600SemiBold",
                           fontSize: 13,
-                          color: selected ? PURPLE : MUTED,
+                          color: selected ? themeForeground(PURPLE) : themeForeground(MUTED),
                         }}
                       >
                         {value === "routine" ? "Routine" : "Important"}
@@ -1385,7 +1385,7 @@ export function CarePlanScreen() {
               style={{
                 borderRadius: 23,
                 borderWidth: 1,
-                borderColor: LINE,
+                borderColor: themeBorder(LINE),
                 backgroundColor: themeBackground("#FFFFFF"),
                 padding: 20,
                 gap: 6,
@@ -1406,7 +1406,7 @@ export function CarePlanScreen() {
                     style={{
                       borderRadius: 22,
                       borderWidth: 1,
-                      borderColor: LINE,
+                      borderColor: themeBorder(LINE),
                       backgroundColor: themeBackground("#FFFFFF"),
                       padding: 16,
                       gap: 12,

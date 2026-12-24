@@ -257,13 +257,13 @@ function GradientButton({
       <Icon
         name={icon}
         size={21}
-        color={disabled ? "#9978AE" : "#FFFFFF"}
+        color={disabled ? themeForeground("#9978AE") : "#FFFFFF"}
       />
       <Text
         style={{
           fontFamily: "DMSans_600SemiBold",
           fontSize: 15,
-          color: disabled ? "#9978AE" : "#FFFFFF",
+          color: disabled ? themeForeground("#9978AE") : "#FFFFFF",
           flexShrink: 1,
           textAlign: "center",
         }}

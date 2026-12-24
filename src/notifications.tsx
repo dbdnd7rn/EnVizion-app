@@ -1,3 +1,4 @@
+import { themeDanger } from "./themeColors";
 import { themeSurface } from "./themeColors";
 import React, {
   createContext,
@@ -270,7 +271,7 @@ export function NotificationBell({ onPress }: { onPress: () => void }) {
             height: 19,
             paddingHorizontal: 5,
             borderRadius: 10,
-            backgroundColor: C.rose,
+            backgroundColor: themeDanger(C.rose),
             alignItems: "center",
             justifyContent: "center",
             borderWidth: 2,

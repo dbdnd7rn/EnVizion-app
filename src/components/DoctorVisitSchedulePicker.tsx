@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { themeBackground, themeBorder, themeForeground } from "../themeColors";
+import { themeBackground, themeBorder, themeForeground, themeAction } from "../themeColors";
 import { Button, C, Card, Icon, S, Txt } from "../ui";
 import {
   doctorVisitCalendarDays,
@@ -155,7 +155,7 @@ export function DoctorVisitSchedulePicker({
                           minHeight: 39, borderRadius: 13, alignItems: "center", justifyContent: "center",
                           borderWidth: isToday && !selected ? 1 : 0,
                           borderColor: themeBorder("#A879BE"),
-                          backgroundColor: selected ? C.purple : themeBackground("#FFFFFF"),
+                          backgroundColor: selected ? themeAction(C.purple) : themeBackground("#FFFFFF"),
                         }}
                       >
                         <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 13,
@@ -223,7 +223,7 @@ export function DoctorVisitSchedulePicker({
                         onPress={() => setDraftHour(hour)}
                         style={{
                           alignItems: "center", paddingVertical: 11, borderRadius: 12,
-                          backgroundColor: active ? C.purple : themeBackground("#FFFFFF"),
+                          backgroundColor: active ? themeAction(C.purple) : themeBackground("#FFFFFF"),
                         }}
                       >
                         <Text style={{ color: active ? "#FFFFFF" : themeForeground("#21183A"),
@@ -249,7 +249,7 @@ export function DoctorVisitSchedulePicker({
                         onPress={() => setDraftMinute(minute)}
                         style={{
                           alignItems: "center", paddingVertical: 11, borderRadius: 12,
-                          backgroundColor: active ? C.purple : themeBackground("#FFFFFF"),
+                          backgroundColor: active ? themeAction(C.purple) : themeBackground("#FFFFFF"),
                         }}
                       >
                         <Text style={{ color: active ? "#FFFFFF" : themeForeground("#21183A"),

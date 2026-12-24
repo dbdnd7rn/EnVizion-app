@@ -1,4 +1,4 @@
-import { themeBackground, themeBorder, themeTint, artworkColor, themeSurface } from "../themeColors";
+import { themeBackground, themeBorder, themeTint, artworkColor, themeSurface, artworkBackdrop } from "../themeColors";
 import { themeForeground, themeShadow } from "../themeColors";
 import React, {
   useCallback,
@@ -428,13 +428,13 @@ function SummaryAction({
       <Icon
         name={icon}
         size={24}
-        color={primary ? "#FFFFFF" : "#71319B"}
+        color={primary ? "#FFFFFF" : themeForeground("#71319B")}
       />
       <Text
         style={{
           fontFamily: "DMSans_600SemiBold",
           fontSize: 16,
-          color: primary ? "#FFFFFF" : "#71319B",
+          color: primary ? "#FFFFFF" : themeForeground("#71319B"),
         }}
       >
         {title}
@@ -825,17 +825,17 @@ export function SummaryScreen() {
         >
           <Defs>
             <LinearGradient id="summaryPageBg" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={artworkColor("#FCF9FF")} />
-              <Stop offset="0.36" stopColor={artworkColor("#F7EEFE")} />
-              <Stop offset="0.7" stopColor={artworkColor("#FFFDFE")} />
-              <Stop offset="1" stopColor={artworkColor("#F0E2FC")} />
+              <Stop offset="0" stopColor={artworkBackdrop("#FCF9FF", "#1C1925")} />
+              <Stop offset="0.36" stopColor={artworkBackdrop("#F7EEFE", "#221C2E")} />
+              <Stop offset="0.7" stopColor={artworkBackdrop("#FFFDFE", "#1A1822")} />
+              <Stop offset="1" stopColor={artworkBackdrop("#F0E2FC", "#2A2138")} />
             </LinearGradient>
           </Defs>
           <Rect x="0" y="0" width="480" height="2100" fill="url(#summaryPageBg)" />
-          <Circle cx="430" cy="-5" r="150" fill={artworkColor("#FFFFFF")} opacity={0.48} />
-          <Circle cx="486" cy="220" r="155" fill={artworkColor("#E6CCF9")} opacity={0.33} />
-          <Circle cx="-38" cy="730" r="118" fill={artworkColor("#F4E4FE")} opacity={0.34} />
-          <Circle cx="450" cy="1710" r="140" fill={artworkColor("#ECD8FB")} opacity={0.35} />
+          <Circle cx="430" cy="-5" r="150" fill={artworkBackdrop("#FFFFFF", "#3A2E4E")} opacity={0.48} />
+          <Circle cx="486" cy="220" r="155" fill={artworkBackdrop("#E6CCF9", "#4A3763")} opacity={0.33} />
+          <Circle cx="-38" cy="730" r="118" fill={artworkBackdrop("#F4E4FE", "#33284A")} opacity={0.34} />
+          <Circle cx="450" cy="1710" r="140" fill={artworkBackdrop("#ECD8FB", "#3D2D50")} opacity={0.35} />
         </Svg>
 
         <Entrance reducedMotion={reducedMotion}>
@@ -1488,10 +1488,10 @@ export function SummaryScreen() {
                                   {
                                     fontFamily: "DMSans_600SemiBold",
                                     color: withdrawn
-                                      ? "#A64A63"
+                                      ? themeForeground("#A64A63")
                                       : taken
-                                        ? "#267B62"
-                                        : "#6E687D",
+                                        ? themeForeground("#267B62")
+                                        : themeForeground("#6E687D"),
                                   },
                                 ]}
                               >

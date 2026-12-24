@@ -538,14 +538,14 @@ function Composer({
     <View style={styles.assistantComposerWrap}>
       <View style={styles.assistantComposerShell}>
         <View style={styles.assistantAttach}>
-          <Icon name="attach-outline" color="#6D6590" size={21} />
+          <Icon name="attach-outline" color={themeForeground("#6D6590")} size={21} />
         </View>
         <TextInput
           value={text}
           onChangeText={setText}
           accessibilityLabel={label}
           placeholder={placeholder}
-          placeholderTextColor="#9D98AA"
+          placeholderTextColor={themeForeground("#9D98AA")}
           multiline
           maxLength={1200}
           editable={!disabled}
@@ -580,7 +580,7 @@ function Composer({
         </Pressable>
       </View>
       <View style={styles.assistantDisclaimer}>
-        <Icon name="information-circle-outline" color="#9A96A7" size={15} />
+        <Icon name="information-circle-outline" color={themeForeground("#9A96A7")} size={15} />
         <Text style={styles.assistantDisclaimerText}>
           AI provides general guidance and is not a substitute for professional
           medical advice. For emergencies, use your local emergency services.
@@ -946,7 +946,7 @@ function AssistantQuestion({
       ]}
     >
       <View style={styles.assistantQuestionIcon}>
-        <Icon name={icon} color="#713BA0" size={23} />
+        <Icon name={icon} color={themeForeground("#713BA0")} size={23} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.assistantQuestionTitle}>{title}</Text>
@@ -1040,7 +1040,7 @@ export function AssistantScreen() {
             { opacity: pressed ? 0.7 : 1 },
           ]}
         >
-          <Icon name="book-outline" color="#713BA0" size={18} />
+          <Icon name="book-outline" color={themeForeground("#713BA0")} size={18} />
           <Text style={styles.assistantGuideText}>Guided support</Text>
         </Pressable>
       </View>
@@ -1131,7 +1131,7 @@ export function AssistantScreen() {
                 style={{ flexDirection: "row", alignItems: "center", gap: 2 }}
               >
                 <Text style={styles.assistantViewAll}>View all</Text>
-                <Icon name="chevron-forward" color="#713BA0" size={15} />
+                <Icon name="chevron-forward" color={themeForeground("#713BA0")} size={15} />
               </Pressable>
             </View>
 
@@ -1209,7 +1209,7 @@ export function AssistantScreen() {
                 onPress={() => dispatch({ type: "conversation-clear" })}
                 style={{ padding: 8 }}
               >
-                <Icon name="refresh-outline" color="#713BA0" size={21} />
+                <Icon name="refresh-outline" color={themeForeground("#713BA0")} size={21} />
               </Pressable>
             </View>
 
@@ -1611,7 +1611,7 @@ export function TeamConversationScreen() {
                 alignItems: "center",
                 justifyContent: "center",
                 borderRadius: 15,
-                backgroundColor: C.deep,
+                backgroundColor: themeAction(C.deep),
                 opacity: sending || !composer.trim() ? 0.4 : pressed ? 0.7 : 1,
               })}
             >

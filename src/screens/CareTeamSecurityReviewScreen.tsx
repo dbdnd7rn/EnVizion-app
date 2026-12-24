@@ -31,7 +31,7 @@ function statusPresentation(
       label: "Action required",
       icon: "alert-circle-outline",
       background: "#FFF1EC",
-      color: "#B84D2F",
+      color: themeForeground("#B84D2F"),
       body: "At least one permission conflict could leave access broader than intended.",
     };
   }
@@ -69,7 +69,7 @@ function severityPresentation(
     return {
       label: "Critical",
       background: "#FBE8E3",
-      color: "#B4472D",
+      color: themeForeground("#B4472D"),
       icon: "alert-circle-outline",
     };
   }
@@ -77,7 +77,7 @@ function severityPresentation(
     return {
       label: "Warning",
       background: "#FFF3DE",
-      color: "#93631D",
+      color: themeForeground("#93631D"),
       icon: "warning-outline",
     };
   }
@@ -150,11 +150,11 @@ export function CareTeamSecurityReviewScreen() {
         <Card
           style={{
             backgroundColor: themeBackground("#FFF8F3"),
-            borderColor: "#EACDBE",
+            borderColor: themeBorder("#EACDBE"),
             gap: 10,
           }}
         >
-          <Icon name="shield-outline" size={30} color="#A65C3D" />
+          <Icon name="shield-outline" size={30} color={themeForeground("#A65C3D")} />
           <Text style={S.h2}>Security review unavailable</Text>
           <Txt>
             Co-Caregivers, Care Recipients and Family Members cannot inspect
@@ -256,7 +256,7 @@ export function CareTeamSecurityReviewScreen() {
           label="Open Security Remediation Center"
           style={{
             backgroundColor: themeBackground("#FAF7FB"),
-            borderColor: "#E4D9E8",
+            borderColor: themeBorder("#E4D9E8"),
             gap: 11,
           }}
         >

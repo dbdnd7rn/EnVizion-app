@@ -381,7 +381,7 @@ function GlassCard({
   const base = {
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: themeBorder(BORDER),
     backgroundColor: themeBackground("rgba(255,255,255,0.9)"),
     shadowColor: themeShadow("#4D2A66"),
     shadowOpacity: 0.055,
@@ -477,7 +477,7 @@ function MiniLineChart({
           <Polyline
             points={polyline(primaryPoints)}
             fill="none"
-            stroke={PURPLE}
+            stroke={themeForeground(PURPLE)}
             strokeWidth="2.6"
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -489,14 +489,14 @@ function MiniLineChart({
             cx={point.x}
             cy={point.y}
             r="3.2"
-            fill={PURPLE}
+            fill={themeForeground(PURPLE)}
           />
         ))}
         {secondaryPoints.length > 1 && (
           <Polyline
             points={polyline(secondaryPoints)}
             fill="none"
-            stroke={themeTint("#B49ACB")}
+            stroke={themeForeground("#B49ACB")}
             strokeWidth="2.4"
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -508,7 +508,7 @@ function MiniLineChart({
             cx={point.x}
             cy={point.y}
             r="3"
-            fill={themeTint("#B49ACB")}
+            fill={themeForeground("#B49ACB")}
           />
         ))}
       </Svg>
@@ -674,7 +674,7 @@ function ProgressRing({ value, total }: { value: number; total: number }) {
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke={PURPLE}
+            stroke={themeForeground(PURPLE)}
             strokeWidth={stroke}
             strokeLinecap="round"
             strokeDasharray={`${circumference} ${circumference}`}
@@ -1167,7 +1167,7 @@ export function CareInsightsScreen() {
                     minHeight: 59,
                     borderRadius: 10,
                     borderWidth: selected ? 1.6 : 1,
-                    borderColor: selected ? PURPLE : "#DDD9E3",
+                    borderColor: selected ? themeBorder(PURPLE) : themeBorder("#DDD9E3"),
                     backgroundColor: themeBackground(selected ? "#FBF7FF" : "rgba(255,255,255,0.72)"),
                     alignItems: "center",
                     justifyContent: "center",
@@ -1178,7 +1178,7 @@ export function CareInsightsScreen() {
                     style={{
                       fontFamily: "DMSans_400Regular",
                       fontSize: 9.5,
-                      color: selected ? PURPLE : "#676584",
+                      color: selected ? themeForeground(PURPLE) : themeForeground("#676584"),
                     }}
                   >
                     {day.label}
@@ -1188,7 +1188,7 @@ export function CareInsightsScreen() {
                       fontFamily: "Lora_500Medium",
                       fontSize: 17,
                       lineHeight: 20,
-                      color: selected ? PURPLE : INK,
+                      color: selected ? themeForeground(PURPLE) : themeForeground(INK),
                     }}
                   >
                     {dayNumber(day.dateKey)}
@@ -1418,7 +1418,7 @@ export function CareInsightsScreen() {
                       <Icon
                         name={item.kind === "medication" ? "medical-outline" : "pulse-outline"}
                         size={20}
-                        color={item.corrected ? "#B24C65" : PURPLE}
+                        color={item.corrected ? themeForeground("#B24C65") : themeForeground(PURPLE)}
                       />
                     </View>
                     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>

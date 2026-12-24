@@ -4,7 +4,7 @@ import { ActivityIndicator, AppState, Image, KeyboardAvoidingView, Platform, Pre
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import { useAppearance } from "../appearance";
-import { themeBackground, themeForeground } from "../themeColors";
+import { themeBackground, themeForeground, themeBorder } from "../themeColors";
 import { confirmAction } from "../confirmAction";
 import { friendlyDateTime, friendlyTime, localDay } from "../friendlyDates";
 import { GroupTitle, List, ListRow, RowIcon, Summary } from "../components/CareKit";
@@ -479,7 +479,7 @@ export function CareTeamChatScreen() {
                   onPress={()=>setOpenMessageId(current=>current===m.id?null:m.id)}
                   style={{paddingHorizontal:14,paddingVertical:11,borderRadius:18,borderBottomRightRadius:mine?5:18,borderBottomLeftRadius:mine?18:5,
                   backgroundColor:mine?palette.mine:palette.bubble}}>
-                  {replied && <Text numberOfLines={2} style={{fontFamily:"DMSans_400Regular",color:mine?"#EEDFF7":palette.secondary,fontSize:13,marginBottom:7,paddingLeft:8,borderLeftWidth:2,borderLeftColor:mine?"#EEDFF7":palette.mine}}>
+                  {replied && <Text numberOfLines={2} style={{fontFamily:"DMSans_400Regular",color:mine?"#EEDFF7":palette.secondary,fontSize:13,marginBottom:7,paddingLeft:8,borderLeftWidth:2,borderLeftColor:mine?themeBorder("#EEDFF7"):palette.mine}}>
                     ↳ {personName(replied.sender_id)}: {replied.deleted_at?"Message removed":replied.body}
                   </Text>}
                   <Text style={{fontFamily:"DMSans_400Regular",fontSize:15.5,lineHeight:22,color:mine?palette.mineText:palette.ink,fontStyle:deleted?"italic":"normal"}}>{deleted?"Message removed":m.body}</Text>

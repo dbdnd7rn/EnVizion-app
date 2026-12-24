@@ -149,7 +149,7 @@ export function AccessibilityScreen() {
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <Icon
                     name={selected ? "checkmark-circle" : isDarkPreview ? "moon-outline" : "sunny-outline"}
-                    color={selected ? (isDarkPreview ? "#D7B0FF" : C.purple) : (isDarkPreview ? "#C1B4D5" : C.muted)}
+                    color={selected ? (isDarkPreview ? "#D7B0FF" : "#74328F") : (isDarkPreview ? "#C1B4D5" : "#77758B")}
                     size={17}
                   />
                   <Text style={{

@@ -1,4 +1,4 @@
-import { themeBackground, themeSurface } from "../themeColors";
+import { themeBackground, themeSurface, themeBorder, themeAction } from "../themeColors";
 import React, { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -54,7 +54,7 @@ function AttentionRow({
       onPress={onOpen}
       style={{
         borderWidth: 1,
-        borderColor: urgent ? "#E8BDC3" : C.line,
+        borderColor: urgent ? themeBorder("#E8BDC3") : C.line,
         backgroundColor: themeSurface(urgent ? "#FFF8F7" : C.white),
         borderRadius: 16,
         padding: 15,
@@ -224,7 +224,7 @@ export function FamilyCareDashboard({
 
       <Card
         style={{
-          backgroundColor: C.deep,
+          backgroundColor: themeAction(C.deep),
           borderWidth: 0,
           padding: 20,
           gap: 15,
@@ -314,7 +314,7 @@ export function FamilyCareDashboard({
         }
         style={{
           backgroundColor: themeSurface(attentionCount ? "#FFF8F7" : "#EAF4EF"),
-          borderColor: attentionCount ? "#E8BDC3" : "#D4E8DE",
+          borderColor: attentionCount ? themeBorder("#E8BDC3") : themeBorder("#D4E8DE"),
           padding: 16,
         }}
       >

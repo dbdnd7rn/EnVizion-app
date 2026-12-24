@@ -504,7 +504,7 @@ export function CarePacketScreen() {
         body="Build a privacy-controlled Visit, Caregiver Handoff, or Emergency Information PDF from the live care profile. Nothing is included unless you choose it."
       />
 
-      <Card style={{ backgroundColor: C.deep, borderWidth: 0 }}>
+      <Card style={{ backgroundColor: themeAction(C.deep), borderWidth: 0 }}>
         <Text style={[S.eyebrow, { color: themeForeground("#E7CFEF") }]}>ACTIVE CARE PROFILE</Text>
         <Text style={[S.h2, { color: C.white }]}>
           {state.careRecipientName || "Care profile"}

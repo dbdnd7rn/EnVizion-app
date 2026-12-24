@@ -1,4 +1,4 @@
-import { themeBorder, themeShadow, themeSurface } from "../themeColors";
+import { themeBorder, themeShadow, themeSurface, artworkBackdrop } from "../themeColors";
 import { themeBackground, themeForeground, artworkColor } from "../themeColors";
 import React, {
   useCallback,
@@ -261,9 +261,9 @@ function HospitalToHomeArtwork({ reducedMotion }: { reducedMotion: boolean }) {
       >
         <Defs>
           <LinearGradient id="transitionGround" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={artworkColor("#FFF9F4")} />
-            <Stop offset="0.55" stopColor={artworkColor("#F5ECFB")} />
-            <Stop offset="1" stopColor={artworkColor("#E9DCF8")} />
+            <Stop offset="0" stopColor={artworkBackdrop("#FFF9F4", "#2B2338")} />
+            <Stop offset="0.55" stopColor={artworkBackdrop("#F5ECFB", "#33284A")} />
+            <Stop offset="1" stopColor={artworkBackdrop("#E9DCF8", "#43335F")} />
           </LinearGradient>
           <LinearGradient id="transitionHospital" x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={artworkColor("#FFFFFF")} />
@@ -281,7 +281,7 @@ function HospitalToHomeArtwork({ reducedMotion }: { reducedMotion: boolean }) {
         </Defs>
 
         <Rect x="0" y="0" width="440" height="190" rx="28" fill="url(#transitionGround)" />
-        <Circle cx="356" cy="48" r="44" fill={artworkColor("#F7EEFF")} opacity={0.75} />
+        <Circle cx="356" cy="48" r="44" fill={artworkBackdrop("#F7EEFF", "#6A5288")} opacity={0.75} />
         <Ellipse cx="216" cy="167" rx="194" ry="17" fill={artworkColor("#AF8BC7")} opacity={0.11} />
 
         <Path
@@ -374,7 +374,7 @@ function ActionButton({
         justifyContent: "center",
         gap: 9,
         borderWidth: secondary ? 1 : 0,
-        borderColor: secondary ? "#E4D7EC" : "transparent",
+        borderColor: secondary ? themeBorder("#E4D7EC") : "transparent",
         backgroundColor: themeSurface(secondary ? "#F8F3FB" : PURPLE),
         opacity: disabled ? 0.45 : pressed ? 0.82 : 1,
         transform: [{ scale: pressed && !disabled ? 0.988 : 1 }],
@@ -386,13 +386,13 @@ function ActionButton({
       })}
     >
       {icon ? (
-        <Icon name={icon} size={19} color={secondary ? PURPLE : C.white} />
+        <Icon name={icon} size={19} color={secondary ? themeForeground(PURPLE) : C.white} />
       ) : null}
       <Text
         style={{
           fontFamily: "DMSans_600SemiBold",
           fontSize: 14.5,
-          color: secondary ? PURPLE : C.white,
+          color: secondary ? themeForeground(PURPLE) : C.white,
           textAlign: "center",
         }}
       >
@@ -426,7 +426,7 @@ function GlassField({
           fontFamily: "DMSans_600SemiBold",
           fontSize: 13,
           lineHeight: 18,
-          color: NAVY,
+          color: themeForeground(NAVY),
         }}
       >
         {label}
@@ -446,7 +446,7 @@ function GlassField({
             minHeight: multiline ? 96 : 54,
             borderRadius: 16,
             borderWidth: focused ? 1.5 : 1,
-            borderColor: focused ? PURPLE : "#DDD2E6",
+            borderColor: focused ? themeBorder(PURPLE) : themeBorder("#DDD2E6"),
             backgroundColor: themeBackground("#FFFFFFE8"),
             paddingHorizontal: 15,
             paddingRight: date ? 48 : 15,
@@ -455,7 +455,7 @@ function GlassField({
             fontFamily: "DMSans_400Regular",
             fontSize: 16,
             lineHeight: 22,
-            color: NAVY,
+            color: themeForeground(NAVY),
             textAlignVertical: multiline ? "top" : "center",
           }}
         />
@@ -552,7 +552,7 @@ function SummaryPanel({
                       : "Lora_500Medium",
                   fontSize: item.eyebrow === "PLAN" ? 14.5 : 26,
                   lineHeight: item.eyebrow === "PLAN" ? 20 : 31,
-                  color: NAVY,
+                  color: themeForeground(NAVY),
                 }}
               >
                 {item.value}
@@ -665,7 +665,7 @@ function ReadValue({ label, value }: { label: string; value: string }) {
         style={{
           fontFamily: "DMSans_600SemiBold",
           fontSize: 11.5,
-          color: NAVY,
+          color: themeForeground(NAVY),
         }}
       >
         {label}
@@ -675,7 +675,7 @@ function ReadValue({ label, value }: { label: string; value: string }) {
           fontFamily: "DMSans_400Regular",
           fontSize: 13,
           lineHeight: 19,
-          color: value ? MUTED : "#9C94A5",
+          color: value ? themeForeground(MUTED) : themeForeground("#9C94A5"),
         }}
       >
         {value || "Not added yet."}
@@ -719,7 +719,7 @@ function PlanAccordion({
       style={{
         borderRadius: 23,
         borderWidth: 1,
-        borderColor: GLASS_BORDER,
+        borderColor: themeBorder(GLASS_BORDER),
         backgroundColor: themeBackground("#FFFFFFC8"),
         overflow: "hidden",
         shadowColor: themeShadow("#53365E"),
@@ -781,7 +781,7 @@ function PlanAccordion({
               fontFamily: "DMSans_600SemiBold",
               fontSize: 14.5,
               lineHeight: 20,
-              color: NAVY,
+              color: themeForeground(NAVY),
             }}
           >
             {meta.title}
@@ -866,18 +866,18 @@ function Notice({
         borderWidth: 1,
         borderColor:
           tone === "error"
-            ? "#F3D3DC"
+            ? themeBorder("#F3D3DC")
             : tone === "success"
-              ? "#D7EBE1"
-              : "#E7D9EF",
-        backgroundColor,
+              ? themeBorder("#D7EBE1")
+              : themeBorder("#E7D9EF"),
+        backgroundColor: themeSurface(backgroundColor),
         padding: 13,
         flexDirection: "row",
         alignItems: "flex-start",
         gap: 10,
       }}
     >
-      <Icon name={icon} size={20} color={foreground} />
+      <Icon name={icon} size={20} color={themeForeground(foreground)} />
       <Text
         accessibilityRole="alert"
         style={{
@@ -885,7 +885,7 @@ function Notice({
           fontFamily: "DMSans_400Regular",
           fontSize: 13,
           lineHeight: 19,
-          color: foreground,
+          color: themeForeground(foreground),
         }}
       >
         {text}
@@ -962,7 +962,7 @@ function ChecklistRow({
         <Icon
           name={completed ? "checkmark-circle" : "ellipse-outline"}
           size={25}
-          color={completed ? PURPLE : "#6F6880"}
+          color={completed ? themeForeground(PURPLE) : themeForeground("#6F6880")}
         />
       </Animated.View>
       <View
@@ -983,7 +983,7 @@ function ChecklistRow({
           fontFamily: "DMSans_400Regular",
           fontSize: 13,
           lineHeight: 19,
-          color: NAVY,
+          color: themeForeground(NAVY),
           textDecorationLine: completed ? "line-through" : "none",
           opacity: completed ? 0.65 : 1,
         }}
@@ -1319,7 +1319,7 @@ export function HospitalToHomeScreen() {
               fontSize: 39,
               lineHeight: 45,
               letterSpacing: -1.1,
-              color: NAVY,
+              color: themeForeground(NAVY),
             }}
           >
             A little more ready for home.
@@ -1420,7 +1420,7 @@ export function HospitalToHomeScreen() {
               fontSize: 30,
               lineHeight: 37,
               letterSpacing: -0.7,
-              color: NAVY,
+              color: themeForeground(NAVY),
             }}
           >
             Discharge plan
@@ -1445,7 +1445,7 @@ export function HospitalToHomeScreen() {
               minHeight: 112,
               borderRadius: 23,
               borderWidth: 1,
-              borderColor: GLASS_BORDER,
+              borderColor: themeBorder(GLASS_BORDER),
               backgroundColor: themeBackground("#FFFFFFC7"),
               alignItems: "center",
               justifyContent: "center",
@@ -1722,7 +1722,7 @@ export function HospitalToHomeScreen() {
                 fontSize: 27,
                 lineHeight: 34,
                 letterSpacing: -0.6,
-                color: NAVY,
+                color: themeForeground(NAVY),
               }}
             >
               Follow-ups after discharge
@@ -1787,14 +1787,14 @@ export function HospitalToHomeScreen() {
                     borderWidth: 1,
                     borderColor:
                       timing === "overdue" && !completed && !cancelled
-                        ? "#F1D3DB"
-                        : "#E8DFED",
+                        ? themeBorder("#F1D3DB")
+                        : themeBorder("#E8DFED"),
                     backgroundColor:
                       completed
-                        ? "#F0F8F4"
+                        ? themeSurface("#F0F8F4")
                         : timing === "overdue" && !cancelled
-                          ? "#FFF3F5"
-                          : "#FFFFFFC9",
+                          ? themeSurface("#FFF3F5")
+                          : themeSurface("#FFFFFFC9"),
                     padding: 16,
                     gap: 12,
                   }}
@@ -1830,7 +1830,7 @@ export function HospitalToHomeScreen() {
                             ? C.green
                             : timing === "overdue" && !cancelled
                               ? C.rose
-                              : PURPLE
+                              : themeForeground(PURPLE)
                         }
                       />
                     </View>
@@ -1895,7 +1895,7 @@ export function HospitalToHomeScreen() {
                 style={{
                   borderRadius: 23,
                   borderWidth: 1,
-                  borderColor: GLASS_BORDER,
+                  borderColor: themeBorder(GLASS_BORDER),
                   backgroundColor: themeBackground("#FFFFFFD0"),
                   padding: 16,
                   gap: 14,
@@ -1955,7 +1955,7 @@ export function HospitalToHomeScreen() {
                 fontSize: 30,
                 lineHeight: 37,
                 letterSpacing: -0.7,
-                color: NAVY,
+                color: themeForeground(NAVY),
               }}
             >
               Discharge checklist
@@ -1964,7 +1964,7 @@ export function HospitalToHomeScreen() {
               style={{
                 fontFamily: "DMSans_600SemiBold",
                 fontSize: 12,
-                color: NAVY,
+                color: themeForeground(NAVY),
               }}
             >
               {checklistComplete} of {transitionSteps.length} prepared

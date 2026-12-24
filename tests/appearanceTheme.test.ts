@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   activeAppearance, appearanceColor, darkPalette, setActiveAppearance,
-  themeAction, themeBackground, themeForeground, themeIconSurface, themeSurface, themedStyles, artworkColor, artworkBackdrop,
+  themeAction, themeBackground, themeDanger, themeForeground, themeIconSurface, themeSurface, themedStyles, artworkColor, artworkBackdrop,
 } from "../src/themeColors.ts";
 
 function luminance(color: string) {
@@ -245,4 +245,34 @@ test("appearance is accessible from settings and subscribed across navigation", 
   assert.match(app, /AppearanceProvider/);
   assert.match(app, /component=\{themedScreen\(/);
   assert.match(provider, /AsyncStorage\.setItem\(STORAGE_KEY, next\)/);
+});
+
+test("pale copy stays light on filled cards and urgent badges keep readable labels in dark mode", () => {
+  assert.equal(themeDanger("#C34A67"), "#C34A67");
+  try {
+    setActiveAppearance("dark");
+    for (const text of ["#E7CFEF", "#D8BFE3", "#CBBAD1"]) {
+      assert.ok(contrast(themeForeground(text), themeAction("#542267")) >= 4.5, text);
+    }
+    assert.ok(contrast(themeForeground("#FFFFFF"), themeDanger("#C34A67")) >= 4.5);
+  } finally {
+    setActiveAppearance("light");
+  }
+});
+
+test("screens never use a light-theme ink or a text accent where dark mode cannot reach it", () => {
+  const directory = new URL("../src/screens/", import.meta.url);
+  const failures: string[] = [];
+  for (const name of readdirSync(directory).filter((file) => file.endsWith(".tsx"))) {
+    const content = readFileSync(new URL(name, directory), "utf8");
+    // C.deep and C.purple turn into pale text accents in dark mode, so cards must use themeAction.
+    for (const match of content.matchAll(/<\w*Card style=\{\{ backgroundColor: C\.(?:deep|purple)\b/g)) {
+      failures.push(`${name}: ${match[0]}`);
+    }
+    // Shared light-only constants need themeForeground or themeBorder around them.
+    for (const match of content.matchAll(/\b(?:color|borderColor)(?:: |=\{)(?:NAVY|INK|MUTED|PURPLE|LINE|GLASS_BORDER)\b/g)) {
+      failures.push(`${name}: ${match[0]}`);
+    }
+  }
+  assert.deepEqual(failures, []);
 });

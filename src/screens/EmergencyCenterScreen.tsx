@@ -1841,7 +1841,7 @@ export function EmergencyCenterScreen() {
                           backgroundColor:
                             shareMinutes === Number(minutes)
                               ? themeAction(C.purple)
-                              : C.white,
+                              : themeSurface(C.white),
                         },
                       ]}
                     >

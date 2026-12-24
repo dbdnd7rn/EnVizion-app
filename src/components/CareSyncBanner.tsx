@@ -1,3 +1,4 @@
+import { themeSurface } from "../themeColors";
 import React from "react";
 import { Text } from "react-native";
 import { careSyncLabel } from "../careResilience";
@@ -19,7 +20,7 @@ export function CareSyncBanner() {
   return (
     <Card
       style={{
-        backgroundColor: syncStatus === "stale" ? "#FFF9F2" : C.lavender,
+        backgroundColor: syncStatus === "stale" ? themeSurface("#FFF9F2") : C.lavender,
       }}
     >
       <Icon

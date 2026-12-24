@@ -1,4 +1,4 @@
-import { themeBackground, themeSurface } from "../themeColors";
+import { themeBackground, themeSurface, themeForeground, themeBorder } from "../themeColors";
 import React, { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import {
@@ -359,7 +359,7 @@ export function PrivacyDataScreen() {
       </Card>
 
       <Section title="Delete a care profile" />
-      <Card style={{ borderColor: "#E7C3C7" }}>
+      <Card style={{ borderColor: themeBorder("#E7C3C7") }}>
         <Text style={[S.h3, { color: C.rose }]}>Permanent care-profile deletion</Text>
         <Txt>
           Care-profile deletion is permanent and removes shared care records and related history.
@@ -446,7 +446,7 @@ export function PrivacyDataScreen() {
       </Card>
 
       <Section title="Delete your account" />
-      <Card style={{ borderColor: "#E7C3C7" }}>
+      <Card style={{ borderColor: themeBorder("#E7C3C7") }}>
         <Text style={[S.h3, { color: C.rose }]}>Permanent account deletion</Text>
         <Txt>
           Deleting your account removes your EnVizion sign-in, preferences,
@@ -485,7 +485,7 @@ export function PrivacyDataScreen() {
             secureTextEntry
             style={S.input}
             placeholder="Re-enter your password"
-            placeholderTextColor="#AAA0AF"
+            placeholderTextColor={themeForeground("#AAA0AF")}
           />
         </View>
         <Button

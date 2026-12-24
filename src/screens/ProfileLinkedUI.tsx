@@ -249,6 +249,7 @@ export function Button({
 }) {
   const destructive = /^(delete|deleting)\b/i.test(title);
   const tone = destructive ? "#AA3658" : themeAction(C.purple);
+  const label = themeForeground(secondary ? (destructive ? "#AA3658" : C.purple) : "#FFFFFF");
   return (
     <Pressable
       accessibilityRole="button"
@@ -272,12 +273,12 @@ export function Button({
         transform: [{ scale: pressed && !disabled ? 0.987 : 1 }],
       })}
     >
-      {icon && <Icon name={icon} color={secondary ? tone : themeForeground("#FFFFFF")} size={19} />}
+      {icon && <Icon name={icon} color={label} size={19} />}
       <Text style={{
         fontFamily: "DMSans_600SemiBold",
         fontSize: 14,
         textAlign: "center",
-        color: secondary ? tone : themeForeground("#FFFFFF"),
+        color: label,
         flexShrink: 1,
       }}>{title}</Text>
     </Pressable>

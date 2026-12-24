@@ -279,7 +279,7 @@ export function PilotIntelligenceScreen() {
             </Card>
           )}
 
-          <Card style={{ backgroundColor: C.deep }}>
+          <Card style={{ backgroundColor: themeAction(C.deep) }}>
             <Text style={[S.h2, { color: C.white }]}>
               Final pilot outcome report
             </Text>

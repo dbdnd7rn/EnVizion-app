@@ -1,4 +1,4 @@
-import { themeBorder, artworkColor, themeSurface, themeIconSurface } from "../themeColors";
+import { themeBorder, artworkColor, themeSurface, themeIconSurface, artworkBackdrop } from "../themeColors";
 import { themeBackground, themeForeground, themeShadow, themeAction } from "../themeColors";
 import React, { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Linking, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
@@ -757,9 +757,9 @@ function CHFFieldIcon({
   if (type === "weight") {
     return (
       <Svg width={30} height={30} viewBox="0 0 30 30" accessibilityElementsHidden>
-        <Rect x="4" y="5" width="22" height="21" rx="5" fill="none" stroke={color} strokeWidth="2.2" />
-        <Circle cx="15" cy="10.5" r="2.2" fill="none" stroke={color} strokeWidth="2" />
-        <Path d="M15 10.5l3-2.5" stroke={color} strokeWidth="2" strokeLinecap="round" />
+        <Rect x="4" y="5" width="22" height="21" rx="5" fill="none" stroke={themeForeground(color)} strokeWidth="2.2" />
+        <Circle cx="15" cy="10.5" r="2.2" fill="none" stroke={themeForeground(color)} strokeWidth="2" />
+        <Path d="M15 10.5l3-2.5" stroke={themeForeground(color)} strokeWidth="2" strokeLinecap="round" />
       </Svg>
     );
   }
@@ -767,23 +767,23 @@ function CHFFieldIcon({
   if (type === "breathing") {
     return (
       <Svg width={32} height={32} viewBox="0 0 32 32" accessibilityElementsHidden>
-        <Path d="M15.5 8v8.5" stroke={color} strokeWidth="2.2" strokeLinecap="round" />
-        <Path d="M16.5 8v8.5" stroke={color} strokeWidth="2.2" strokeLinecap="round" />
+        <Path d="M15.5 8v8.5" stroke={themeForeground(color)} strokeWidth="2.2" strokeLinecap="round" />
+        <Path d="M16.5 8v8.5" stroke={themeForeground(color)} strokeWidth="2.2" strokeLinecap="round" />
         <Path
           d="M14.5 14C11.3 10.6 8 10.8 6.9 14.8L4.7 22.3C3.9 25.3 5.9 28 8.8 28c3.7 0 5.7-3.2 5.7-7.2V14Z"
           fill="none"
-          stroke={color}
+          stroke={themeForeground(color)}
           strokeWidth="2.2"
           strokeLinejoin="round"
         />
         <Path
           d="M17.5 14c3.2-3.4 6.5-3.2 7.6.8l2.2 7.5c.8 3-1.2 5.7-4.1 5.7-3.7 0-5.7-3.2-5.7-7.2V14Z"
           fill="none"
-          stroke={color}
+          stroke={themeForeground(color)}
           strokeWidth="2.2"
           strokeLinejoin="round"
         />
-        <Path d="M11.3 7.2c0 3.2 1.1 5.3 3.2 6.8M20.7 7.2c0 3.2-1.1 5.3-3.2 6.8" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
+        <Path d="M11.3 7.2c0 3.2 1.1 5.3 3.2 6.8M20.7 7.2c0 3.2-1.1 5.3-3.2 6.8" fill="none" stroke={themeForeground(color)} strokeWidth="2" strokeLinecap="round" />
       </Svg>
     );
   }
@@ -791,18 +791,18 @@ function CHFFieldIcon({
   if (type === "swelling") {
     return (
       <Svg width={32} height={32} viewBox="0 0 32 32" accessibilityElementsHidden>
-        <Path d="M3 9c4-4 8-4 12 0s8 4 14 0" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
-        <Path d="M3 16c4-4 8-4 12 0s8 4 14 0" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
-        <Path d="M3 23c4-4 8-4 12 0s8 4 14 0" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
+        <Path d="M3 9c4-4 8-4 12 0s8 4 14 0" fill="none" stroke={themeForeground(color)} strokeWidth="2.4" strokeLinecap="round" />
+        <Path d="M3 16c4-4 8-4 12 0s8 4 14 0" fill="none" stroke={themeForeground(color)} strokeWidth="2.4" strokeLinecap="round" />
+        <Path d="M3 23c4-4 8-4 12 0s8 4 14 0" fill="none" stroke={themeForeground(color)} strokeWidth="2.4" strokeLinecap="round" />
       </Svg>
     );
   }
 
   return (
     <Svg width={30} height={30} viewBox="0 0 30 30" accessibilityElementsHidden>
-      <Path d="M6 4h14l4 4v18H6Z" fill="none" stroke={color} strokeWidth="2.2" strokeLinejoin="round" />
-      <Path d="M20 4v5h5M10 13h10M10 17h10M10 21h7" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
-      <Path d="M20 22l4 4" stroke={color} strokeWidth="2" strokeLinecap="round" />
+      <Path d="M6 4h14l4 4v18H6Z" fill="none" stroke={themeForeground(color)} strokeWidth="2.2" strokeLinejoin="round" />
+      <Path d="M20 4v5h5M10 13h10M10 17h10M10 21h7" fill="none" stroke={themeForeground(color)} strokeWidth="2" strokeLinecap="round" />
+      <Path d="M20 22l4 4" stroke={themeForeground(color)} strokeWidth="2" strokeLinecap="round" />
     </Svg>
   );
 }
@@ -856,11 +856,11 @@ function CHFObservationField({
           }),
           borderColor: focus.interpolate({
             inputRange: [0, 1],
-            outputRange: ["#DDD3E6", "#9E58CF"],
+            outputRange: [themeBorder("#DDD3E6"), "#9E58CF"],
           }),
           backgroundColor: focus.interpolate({
             inputRange: [0, 1],
-            outputRange: ["#FFFFFFF2", "#FFFDFEFF"],
+            outputRange: [themeSurface("#FFFFFFF2"), themeSurface("#FFFDFEFF")],
           }),
           flexDirection: "row",
           alignItems: multiline ? "flex-start" : "center",
@@ -877,7 +877,7 @@ function CHFObservationField({
             paddingTop: multiline ? 17 : 0,
             backgroundColor: focus.interpolate({
               inputRange: [0, 1],
-              outputRange: ["#F8F3FC", "#F0E4FB"],
+              outputRange: [themeSurface("#F8F3FC"), themeSurface("#F0E4FB")],
             }),
           }}
         >
@@ -1583,15 +1583,15 @@ export function TrackerScreen({
           >
             <Defs>
               <LinearGradient id="chfPageHeroBg" x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0" stopColor={artworkColor("#FBF8FF")} />
-                <Stop offset="0.48" stopColor={artworkColor("#F6EDFF")} />
-                <Stop offset="1" stopColor={artworkColor("#EEE2FC")} />
+                <Stop offset="0" stopColor={artworkBackdrop("#FBF8FF", "#1E1A29")} />
+                <Stop offset="0.48" stopColor={artworkBackdrop("#F6EDFF", "#2A2239")} />
+                <Stop offset="1" stopColor={artworkBackdrop("#EEE2FC", "#3A2C50")} />
               </LinearGradient>
             </Defs>
             <Rect x="0" y="0" width="480" height="355" fill="url(#chfPageHeroBg)" />
-            <Path d="M0 92C73 85 115 128 175 130C261 132 308 76 480 86V0H0Z" fill={artworkColor("#FFFFFF")} opacity={0.35} />
-            <Path d="M0 318C88 267 161 282 242 313C314 340 382 322 480 288V355H0Z" fill={artworkColor("#FFFFFF")} opacity={0.48} />
-            <Circle cx="435" cy="44" r="92" fill={artworkColor("#FFFFFF")} opacity={0.35} />
+            <Path d="M0 92C73 85 115 128 175 130C261 132 308 76 480 86V0H0Z" fill={artworkBackdrop("#FFFFFF", "#4A3A63")} opacity={0.35} />
+            <Path d="M0 318C88 267 161 282 242 313C314 340 382 322 480 288V355H0Z" fill={artworkBackdrop("#FFFFFF", "#4A3A63")} opacity={0.48} />
+            <Circle cx="435" cy="44" r="92" fill={artworkBackdrop("#FFFFFF", "#4A3A63")} opacity={0.35} />
           </Svg>
 
           <CHFReveal reducedMotion={reducedMotion}>
@@ -2169,13 +2169,13 @@ export function TrackerScreen({
           >
             <Defs>
               <LinearGradient id="bloodHeroBg" x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0" stopColor={artworkColor("#FFFFFF")} />
-                <Stop offset="0.64" stopColor={artworkColor("#FCFAFF")} />
-                <Stop offset="1" stopColor={artworkColor("#F1E8FD")} />
+                <Stop offset="0" stopColor={artworkBackdrop("#FFFFFF", "#1C1925")} />
+                <Stop offset="0.64" stopColor={artworkBackdrop("#FCFAFF", "#241E31")} />
+                <Stop offset="1" stopColor={artworkBackdrop("#F1E8FD", "#35294A")} />
               </LinearGradient>
             </Defs>
             <Rect x="0" y="0" width="440" height="250" fill="url(#bloodHeroBg)" />
-            <Circle cx="410" cy="58" r="92" fill={artworkColor("#F4EEFF")} opacity={0.84} />
+            <Circle cx="410" cy="58" r="92" fill={artworkBackdrop("#F4EEFF", "#3D2F55")} opacity={0.84} />
           </Svg>
 
           <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>

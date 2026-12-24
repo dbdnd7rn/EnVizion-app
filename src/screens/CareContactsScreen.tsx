@@ -1,3 +1,4 @@
+import { themeDanger } from "../themeColors";
 import { themeForeground, themeBorder, themeSurface } from "../themeColors";
 import { themeBackground, themeShadow, themeAction } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -210,7 +211,7 @@ function DirectoryCategoryTile({
           justifyContent: "center",
         }}
       >
-        <Icon name={icon} color={iconColor} size={21} />
+        <Icon name={icon} color={themeForeground(iconColor)} size={21} />
       </View>
 
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
@@ -731,7 +732,7 @@ export function CareContactsScreen() {
               padding: 15,
               backgroundColor: message.toLowerCase().includes("could not")
                 ? C.redBg
-                : "#F3ECF9",
+                : themeSurface("#F3ECF9"),
             }}
           >
             <Text accessibilityRole="alert" style={S.body}>
@@ -965,7 +966,7 @@ export function CareContactsScreen() {
                           borderRadius: 14,
                           alignItems: "center",
                           justifyContent: "center",
-                          backgroundColor: C.rose,
+                          backgroundColor: themeDanger(C.rose),
                           opacity: busy ? 0.5 : pressed ? 0.75 : 1,
                         })}
                       >
@@ -1012,7 +1013,7 @@ export function CareContactsScreen() {
                         justifyContent: "center",
                       }}
                     >
-                      <Icon name={visual.icon} color={visual.color} size={23} />
+                      <Icon name={visual.icon} color={themeForeground(visual.color)} size={23} />
                     </View>
                     <View style={{ flex: 1, gap: 3 }}>
                       <Text style={S.h3}>{contact.providerName}</Text>

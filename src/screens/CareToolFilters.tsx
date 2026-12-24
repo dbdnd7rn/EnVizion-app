@@ -1,4 +1,4 @@
-import { themeBackground, themeForeground, themeIconSurface, themeAction } from "../themeColors";
+import { themeBackground, themeForeground, themeIconSurface, themeAction, themeBorder } from "../themeColors";
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon } from "../ui";
@@ -31,7 +31,7 @@ function Choice({
         paddingHorizontal: 13,
         borderRadius: 15,
         borderWidth: 1,
-        borderColor: selected ? "#70338F" : "#E6D9F0",
+        borderColor: selected ? themeBorder("#70338F") : themeBorder("#E6D9F0"),
         backgroundColor: selected ? themeAction("#70338F") : themeBackground("#FFFFFFE8"),
         flexDirection: "row",
         alignItems: "center",
@@ -43,7 +43,7 @@ function Choice({
       {selected && <Icon name="checkmark" size={15} color="#FFFFFF" />}
       <Text
         style={{
-          color: selected ? "#FFFFFF" : "#58346B",
+          color: selected ? "#FFFFFF" : themeForeground("#58346B"),
           fontFamily: "DMSans_600SemiBold",
           fontSize: 12.5,
         }}
@@ -91,7 +91,7 @@ export function CareToolFilters({
     <View
       style={{
         borderWidth: 1,
-        borderColor: "#E4D6ED",
+        borderColor: themeBorder("#E4D6ED"),
         borderRadius: 23,
         backgroundColor: themeBackground("#F8F3FDEB"),
         padding: 15,
@@ -120,7 +120,7 @@ export function CareToolFilters({
           <Text style={{ fontFamily: "DMSans_700Bold", color: themeForeground(INK), fontSize: 16 }}>
             Refine care tools
           </Text>
-          <Text style={{ fontFamily: "DMSans_400Regular", color: "#7A728C", fontSize: 12 }}>
+          <Text style={{ fontFamily: "DMSans_400Regular", color: themeForeground("#7A728C"), fontSize: 12 }}>
             Narrow down the tools you want to see.
           </Text>
         </View>
@@ -195,7 +195,7 @@ export function CareToolFilters({
           justifyContent: "space-between",
           alignItems: "center",
           borderTopWidth: 1,
-          borderTopColor: "#E5D8ED",
+          borderTopColor: themeBorder("#E5D8ED"),
           paddingTop: 9,
         }}
       >
