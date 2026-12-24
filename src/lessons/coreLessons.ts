@@ -1,0 +1,103 @@
+// Core lessons for the eleven Learn conditions, shown in the Learn step and used by the tutor.
+// General education drawn from the references listed for each condition. It is not a record of clinical approval.
+import type { LearnSection } from "../learnPresentation.ts";
+
+const s = (title: string, body: string): LearnSection => ({ title, body });
+
+export const coreLessons: Record<string, LearnSection[]> = {
+  "stroke": [
+    s("What is a stroke?", "A stroke happens when part of the brain loses its blood supply because a vessel is blocked, or when a vessel bursts and bleeding harms brain tissue. Different brain areas control different abilities, so the effects vary. Stroke is a medical emergency."),
+    s("How stroke can affect daily life", "A stroke survivor may experience weakness on one side, difficulty walking, changes in speech, memory or vision, and trouble swallowing. Recovery is different for every person; rehabilitation may help them regain skills or learn new ways to manage daily tasks."),
+    s("B — Balance", "Sudden difficulty walking, loss of balance or unusual dizziness can be a warning sign."),
+    s("E — Eyes", "A sudden change in vision, including loss of vision or double vision, needs emergency attention."),
+    s("F — Face", "One side of the face may suddenly droop or feel numb. A smile may become uneven."),
+    s("A — Arms", "Sudden weakness or numbness in an arm, especially on one side, is a warning sign."),
+    s("S — Speech", "Sudden slurred speech, difficulty speaking or difficulty understanding speech can indicate stroke."),
+    s("T — Time", "If even one sudden stroke warning sign appears, call local emergency services immediately. Note when symptoms began or when the person was last known well. Do not wait for symptoms to disappear."),
+    s("Daily caregiving", "Follow the individual rehabilitation and medication instructions. Keep walkways clear, offer the level of help recommended by the therapist, and give the person time to do tasks independently where safe. Follow the swallowing specialist's food and drink recommendations rather than changing textures yourself."),
+    s("Recognize a change from baseline", "Notice new or worsening movement, speech, balance, swallowing, mood or ability to complete tasks. Record everyday changes in Track, but never use a check-in to decide whether sudden stroke symptoms are safe. Sudden new stroke signs require emergency help."),
+    s("Other emergency warning signs", "Sudden severe headache without an obvious cause, sudden numbness, or sudden confusion can also be stroke warning signs. Do not put new signs down to an earlier stroke, and do not wait for an appointment."),
+  ],
+  "tia": [
+    s("What is a TIA?", "A transient ischemic attack is a temporary interruption of blood flow to the brain. Its symptoms can resemble a stroke and may resolve, but a caregiver cannot safely distinguish TIA from stroke at home."),
+    s("Why it is urgent", "TIA can be a warning of future stroke. Even if symptoms have completely disappeared, urgent medical evaluation is needed. Do not wait for a routine visit or use an app check-in to decide what happened."),
+    s("B — Balance", "Sudden difficulty walking, loss of balance or unusual dizziness can be a warning sign."),
+    s("E — Eyes", "A sudden change in vision, including loss of vision or double vision, needs emergency attention."),
+    s("F — Face", "One side of the face may suddenly droop or feel numb. A smile may become uneven."),
+    s("A — Arms", "Sudden weakness or numbness in an arm, especially on one side, is a warning sign."),
+    s("S — Speech", "Sudden slurred speech, difficulty speaking or difficulty understanding speech can indicate stroke."),
+    s("T — Time", "If even one sudden stroke warning sign appears, call local emergency services immediately. Note when symptoms began or when the person was last known well. Do not wait for symptoms to disappear."),
+    s("After emergency evaluation", "Support the treatment and follow-up instructions given by the healthcare team. Keep an accurate medication list and note any new symptoms. Never start or stop blood-thinning medications based on this lesson."),
+  ],
+  "heart": [
+    s("What is heart failure?", "Heart failure means the heart cannot fill or pump well enough to meet the body's needs. It does not mean the heart has stopped. Congestive heart failure includes fluid buildup, which may cause swelling or breathlessness."),
+    s("Why symptoms occur", "When circulation is affected, a person may tire more easily. Fluid collecting in the lungs can make breathing harder, while fluid in body tissues can lead to swollen ankles, legs or abdomen and weight changes."),
+    s("Daily caregiving", "Help the person follow their prescribed medications and the healthcare team's individualized activity, salt and fluid guidance. Do not impose generic fluid limits or adjust water pills without professional instructions. Support rest and suitable activities as advised."),
+    s("What caregivers can observe", "If the care plan requests it, record weight consistently, swelling, breathing changes, sleep, blood pressure or pulse. Ask the clinician which changes warrant a call; targets differ for each person."),
+    s("Green zone — Usual baseline", "Breathing, energy and swelling are similar to the person's usual condition.\nContinue the individualized care plan and routine observations.\nThis does not guarantee that the person is medically safe."),
+    s("Yellow zone — Contact the care team", "New or increasing swelling, breathlessness during activity or when lying down, unusual fatigue or unexpected weight changes need prompt advice.\nUse the person's clinician-agreed instructions and report the change.\nIf symptoms are sudden or severe, get emergency help instead."),
+    s("Red zone — Emergency help", "Severe breathlessness at rest, chest pain, collapse, or sudden severe symptoms can be an emergency.\nCall local emergency services immediately. Do not wait for the app or a routine appointment."),
+  ],
+  "copd": [
+    s("What is COPD?", "Chronic obstructive pulmonary disease (COPD) is a long-term lung condition that makes airflow difficult. Airways may become narrowed or inflamed, and air sacs may be damaged. Symptoms and treatment needs differ from person to person."),
+    s("What caregivers may notice", "A persistent cough, mucus, wheezing, breathlessness and tiring with usual tasks can occur. Knowing the person's usual breathing pattern and activity level helps identify changes worth reporting."),
+    s("Daily support and oxygen safety", "Encourage prescribed medicines and inhaler use as trained by the care team. Keep smoke and other lung irritants away. Follow the prescribed oxygen rate and equipment instructions; oxygen increases fire risk, so avoid flames and smoking nearby."),
+    s("Green zone — Usual baseline", "Breathing, cough, mucus and usual activities are close to the person's baseline.\nFollow the prescribed treatment and activity plan.\nRehabilitation and self-management support may be recommended by the care team."),
+    s("Yellow zone — Contact the care team", "New difficulty breathing, increased cough, changes in mucus or fever may signal a flare-up.\nContact the healthcare provider promptly and follow the individual action plan.\nDo not change oxygen or medicine doses without instructions."),
+    s("Red zone — Emergency help", "Call local emergency services if the person has severe difficulty breathing or speaking, blue or gray lips, unusual reduced alertness, or prescribed emergency treatment is not helping.\nDo not wait to record an observation before seeking help."),
+  ],
+  "diabetes": [
+    s("What is diabetes?", "Glucose is a type of sugar the body uses for energy. Insulin helps glucose move out of the bloodstream into cells. Diabetes develops when the body makes too little insulin or cannot use it effectively, so glucose can build up in the blood."),
+    s("Type 1 and type 2", "In type 1 diabetes, the body makes little or no insulin and prescribed insulin is essential. In type 2 diabetes, the body does not respond well to insulin and may later make too little. Treatments are individualized; do not assume everyone uses the same medicine."),
+    s("Daily caregiving", "Follow the person's prescribed medication, glucose monitoring, meal and activity instructions. Note the time, value and unit of glucose readings, along with symptoms if requested. Help the person keep appointments and check feet and skin as advised."),
+    s("Low blood glucose", "Shaking, sweating, dizziness, unusual hunger, confusion or weakness can occur when glucose is too low. Follow the person's clinician-approved low-glucose plan if they are awake and can swallow. If unconscious, seizing, unable to swallow safely or severely confused, call emergency services; do not give anything by mouth. Use prescribed rescue medicine only if trained and directed."),
+    s("High glucose and urgent changes", "Persistent high glucose can cause problems. Severe illness with vomiting, inability to keep fluids down, fruity-smelling breath or difficulty breathing can indicate a dangerous complication such as diabetic ketoacidosis. Seek emergency care. Follow the individualized sick-day plan for other changes; never use the app to calculate insulin doses."),
+    s("Understanding common records", "A finger-stick meter or continuous glucose monitor provides readings. A1C is a lab result reflecting average glucose over recent months. Ask the care team which readings and personal targets matter; numbers alone do not establish a diagnosis or determine dosing."),
+  ],
+  "kidney": [
+    s("What do kidneys do?", "The kidneys filter the blood, remove waste and extra water, and help balance minerals and blood pressure. Chronic kidney disease (CKD) means the kidneys are damaged or do not filter normally over time."),
+    s("Why monitoring matters", "Early kidney disease may have no obvious symptoms. Blood and urine tests help the healthcare team monitor kidney function. The eGFR estimates filtration, while urine albumin testing can reveal protein leakage."),
+    s("Daily caregiving", "Help the person take medications as prescribed and attend kidney-care appointments. Ask the care team before using over-the-counter medicines, supplements or herbal products. Food, salt, potassium and fluid guidance depend on test results and treatment; follow an individualized plan rather than a generic kidney diet."),
+    s("What caregivers can observe", "Report changes in urination, swelling, appetite, energy or nausea to the kidney team, especially if symptoms are new or worsening. Record blood pressure or weight only as directed. A lack of symptoms does not show that kidney function is normal."),
+    s("When to seek help", "Contact the care team promptly for concerning new symptoms or a marked change in urine output. Severe breathing difficulty, chest pain, collapse or sudden confusion need emergency medical help. Do not delay while tracking symptoms."),
+  ],
+  "renal-failure": [
+    s("What is kidney failure?", "Kidney failure means the kidneys cannot do enough of their usual work. Wastes and extra fluid may accumulate and mineral levels may become unsafe. Kidney failure can follow advanced chronic disease or occur rapidly in acute kidney injury; only professionals can assess the cause."),
+    s("Treatment options", "Depending on the cause, kidney function and the person's goals, treatment may include dialysis, kidney transplantation or supportive kidney care. The healthcare team explains the benefits, risks and options. The caregiver does not choose treatment based on symptoms alone."),
+    s("Daily caregiving", "Support the agreed medication and follow-up routine. Ask the kidney team for individualized food and fluid recommendations because needs depend on lab results and treatment. Do not change medicines, fluid intake or dialysis schedules on your own."),
+    s("Changes to report", "New or worsening swelling, changes in urination, reduced appetite, nausea, tiredness or increasing breathlessness should be reported promptly. Severe breathlessness, chest pain, collapse or new severe confusion require emergency care."),
+    s("What Track is for", "Use Track to note how the person's usual comfort and daily function change. Readings and symptoms can help professionals understand the situation, but this tool cannot estimate kidney function or replace blood tests and clinical assessment."),
+  ],
+  "dialysis": [
+    s("What is dialysis?", "Dialysis removes some waste and extra fluid when kidneys cannot do enough. It also helps manage blood mineral balance. Dialysis does not replace every kidney function or cure the underlying disease."),
+    s("Two common methods", "Hemodialysis filters blood through a machine and returns it to the body. Peritoneal dialysis uses fluid and the lining inside the abdomen to remove waste and fluid. Each person has a prescribed schedule and access method."),
+    s("Daily support", "Support treatment attendance, prescribed medication and the dialysis team's food/fluid instructions. Keep the contact numbers for the dialysis team available. Only perform equipment or access care if trained and instructed; do not adjust machine settings or skip a session."),
+    s("Protecting the access", "A vascular access carries blood during hemodialysis; a catheter may be used for peritoneal dialysis. Follow the team's hygiene and access-care instructions. Report signs of infection or changes in the access promptly. For home dialysis, use only the technique you were trained to use."),
+    s("When dialysis problems need help", "Contact the dialysis team urgently if there is fever, redness, swelling, drainage or pain around the access, or cloudy drained peritoneal fluid. Severe breathlessness, serious uncontrolled bleeding, collapse or severe illness require emergency help."),
+    s("Observing daily function", "Note changes in comfort, swelling, appetite, energy or symptoms after treatments. If requested, record weight and blood pressure as instructed. An app note does not replace contacting the dialysis unit when a problem occurs."),
+  ],
+  "dementia": [
+    s("What is dementia?", "Dementia is a group of symptoms that affect memory, thinking, communication and daily function. It has several possible causes, including Alzheimer’s disease and vascular dementia. Dementia is not an inevitable part of normal aging."),
+    s("What may change", "A person may have a harder time remembering information, finding words, completing familiar tasks or navigating places. Behavior and abilities may vary. A healthcare professional can assess new or worsening concerns."),
+    s("Communication with dignity", "Speak directly to the person in a calm voice. Use short phrases and one question at a time. Give time to respond, offer choices, and reassure instead of arguing or repeatedly correcting. Include the person in decisions as much as possible."),
+    s("Daily support and home safety", "Try familiar, flexible routines, meaningful activities and adequate rest. Reduce clutter, improve lighting and discuss supervision or wandering concerns with the care team. Support safe independence instead of assuming the person cannot participate."),
+    s("Recognize distress", "Agitation or changes in behavior may reflect discomfort, pain, tiredness, unmet needs or environmental stress. Note what happened beforehand and seek advice for persistent or concerning changes. Do not use restraint or sedation on the basis of this lesson."),
+    s("Sudden changes are different", "Sudden confusion, new weakness, severe illness or a sudden change in alertness should not be assumed to be dementia. Seek immediate medical help for sudden confusion or other acute warning signs."),
+  ],
+  "alzheimers": [
+    s("What is Alzheimer’s disease?", "Alzheimer’s is a progressive brain disease and a common cause of dementia. It can affect memory, language, judgment and everyday skills. Alzheimer’s disease is not the same as all dementia, and each person's progression is different."),
+    s("Early and later changes", "Changes may begin with forgetfulness or difficulty learning new information. Over time, a person may need more help with familiar tasks, communication, eating or personal care. Treat the person with respect and encourage capabilities that remain."),
+    s("Helpful routines", "Use predictable but flexible daily routines. Offer familiar activities, allow rest, and avoid rushing. Break tasks into manageable steps and use a calm environment to reduce frustration."),
+    s("Safer care at home", "Improve lighting, remove tripping hazards, address risks around appliances and medications, and discuss wandering or supervision concerns with the healthcare team. Revisit safety needs as abilities change."),
+    s("Understanding behavior changes", "Fear, frustration, restlessness and sleep changes can occur. Look for discomfort or unmet needs, calmly reassure the person and contact the care team for persistent problems. Sudden confusion or a rapid change in alertness is not something to assume is part of gradual Alzheimer's progression; seek urgent medical help."),
+    s("Support for caregivers", "Caregiving can be demanding. Ask trusted people and the healthcare team about respite and caregiver education. Record everyday changes in memory, mood, sleep, function or safety to share when appropriate."),
+  ],
+  "parkinsons": [
+    s("What is Parkinson’s disease?", "Parkinson’s is a progressive disorder of the brain that affects nerve cells involved in movement, including dopamine-producing cells. Symptoms can affect much more than movement and vary from person to person."),
+    s("Movement and non-movement changes", "Slow movement, stiffness, tremor and balance problems can occur. People may also experience sleep difficulties, constipation, mood changes or problems with thinking. Not everyone has tremor or the same progression."),
+    s("Daily mobility and medication support", "Offer the type of mobility assistance recommended by the professional care team, reduce fall hazards and allow enough time for movement. Help keep prescribed Parkinson’s medicines on their individual schedule; do not stop or change doses without clinical guidance."),
+    s("Speech and swallowing", "Parkinson’s may affect speaking and swallowing muscles. Encourage communication at the person's own pace. Report coughing during meals, repeated choking, or new speech or swallowing difficulty to the care team. Follow professional swallowing recommendations; breathing difficulty from choking requires emergency help."),
+    s("What caregivers can observe", "Note changes in mobility, balance, falls, sleep, mood, ability to eat and daily function. If requested, record the timing of symptoms relative to prescribed medication; let the clinician interpret patterns."),
+    s("When to seek help", "Contact the care team about persistent new or worsening symptoms, falls, or swallowing difficulties. Sudden stroke-like symptoms, sudden confusion, severe breathing difficulty or collapse need emergency help; do not assume they are usual Parkinson’s symptoms."),
+  ],
+};

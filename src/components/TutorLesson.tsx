@@ -33,7 +33,10 @@ export function TutorLesson({ card, ask, onEmergency, onTrack, onSpecialist }: {
   const { id, mode, part } = card.context;
   const specialist = specialistIndex(id);
   const { quiz, group, links, choices } = card;
-  const showModel = !!id && !group && !quiz && !choices && (mode === "overview" || mode === "simple" || mode === "visual");
+  const showsBothMethods = id === "dialysis" && /^(hemo|peritoneal )dialysis/i.test(card.title);
+  const showModel = !!id && !group && !quiz && !choices && (mode === "visual" ||
+    // The diagram explains the condition itself, so leave it off a section on something else.
+    ((mode === "overview" || mode === "simple") && (!part || showsBothMethods)));
   const active = !!ask;
   const sourceColor = themeForeground("#625578");
   const lessonHeader = card.chapters && part !== undefined ? "  ·  " + (part+1) + " of " + card.chapters : "";
@@ -53,7 +56,7 @@ export function TutorLesson({ card, ask, onEmergency, onTrack, onSpecialist }: {
   return <View style={{gap:12}}>
     {!!id && (!!lessonHeader || !!group || titleFor(id) !== card.title) && <Text style={[S.small, { color:C.purple, fontFamily:"DMSans_700Bold" }]}>{titleFor(id)}{lessonHeader}</Text>}
     {!group && <Text accessibilityRole="header" style={{fontFamily:"Lora_500Medium",fontSize:22,lineHeight:29,color:C.ink}}>{card.title}</Text>}
-    {showModel && <TutorVisual id={id} interactive={!!card.chapters && active}/>}
+    {showModel && <TutorVisual id={id} interactive={!!card.chapters && active} startSecond={/^peritoneal/i.test(card.title)}/>}
     {!!card.text && <Text selectable style={[S.body,{fontSize:15,lineHeight:23,color:C.ink}]}>{card.text}</Text>}
     {group?.kind === "zones" && <ActionZoneCards zones={group.zones} onEmergency={onEmergency}/>}
     {group?.kind === "beFast" && <BeFastLearning signs={group.signs} onEmergency={onEmergency}/>}

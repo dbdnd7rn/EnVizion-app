@@ -22,7 +22,7 @@ export async function askCareAI(input: {
   const learningRequest = parseLearningRequest(message, input.lesson);
   if (learningRequest) {
     // Topic selection and practice use no records. Other lesson turns read
-    // only the currently published library, never the user's care profile.
+    // the published library first, then built-in lessons, never the care profile.
     if (["menu", "specialties", "example"].includes(learningRequest.mode))
       return answerLearningRequest(learningRequest, []);
     const deadline = new AbortController();
