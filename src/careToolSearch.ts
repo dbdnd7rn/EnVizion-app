@@ -14,6 +14,11 @@ export type SearchableCareTool = {
   keywords?: string;
   category: string;
   groupSubtitle?: string;
+  /**
+   * The tool whose page opens this one. Such a tool is left off the browsing
+   * lists, but search, pins and recent tools still find it.
+   */
+  inside?: string;
 };
 
 export type CareToolHistory = {
@@ -126,6 +131,7 @@ export function findCareTools<T extends SearchableCareTool>(
       if (searchActive && score < 0) return false;
       if (scope === "pinned") return history.pinned.includes(item.title);
       if (scope === "recent") return history.recent.includes(item.title);
+      if (!searchActive && item.inside) return false;
       if (scope.startsWith("category:"))
         return item.category === scope.slice("category:".length);
       return true;

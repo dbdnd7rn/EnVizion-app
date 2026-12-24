@@ -1303,6 +1303,16 @@ export function CareScheduleScreen() {
               onPress={() => openShiftForm(pickedDay ?? undefined)}
             />
           )}
+          {!readOnly && (
+            <List>
+              <ListRow
+                left={<RowIcon name="megaphone-outline" />}
+                title="Need someone for a shift?"
+                detail="Ask the care team for help"
+                onPress={() => n.navigate("CareCoverageRequests")}
+              />
+            </List>
+          )}
           {shiftGroups.length ? (
             shiftGroups.map((group) => (
               <React.Fragment key={group.day}>
@@ -1498,7 +1508,9 @@ export function CareScheduleScreen() {
       <MoreOptions title="More planning tools">
         <List>
           <ListRow left={<RowIcon name="people-outline" />} title="Today’s shifts" detail="Who is here and what is next" onPress={() => n.navigate("CareShiftBoard")} />
-          <ListRow left={<RowIcon name="megaphone-outline" />} title="Ask for help with a shift" detail="Send a request to the care team" onPress={() => n.navigate("CareCoverageRequests")} />
+          {(readOnly || view !== "shifts") && (
+            <ListRow left={<RowIcon name="megaphone-outline" />} title="Ask for help with a shift" detail="Send a request to the care team" onPress={() => n.navigate("CareCoverageRequests")} />
+          )}
           <ListRow left={<RowIcon name="repeat-outline" />} title="Times that always need someone" detail="Such as every night" onPress={() => n.navigate("CareCoverageRequirements")} />
           <ListRow left={<RowIcon name="sparkles-outline" />} title="Find someone for a gap" detail="Suggestions for empty times" onPress={() => n.navigate("SmartCoveragePlanner")} />
           <ListRow left={<RowIcon name="checkmark-done-outline" />} title="Plan next week" detail="Check and approve the week" onPress={() => n.navigate("WeeklyCoveragePlan")} />

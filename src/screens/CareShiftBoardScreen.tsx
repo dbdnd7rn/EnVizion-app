@@ -1058,6 +1058,11 @@ export function CareShiftBoardScreen() {
           ) : (
             <Empty title="No shifts today." detail="Add shifts in the schedule so everyone knows who is coming." />
           )}
+          <LinkButton
+            title="See who is here now and who is next"
+            icon="git-compare-outline"
+            onPress={() => n.navigate("CareContinuity")}
+          />
           <GroupTitle>To do</GroupTitle>
           {openTasks.length ? (
             <List>{openTasks.slice(0, 5).map(taskRow)}</List>
