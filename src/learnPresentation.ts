@@ -143,14 +143,6 @@ export function learningParts(sections: LearnSection[]): LearnPart[] {
   return parts;
 }
 
-export function featuredGuides(guides: GuideLike[]) {
-  const withSections = guides.filter((guide) => Array.isArray(guide.sections));
-  return {
-    zones: withSections.find((guide) => actionZones(guide.sections!).length > 0),
-    beFast: withSections.find((guide) => beFastSigns(guide.sections!).length === 6),
-  };
-}
-
 /** Prompts in the forms parseLearningRequest already understands. */
 export function assistantPromptsFor(topicLabel: string) {
   return [
