@@ -19,6 +19,12 @@ Reminder and note drafts additionally require a caregiver/owner role. A proposed
 
 EnVizion AI chat does not send messages or records to an external AI-model provider. Authorized profile-specific requests are sent to EnVizion's Supabase Edge Function; no care records are returned without active membership and the user's explicit profile-consent toggle. Draft actions remain review-only until the user confirms. Other app features (such as Doctor Visit Companion transcription, summaries, or medical-term explanations) have their own provider requirements and are outside this chat change.
 
+## Screen
+
+- `src/assistant/guidedPrompts.ts` shows plain wording and tap-to-answer replies for the toolkit's guided questions. The original wording stays in the conversation, because the toolkit finds its place in a draft by it. If a question changes in `toolkit.ts`, change it there too; `tests/guidedPrompts.test.ts` fails when they differ.
+- The line above the message box always says whether care records are on or off. **Change** opens the privacy panel.
+- `src/statusBarTint.tsx` colors the area behind the phone's clock. On iPhone, a Home Screen web app also needs its fixed strip to stop iOS 26 blurring the top of the screen.
+
 ## Boundaries
 
 EnVizion AI remains a bounded toolkit assistant, not a general language model, clinical decision, diagnosis, symptom-triage or emergency system. It cannot prescribe, choose doses, change medications, invite users, upload documents, complete tasks or make other unsupported changes through chat. Supportive check-ins are fixed guidance, not therapy. Urgent or self-harm-related messages receive a conservative direction to appropriate human/emergency support, without inventing emergency numbers.
