@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { answerLearningRequest, parseLearningRequest, type LearningGuide } from "../src/assistant/conditionLearning.ts";
 import { specialtyIds, titleFor } from "../src/assistant/tutorTopics.ts";
-import { conditionTopics } from "../src/conditionReferences.ts";
+import { conditionTopics, otherReferences, referencesForCondition } from "../src/conditionReferences.ts";
 import { actionZones, beFastSigns } from "../src/learnPresentation.ts";
 import { BUILT_IN_LABEL, builtInSections, learnStepSections } from "../src/lessons/builtInLessons.ts";
 import { lessonQuizzes } from "../src/lessons/lessonQuizzes.ts";
@@ -94,4 +94,11 @@ test("practice questions are complete and mark the right answer", () => {
     }
     assert.equal(seen.size, lessonQuizzes[id].length, id);
   }
+});
+
+test("the guide source is not listed again under another spelling", () => {
+  const tia = otherReferences(referencesForCondition("tia"), "https://www.stroke.org/en/about-stroke/types-of-stroke/tia-transient-ischemic-attack");
+  assert.equal(tia.length, referencesForCondition("tia").length - 1);
+  assert.ok(tia.every(item => !/tia-transient-ischemic-attack/i.test(item.url)));
+  assert.equal(otherReferences([{ label: "a", url: "https://a.org/x" }, { label: "b", url: "https://a.org/X/" }]).length, 1);
 });

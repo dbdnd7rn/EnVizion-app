@@ -15,7 +15,7 @@ import { ActionZoneCards, BeFastLearning } from "../components/LearnBlocks";
 import { assistantPromptsFor, categoryForGuide, learningParts } from "../learnPresentation";
 import { ConditionObservation } from "../components/ConditionObservation";
 import { conditionTrackers, isQuestionSection } from "../conditionJourney";
-import { topicById, referencesForCondition, safeReference } from "../conditionReferences";
+import { topicById, referencesForCondition, otherReferences, safeReference } from "../conditionReferences";
 import { TutorEntry } from "../components/TutorLesson";
 import { titleFor, specialtyIds } from "../assistant/tutorTopics";
 import { learnStepSections } from "../lessons/builtInLessons";
@@ -969,13 +969,22 @@ export function GuideScreen({
   const builtIn = guide ? [] : learnStepSections(g.id);
   const learningSections = (guide?.sections ?? builtIn).filter((section) => !questionSections.includes(section));
   const parts = learningParts(learningSections);
-  const current = Math.min(part, parts.length);
+  // The last lesson is the last part. Sources are an extra on it, never a page of links to get through.
+  const current = Math.min(part, Math.max(parts.length - 1, 0));
   const shown = parts[current];
-  const lastPart = current === parts.length;
+  const lastPart = current >= parts.length - 1;
   const sourceUrl = safeReference(guide?.url);
-  const references = isCondition ? referencesForCondition(g.id).filter(item => item.url !== sourceUrl) : [];
+  const references = isCondition ? otherReferences(referencesForCondition(g.id), sourceUrl) : [];
   const openReference = (url: string) => Linking.openURL(url).catch(() => setMessage("The source could not open. Please try again."));
   const topicLabel = learningPromptForGuide(g).replace(/^Learn about\s+/i, "");
+
+  const sourceRows = (
+    <View style={{ gap: 10 }}>
+      {!!sourceUrl && <ReferenceRow label={sourceUrl.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0] + " · Source for this guide"}
+        onPress={() => void openReference(sourceUrl)} />}
+      {references.map(item => <ReferenceRow key={item.url} label={item.label} onPress={() => void openReference(item.url)} />)}
+    </View>
+  );
 
   const publishedQuestions = questionSections.map((section, index) => (
     <Card key={index} style={{ borderRadius: 22, gap: 6 }}>
@@ -996,7 +1005,7 @@ export function GuideScreen({
           </View>}
 
       {stage === "Learn" && <>
-        {parts.length > 0 && <Text style={[S.small, { fontFamily: "DMSans_600SemiBold", fontSize: 13 }]}>Part {current + 1} of {parts.length + 1}</Text>}
+        {parts.length > 1 && <Text style={[S.small, { fontFamily: "DMSans_600SemiBold", fontSize: 13 }]}>Part {current + 1} of {parts.length}</Text>}
         <TabPanel value={current}>
           {shown?.kind === "beFast" && <BeFastLearning signs={shown.signs} onEmergency={openEmergency} />}
           {shown?.kind === "zones" && <ActionZoneCards zones={shown.zones} onEmergency={openEmergency} />}
@@ -1011,12 +1020,12 @@ export function GuideScreen({
                 ? "This is general education based on trusted health organizations. It is not personal medical advice, and a clinically reviewed EnVizion guide will replace it when published."
                 : "Until our own guide is available, start with these trusted sources."}</Txt>
             </Card>}
-            <Text accessibilityRole="header" style={[S.h2, { fontSize: 20 }]}>Read from trusted sources</Text>
-            <View style={{ gap: 10 }}>
-              {!!sourceUrl && <ReferenceRow label={sourceUrl.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0] + " · Source for this guide"}
-                onPress={() => Linking.openURL(sourceUrl).catch(() => setMessage("The source could not open. Please try again."))} />}
-              {references.map(item => <ReferenceRow key={item.url} label={item.label} onPress={() => void openReference(item.url)} />)}
-            </View>
+            {(!!sourceUrl || references.length > 0) && (parts.length
+              ? <MoreOptions title="Read from trusted sources" icon="book-outline">{sourceRows}</MoreOptions>
+              : <>
+                  <Text accessibilityRole="header" style={[S.h2, { fontSize: 20 }]}>Read from trusted sources</Text>
+                  {sourceRows}
+                </>)}
             {!sourceUrl && !references.length && <Button title="Browse trusted references" secondary icon="book-outline" onPress={() => n.navigate("Resources")} />}
             {!isCondition && publishedQuestions}
             {!tutorEntry && <MoreOptions title="Need help understanding this?" icon="sparkles-outline">
