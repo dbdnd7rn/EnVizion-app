@@ -84,7 +84,7 @@ const category = read("src/screens/LearnCategoryScreen.tsx");
 const more = read("src/screens/LearnMoreScreen.tsx");
 const app = read("App.tsx");
 const library = main.slice(main.indexOf("export function LibraryScreen()"), main.indexOf("export function SupportScreen()"));
-const guideScreen = support.slice(support.indexOf("export function GuideScreen("), support.indexOf("/** These guides"));
+const guideScreen = support.slice(support.indexOf("export function GuideScreen("), support.indexOf("export function CoachingScreen("));
 
 test("Learn asks one question per screen: area, then condition, then step", () => {
   assert.match(library, /learnCategories\.map\(category => tile\(/);

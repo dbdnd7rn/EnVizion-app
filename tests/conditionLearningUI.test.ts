@@ -5,7 +5,7 @@ const read = (file: string) => readFileSync(new URL("../" + file, import.meta.ur
 const main = read("src/screens/MainScreens.tsx");
 const support = read("src/screens/SupportScreens.tsx");
 const library = main.slice(main.indexOf("export function LibraryScreen()"), main.indexOf("export function SupportScreen()"));
-const guide = support.slice(support.indexOf("export function GuideScreen("), support.indexOf("/** These guides"));
+const guide = support.slice(support.indexOf("export function GuideScreen("), support.indexOf("export function CoachingScreen("));
 test("learning screens use published records rather than static draft content", () => {
   assert.match(library, /await loadPublishedGuides\(\)/);
   assert.match(guide, /loadPublishedGuide\(route.params.id\)/);

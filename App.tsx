@@ -116,14 +116,13 @@ import {
 import {
   OnboardingScreen,
   GuideScreen,
-  SpecialistsScreen,
-  SpecialistScreen,
   CoachingScreen,
   ResourcesScreen,
 } from "./src/screens/SupportScreens";
 import { WellnessScreen } from "./src/screens/WellnessScreen";
 import { LearnCategoryScreen } from "./src/screens/LearnCategoryScreen";
 import { mainTabBarStyle, mainTabIcon, mainTabInactiveColor, mainTabLabelStyle } from "./src/components/MainTabBar";
+import { SpecialistScreen, SpecialistsScreen } from "./src/screens/DoctorScreens";
 import { LearnMoreScreen } from "./src/screens/LearnMoreScreen";
 
 const Stack = createNativeStackNavigator<RootStack>();
@@ -540,12 +539,12 @@ function SignedInNavigation() {
           <Stack.Screen
             name="Specialists"
             component={themedScreen(SpecialistsScreen)}
-            options={{ title: "Your care team" }}
+            options={{ title: "Doctors" }}
           />
           <Stack.Screen
             name="Specialist"
             component={themedScreen(SpecialistScreen)}
-            options={{ title: "Your care team" }}
+            options={{ title: "Doctors" }}
           />
           <Stack.Screen
             name="Coaching"
