@@ -148,7 +148,7 @@ test("backup matching ranks preferred then available then unspecified", () => {
   );
   assert.equal(
     coverageBackupFitLabel(matches[0].fit),
-    "Preferred for this window",
+    "Best time for them",
   );
 });
 
@@ -262,6 +262,6 @@ test("escalation stages widen backup targets without including conflicts", () =>
   );
   assert.equal(
     coverageEscalationLabel("starts_soon"),
-    "Starts within 1 hour",
+    "Starts in less than 1 hour",
   );
 });

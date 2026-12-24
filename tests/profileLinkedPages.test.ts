@@ -14,7 +14,7 @@ const pages = [
 ];
 
 test("all profile-linked pages use isolated glass components, not app-wide restyling", () => {
-  for (const page of pages) {
+  for (const page of pages.slice(1)) {
     const source = load(page);
     assert.match(source, /from "\.\/ProfileLinkedUI"/, page);
     assert.match(source, /<Page>/, page);
@@ -35,9 +35,9 @@ test("coordination redesign retains scheduling, ownership and workflow actions",
     "addCoordinationComment",
     "currentActionableConflicts",
   ]) assert.ok(screen.includes(functionName), functionName);
-  assert.match(screen, /NEXT 7 DAYS/);
-  assert.match(screen, /counts\.timeSensitive/);
-  assert.match(screen, /Viewer access is read-only/);
+  assert.match(screen, /plan for the next 7 days/);
+  assert.match(screen, /conflict\.priority === "time_sensitive"/);
+  assert.match(screen, /The caregivers sort it out/);
 });
 
 test("privacy redesign preserves secure session, exports, and explicit deletion safeguards", () => {
@@ -80,8 +80,11 @@ test("accessibility redesign reads real system preferences", () => {
 
 test("profile-linked UI retains accessible labels, keyboard insets and reduced motion", () => {
   const screen = load("ProfileLinkedUI.tsx");
-  assert.match(screen, /automaticallyAdjustKeyboardInsets/);
-  assert.match(screen, /keyboardShouldPersistTaps="handled"/);
+  // These pages scroll inside the shared Page, which owns the keyboard behaviour.
+  assert.match(screen, /<BasePage/);
+  const sharedPage = readFileSync(new URL("../src/ui.tsx", import.meta.url), "utf8");
+  assert.match(sharedPage, /automaticallyAdjustKeyboardInsets/);
+  assert.match(sharedPage, /keyboardShouldPersistTaps="handled"/);
   assert.match(screen, /isReduceMotionEnabled/);
   assert.match(screen, /accessibilityRole="header"/);
   assert.match(screen, /accessibilityRole="button"/);

@@ -14,7 +14,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
-import { C as BaseC, Icon, S as BaseS } from "../ui";
+import { C as BaseC, Icon, Page as BasePage, S as BaseS, ScrollIntoView } from "../ui";
+export { ScrollIntoView };
 import { createPalette, themedStyles, themeBackground, themeForeground, themeBorder, themeAction, themeTint } from "../themeColors";
 import { useAppearance } from "../appearance";
 
@@ -67,21 +68,10 @@ function useReducedMotion() {
   return reduced;
 }
 
-export function Page({ children }: { children: React.ReactNode }) {
+export function Page(props: Omit<React.ComponentProps<typeof BasePage>, "layout">) {
   useAppearance();
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: C.paper }}
-      contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 15, paddingBottom: 54 }}
-      automaticallyAdjustKeyboardInsets
-      keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={{ width: "100%", maxWidth: 440, alignSelf: "center", gap: 17 }}>
-        {children}
-      </View>
-    </ScrollView>
+    <BasePage {...props} layout={{ side: 18, top: 15, bottom: 54, gap: 17, background: C.paper }} />
   );
 }
 

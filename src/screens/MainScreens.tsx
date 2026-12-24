@@ -1,11 +1,12 @@
 import { FadeIn as HomeReveal } from "../navigationMotion";
 import { themeTint, artworkColor, artworkBackdrop, themeSurface } from "../themeColors";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeAction, themeIconSurface } from "../themeColors";
-import React, { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, Keyboard, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import type { RootStack } from "../navigation";
+import type { RootStack, Tabs } from "../navigation";
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { useCare } from "../store";
 import { HomeJourneyArtwork } from "../components/HomeJourneyArtwork";
@@ -23,10 +24,18 @@ import { TutorEntry } from "../components/TutorLesson";
 import { ConditionArtwork } from "../components/ConditionArtwork";
 import { conditionTopics } from "../conditionReferences";
 import { areaConditions, learnCategories, type LearnCategoryMeta } from "../learnPresentation";
+import { learnSearchIndex, type LearnSearchItem } from "../learnSearch";
+import { LearnSearch } from "../components/LearnSearch";
 import { NotificationBell } from "../notifications";
-import { ProfileAvatar } from "../profileAvatar";
-import { findCareTools, type CareToolScope, type CareToolSort } from "../careToolSearch";
+import { ProfileAvatar, useProfileAvatar } from "../profileAvatar";
+import { careToolName, findCareTools, type CareToolScope, type CareToolSort } from "../careToolSearch";
 import { CareToolFilters } from "./CareToolFilters";
+import {
+  CareCategoryGrid,
+  CareCategoryIcon,
+  toolCountLabel,
+  type CareCategoryTone,
+} from "../components/CareCategoryCards";
 import {
   loadToolPreferences,
   recordToolUse,
@@ -41,14 +50,11 @@ import {
   C,
   Card,
   Fade,
-  Heading,
   Icon,
   HomeLandscape,
   Landscape,
   Page,
-  Row,
   S,
-  Safety,
   Section,
   Txt,
 } from "../ui";
@@ -1146,135 +1152,109 @@ function ToolkitWave({ tint = "#F4ECFB" }: { tint?: string }) {
   );
 }
 
+function EmergencySwoosh() {
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: "absolute", right: -20, bottom: -30, width: 200, height: 90 }}
+    >
+      <Svg width={200} height={90} viewBox="0 0 200 90">
+        <Path
+          d="M0 90 C60 60 120 20 200 10"
+          stroke={themeTint("#F8DFE5")}
+          strokeWidth={30}
+          fill="none"
+        />
+      </Svg>
+    </View>
+  );
+}
+
 function ToolkitHeroGraphic() {
   return (
-    <View style={{ width: 176, height: 156 }}>
+    <View style={{ width: 132, height: 124 }}>
       <View
         style={{
           position: "absolute",
-          width: 96,
-          height: 96,
-          borderRadius: 48,
-          right: 2,
+          right: 4,
           top: 0,
-          backgroundColor: themeBackground("#EEE4FB"),
+          width: 84,
+          height: 84,
+          borderRadius: 42,
+          backgroundColor: themeBackground("#EDE3F8"),
         }}
       />
       <View
         style={{
           position: "absolute",
-          width: 74,
-          height: 74,
-          borderRadius: 37,
-          left: 9,
-          bottom: 8,
-          backgroundColor: themeBackground("#FBECEE"),
+          left: 0,
+          top: 56,
+          width: 62,
+          height: 62,
+          borderRadius: 31,
+          backgroundColor: themeBackground("#FBEAEE"),
         }}
       />
       <View
         style={{
           position: "absolute",
-          width: 112,
-          height: 112,
-          borderRadius: 56,
           right: 0,
-          top: 28,
+          top: 22,
+          width: 92,
+          height: 92,
+          borderRadius: 46,
           borderWidth: 2,
           borderStyle: "dotted",
-          borderColor: themeBorder("#B998F2"),
-          opacity: 0.9,
+          borderColor: themeBorder("#B99BE0"),
         }}
       />
-
-      <HomeFloat distance={5} duration={2500}>
+      <HomeFloat distance={4} duration={2500}>
         <View
           style={{
             position: "absolute",
-            right: 32,
+            left: 32,
             top: 18,
-            width: 94,
-            height: 94,
-            borderRadius: 26,
-            backgroundColor: themeBackground("#F7F1FF"),
+            width: 64,
+            height: 64,
+            borderRadius: 18,
+            backgroundColor: themeBackground("#F6F1FD"),
             borderWidth: 1,
-            borderColor: themeBorder("#ECE2F6"),
+            borderColor: themeBorder("#FFFFFF"),
             alignItems: "center",
             justifyContent: "center",
-            transform: [{ rotate: "-10deg" }],
-            shadowColor: themeShadow("#6F4D8A"),
-            shadowOpacity: 0.08,
-            shadowRadius: 12,
-            shadowOffset: { width: 0, height: 6 },
-            elevation: 2,
+            transform: [{ rotate: "-9deg" }],
+            shadowColor: themeShadow("#6B2D8F"),
+            shadowOpacity: 0.16,
+            shadowRadius: 22,
+            shadowOffset: { width: 0, height: 10 },
+            elevation: 3,
           }}
         >
-          <Icon name="heart-outline" size={44} color={themeForeground("#8739B2")} />
+          <View style={{ marginTop: 6 }}>
+            <Icon name="heart-outline" size={32} color={themeForeground("#7B3FA6")} />
+          </View>
           <View
             style={{
               position: "absolute",
-              top: 13,
-              right: 27,
-              width: 4,
-              height: 14,
+              top: 7,
+              right: 11,
+              width: 3,
+              height: 11,
               borderRadius: 2,
-              backgroundColor: themeBackground("#A75BCE"),
-              transform: [{ rotate: "18deg" }],
+              backgroundColor: themeBackground("#9B5CC4"),
             }}
           />
           <View
             style={{
               position: "absolute",
-              top: 20,
-              right: 14,
-              width: 13,
-              height: 4,
+              top: 9,
+              right: 4,
+              width: 10,
+              height: 3,
               borderRadius: 2,
-              backgroundColor: themeBackground("#A75BCE"),
-              transform: [{ rotate: "20deg" }],
+              backgroundColor: themeBackground("#9B5CC4"),
             }}
           />
-        </View>
-      </HomeFloat>
-
-      <HomeFloat distance={3} duration={2050}>
-        <View
-          style={{
-            position: "absolute",
-            left: 23,
-            bottom: 20,
-            width: 57,
-            height: 57,
-            borderRadius: 17,
-            backgroundColor: themeBackground("#F4EEFF"),
-            borderWidth: 1,
-            borderColor: themeBorder("#E9DFF3"),
-            alignItems: "center",
-            justifyContent: "center",
-            transform: [{ rotate: "8deg" }],
-          }}
-        >
-          <Icon name="calendar-outline" size={27} color={themeForeground("#8739B2")} />
-        </View>
-      </HomeFloat>
-
-      <HomeFloat distance={4} duration={2300}>
-        <View
-          style={{
-            position: "absolute",
-            right: 1,
-            bottom: 9,
-            width: 58,
-            height: 58,
-            borderRadius: 17,
-            backgroundColor: themeBackground("#FFF2F1"),
-            borderWidth: 1,
-            borderColor: themeBorder("#F4DFE2"),
-            alignItems: "center",
-            justifyContent: "center",
-            transform: [{ rotate: "10deg" }],
-          }}
-        >
-          <Icon name="checkbox-outline" size={28} color={themeForeground("#B34B83")} />
         </View>
       </HomeFloat>
     </View>
@@ -1371,7 +1351,11 @@ function QuickCard({
 }
 
 type ToolItem = {
+  /** The saved key for pinned and recent tools. Show `label` when there is one. */
   title: string;
+  label?: string;
+  /** Heading above the first tool of each part of a long list. */
+  section?: string;
   subtitle: string;
   icon: string;
   keywords?: string;
@@ -1407,10 +1391,10 @@ function ToolItemRow({
         elevation: 2,
       }}
     >
-      <ToolkitWave tint="#F7F0FD" />
+      <ToolkitWave tint={themeTint("#F7F0FD")} />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${item.title}. ${item.subtitle}`}
+        accessibilityLabel={`${careToolName(item)}. ${item.subtitle}`}
         onPress={() => onOpen(item)}
         style={({ pressed }) => ({
           flex: 1,
@@ -1444,7 +1428,7 @@ function ToolItemRow({
               color: themeForeground("#15153D"),
             }}
           >
-            {item.title}
+            {careToolName(item)}
           </Text>
           <Text
             style={{
@@ -1474,7 +1458,7 @@ function ToolItemRow({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={pinned ? `Unpin ${item.title}` : `Pin ${item.title}`}
+        accessibilityLabel={pinned ? `Unpin ${careToolName(item)}` : `Pin ${careToolName(item)}`}
         accessibilityState={{ selected: pinned }}
         onPress={() => onTogglePin(item.title)}
         style={({ pressed }) => ({
@@ -1497,150 +1481,120 @@ function ToolItemRow({
   );
 }
 
+type ToolCategory = {
+  title: string;
+  /** Short line on the category card. */
+  blurb: string;
+  /** Fuller description, also used by search. */
+  subtitle: string;
+  tone: CareCategoryTone;
+  items: ToolItem[];
+};
+
 function ToolGroup({
-  title,
-  subtitle,
-  icon,
-  items,
+  group,
   preferences,
+  onBack,
   onOpenTool,
   onTogglePin,
-  defaultOpen = false,
 }: {
-  title: string;
-  subtitle: string;
-  icon: string;
-  items: ToolItem[];
+  group: ToolCategory;
   preferences: ToolPreferences;
+  onBack: () => void;
   onOpenTool: (item: ToolItem) => void;
   onTogglePin: (title: string) => void;
-  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const turn = useRef(new Animated.Value(defaultOpen ? 1 : 0)).current;
-
-  useEffect(() => {
-    Animated.spring(turn, {
-      toValue: open ? 1 : 0,
-      damping: 16,
-      stiffness: 170,
-      mass: 0.7,
-      useNativeDriver: Platform.OS !== "web",
-    }).start();
-  }, [open, turn]);
-
   return (
-    <View style={{ gap: 10 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${title}. ${subtitle}`}
-        onPress={() => setOpen((value) => !value)}
-        style={({ pressed }) => ({
-          minHeight: 116,
-          borderRadius: 25,
-          overflow: "hidden",
-          backgroundColor: themeBackground("#FFFFFF"),
-          borderWidth: 1,
-          borderColor: themeBorder("#ECE6F0"),
-          flexDirection: "row",
-          alignItems: "center",
-          paddingHorizontal: 15,
-          gap: 15,
-          shadowColor: themeShadow("#44334E"),
-          shadowOpacity: 0.035,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 7 },
-          elevation: 2,
-          opacity: pressed ? 0.77 : 1,
-          transform: [{ scale: pressed ? 0.99 : 1 }],
-        })}
-      >
-        <ToolkitWave />
-        <View
-          style={{
-            width: 58,
-            height: 58,
-            borderRadius: 19,
-            backgroundColor: themeBackground("#F3EAFB"),
+    <Fade>
+      <View style={{ gap: 18 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back to Care Tools"
+          onPress={onBack}
+          style={({ pressed }) => ({
+            alignSelf: "flex-start",
+            minHeight: 44,
+            paddingRight: 12,
+            flexDirection: "row",
             alignItems: "center",
-            justifyContent: "center",
-          }}
+            gap: 6,
+            opacity: pressed ? 0.6 : 1,
+          })}
         >
-          <Icon name={icon} size={29} color={themeForeground("#8233A6")} />
-        </View>
-
-        <View style={{ flex: 1, gap: 6 }}>
+          <Icon name="chevron-back" size={22} color={themeForeground("#6B2D8F")} />
           <Text
             style={{
-              fontFamily: "DMSans_700Bold",
-              fontSize: 18,
-              lineHeight: 22,
-              color: themeForeground("#15153D"),
+              fontFamily: "DMSans_600SemiBold",
+              fontSize: 15,
+              color: themeForeground("#6B2D8F"),
             }}
           >
-            {title}
+            Care Tools
           </Text>
-          <Text
-            style={{
-              fontFamily: "DMSans_400Regular",
-              fontSize: 13,
-              lineHeight: 19,
-              color: themeForeground("#7D788F"),
-            }}
-          >
-            {subtitle}
-          </Text>
+        </Pressable>
+
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <CareCategoryIcon tone={group.tone} filled />
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text
+              accessibilityRole="header"
+              style={{
+                fontFamily: "DMSans_700Bold",
+                fontSize: 27,
+                lineHeight: 33,
+                letterSpacing: -0.5,
+                color: themeForeground("#17153D"),
+              }}
+            >
+              {group.title}
+            </Text>
+            <Text
+              style={{
+                fontFamily: "DMSans_400Regular",
+                fontSize: 14,
+                lineHeight: 20,
+                color: themeForeground("#6F6884"),
+              }}
+            >
+              {toolCountLabel(group.items.length)} · {group.blurb}
+            </Text>
+          </View>
         </View>
 
-        <Animated.View
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 20,
-            backgroundColor: themeBackground("#F3EBFA"),
-            alignItems: "center",
-            justifyContent: "center",
-            transform: [
-              {
-                rotate: turn.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ["0deg", "180deg"],
-                }),
-              },
-            ],
-          }}
-        >
-          <Icon name="chevron-down" color={themeForeground("#7F2FA1")} size={20} />
-        </Animated.View>
-      </Pressable>
-
-      {open && (
-        <Fade>
-          <View style={{ gap: 10 }}>
-            {items.map((item) => (
+        <View style={{ gap: 10 }}>
+          {group.items.map((item, index) => (
+            <React.Fragment key={item.title}>
+              {item.section && item.section !== group.items[index - 1]?.section && (
+                <Text
+                  accessibilityRole="header"
+                  style={[S.h2, { fontSize: 18, marginTop: index ? 14 : 0 }]}
+                >
+                  {item.section}
+                </Text>
+              )}
               <ToolItemRow
-                key={item.title}
                 item={item}
                 pinned={preferences.pinned.includes(item.title)}
                 onOpen={onOpenTool}
                 onTogglePin={onTogglePin}
               />
-            ))}
-          </View>
-        </Fade>
-      )}
-    </View>
+            </React.Fragment>
+          ))}
+        </View>
+      </View>
+    </Fade>
   );
 }
 
 export function ToolkitScreen() {
   const n = useNav();
+  const tabNavigation = useNavigation<BottomTabNavigationProp<Tabs>>();
   const { width, fontScale } = useWindowDimensions();
   const contentWidth = Math.min(440, Math.max(0, width - 40));
-  const showHeroGraphic = contentWidth >= 260 && fontScale <= 1.25;
-  const heroScale = Math.min(0.9, Math.max(0.58, (contentWidth * 0.36) / 176));
+  const showHeroGraphic = contentWidth >= 320 && fontScale <= 1.15;
+  const [openCategory, setOpenCategory] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [scope, setScope] = useState<CareToolScope>("all");
   const [sort, setSort] = useState<CareToolSort>("relevance");
@@ -1660,16 +1614,30 @@ export function ToolkitScreen() {
     };
   }, []);
 
-  const groups: Array<{
-    title: string;
-    subtitle: string;
-    icon: string;
-    items: ToolItem[];
-  }> = [
+  // Tapping the Care tab always leads back to the four categories.
+  useEffect(
+    () => tabNavigation.addListener("tabPress", () => setOpenCategory(null)),
+    [tabNavigation],
+  );
+
+  // Android's back button closes an open category before leaving the tab.
+  useFocusEffect(
+    useCallback(() => {
+      if (!openCategory || Platform.OS !== "android") return;
+      const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+        setOpenCategory(null);
+        return true;
+      });
+      return () => subscription.remove();
+    }, [openCategory]),
+  );
+
+  const groups: ToolCategory[] = [
     {
       title: "Daily care",
+      blurb: "Check-ins, observations, trends",
       subtitle: "Check-ins, observations, summaries, and trends",
-      icon: "pulse-outline",
+      tone: "daily",
       items: [
         {
           title: "Vitals",
@@ -1724,8 +1692,9 @@ export function ToolkitScreen() {
     },
     {
       title: "Plan & prepare",
-      subtitle: "Routines, medicines, appointments, documents, and transitions",
-      icon: "calendar-outline",
+      blurb: "Routines, medicines, appointments",
+      subtitle: "Routines, medicines, appointments, contacts, and emergency information",
+      tone: "plan",
       items: [
         {
           title: "Daily care plan & routines",
@@ -1756,18 +1725,185 @@ export function ToolkitScreen() {
           onPress: () => n.navigate("DoctorVisitCompanion"),
         },
         {
-          title: "Care Document Vault",
-          subtitle: "Private discharge papers, care plans, insurance files, and more",
-          icon: "folder-open-outline",
-          keywords: "documents files discharge insurance papers",
-          onPress: () => n.navigate("CareDocuments"),
-        },
-        {
           title: "Care contacts & providers",
           subtitle: "Keep the people and organizations around this care profile together",
           icon: "call-outline",
           keywords: "doctor provider pharmacy insurance phone contacts",
           onPress: () => n.navigate("CareContacts"),
+        },
+        {
+          title: "Emergency Information Center",
+          subtitle: "Quick contacts, key records, medication reconciliation, and preparedness",
+          icon: "alert-circle-outline",
+          keywords: "emergency urgent warning safety",
+          onPress: () => n.navigate("Emergency"),
+        },
+      ],
+    },
+    {
+      title: "Care team",
+      blurb: "People, shifts and messages",
+      subtitle: "People, shifts, tasks, schedule, messages and handoffs",
+      tone: "team",
+      items: [
+        {
+          title: "Today & caregiver shift board",
+          label: "Today’s shifts",
+          section: "Today",
+          subtitle: "Who is on, what to do, and notes",
+          icon: "people-outline",
+          keywords: "today shift board handoff caregiver",
+          onPress: () => n.navigate("CareShiftBoard"),
+        },
+        {
+          title: "On-shift caregiver mode",
+          label: "My shift",
+          section: "Today",
+          subtitle: "Start, write things down, and finish",
+          icon: "pulse-outline",
+          keywords: "shift caregiver work takeover closeout",
+          onPress: () => n.navigate("OnShiftCaregiver"),
+        },
+        {
+          title: "Live care team & continuity",
+          label: "Who is here now",
+          section: "Today",
+          subtitle: "And who comes next",
+          icon: "git-compare-outline",
+          keywords: "continuity current caregiver handoff next shift",
+          onPress: () => n.navigate("CareContinuity"),
+        },
+        {
+          title: "Care tasks & shared care plan",
+          label: "Care tasks",
+          section: "Today",
+          subtitle: "What to do and who does it",
+          icon: "checkbox-outline",
+          keywords: "tasks assign responsibilities follow up",
+          onPress: () => n.navigate("CareTasks"),
+        },
+        {
+          title: "Family care calendar & agenda",
+          label: "Care calendar",
+          section: "Today",
+          subtitle: "Visits, tasks, shifts and reminders",
+          icon: "notifications-outline",
+          keywords: "calendar agenda day week reminder",
+          onPress: () => n.navigate("CareCalendar"),
+        },
+        {
+          title: "Needs coordination",
+          label: "Things to sort out",
+          section: "Today",
+          subtitle: "Clashes and gaps in the plan",
+          icon: "warning-outline",
+          keywords: "conflicts inbox coordination overlap uncovered",
+          onPress: () => n.navigate("CareCoordinationInbox"),
+        },
+        {
+          title: "Caregiver availability & schedule",
+          label: "Schedule",
+          section: "Plan who comes",
+          subtitle: "Shifts and when people can help",
+          icon: "calendar-outline",
+          keywords: "availability schedule shifts swap attendance",
+          onPress: () => n.navigate("CareSchedule"),
+        },
+        {
+          title: "Recurring care coverage",
+          label: "Times that need someone",
+          section: "Plan who comes",
+          subtitle: "When someone must be there",
+          icon: "time-outline",
+          keywords: "recurring coverage requirement schedule",
+          onPress: () => n.navigate("CareCoverageRequirements"),
+        },
+        {
+          title: "Weekly coverage approval",
+          label: "Weekly plan",
+          section: "Plan who comes",
+          subtitle: "Plan the week and send it to everyone",
+          icon: "checkmark-done-outline",
+          keywords: "weekly approval publish assignment response deadline",
+          onPress: () => n.navigate("WeeklyCoveragePlan"),
+        },
+        {
+          title: "Smart Coverage Planner",
+          label: "Find someone",
+          section: "Plan who comes",
+          subtitle: "See who is free when no one is planned",
+          icon: "sparkles-outline",
+          keywords: "smart planner match caregiver suggestions coverage",
+          onPress: () => n.navigate("SmartCoveragePlanner"),
+        },
+        {
+          title: "Open caregiver coverage",
+          label: "Ask for help",
+          section: "Plan who comes",
+          subtitle: "Ask the team to take a shift",
+          icon: "megaphone-outline",
+          keywords: "open coverage uncovered request claim backup",
+          onPress: () => n.navigate("CareCoverageRequests"),
+        },
+        {
+          title: "Care team & sharing",
+          label: "Care team",
+          section: "Talk and share",
+          subtitle: "Who can help, and invite people",
+          icon: "people-outline",
+          keywords: "family invite access roles team share",
+          onPress: () => n.navigate("CareTeam"),
+        },
+        {
+          title: "Care Team Chat",
+          label: "Team chat",
+          section: "Talk and share",
+          subtitle: "Message everyone or one person",
+          icon: "chatbubbles-outline",
+          keywords: "chat message caregiver family group private conversation",
+          onPress: () => n.navigate("CareTeamChat"),
+        },
+        {
+          title: "Family communication center",
+          label: "Family updates",
+          section: "Talk and share",
+          subtitle: "Share news with the family",
+          icon: "chatbubbles-outline",
+          keywords: "family communication updates acknowledgement",
+          onPress: () => n.navigate("FamilyCommunication"),
+        },
+        {
+          title: "Provider & insurance communication",
+          label: "Calls and messages",
+          section: "Talk and share",
+          subtitle: "What doctors and insurance told you",
+          icon: "document-text-outline",
+          keywords: "provider insurance calls messages portal follow up",
+          onPress: () => n.navigate("CareCommunicationLog"),
+        },
+        {
+          title: "Care coordination analytics",
+          label: "How the week went",
+          section: "Talk and share",
+          subtitle: "Hours, tasks and check-ins",
+          icon: "bar-chart-outline",
+          keywords: "analytics workload coverage attendance trends",
+          onPress: () => n.navigate("CareAnalytics"),
+        },
+      ],
+    },
+    {
+      title: "Documents",
+      blurb: "Records, forms & transitions",
+      subtitle: "Records, forms, printable summaries, and care transitions",
+      tone: "documents",
+      items: [
+        {
+          title: "Care Document Vault",
+          subtitle: "Private discharge papers, care plans, insurance files, and more",
+          icon: "folder-open-outline",
+          keywords: "documents files discharge insurance papers",
+          onPress: () => n.navigate("CareDocuments"),
         },
         {
           title: "Care packet & printable summary",
@@ -1782,132 +1918,6 @@ export function ToolkitScreen() {
           icon: "home-outline",
           keywords: "hospital home discharge transition",
           onPress: () => n.navigate("Transition"),
-        },
-        {
-          title: "Emergency Information Center",
-          subtitle: "Quick contacts, key records, medication reconciliation, and preparedness",
-          icon: "alert-circle-outline",
-          keywords: "emergency urgent warning safety",
-          onPress: () => n.navigate("Emergency"),
-        },
-      ],
-    },
-    {
-      title: "Care team & coordination",
-      subtitle: "People, schedules, tasks, coverage, communication, and handoffs",
-      icon: "people-outline",
-      items: [
-        {
-          title: "Care team & sharing",
-          subtitle: "Invite family, switch care profiles, and manage access",
-          icon: "people-outline",
-          keywords: "family invite access roles team share",
-          onPress: () => n.navigate("CareTeam"),
-        },
-        {
-          title: "Care Team Chat",
-          subtitle: "Private group and one-to-one conversations with authorized caregivers",
-          icon: "chatbubbles-outline",
-          keywords: "chat message caregiver family group private conversation",
-          onPress: () => n.navigate("CareTeamChat"),
-        },
-        {
-          title: "Today & caregiver shift board",
-          subtitle: "Coverage, due work, reassignment, and shift handoffs",
-          icon: "people-outline",
-          keywords: "today shift board handoff caregiver",
-          onPress: () => n.navigate("CareShiftBoard"),
-        },
-        {
-          title: "On-shift caregiver mode",
-          subtitle: "My work, shared work, notes, care context, and shift closeout",
-          icon: "pulse-outline",
-          keywords: "shift caregiver work takeover closeout",
-          onPress: () => n.navigate("OnShiftCaregiver"),
-        },
-        {
-          title: "Live care team & continuity",
-          subtitle: "Current caregiver, next shift, coverage bridge, and handoff history",
-          icon: "git-compare-outline",
-          keywords: "continuity current caregiver handoff next shift",
-          onPress: () => n.navigate("CareContinuity"),
-        },
-        {
-          title: "Recurring care coverage",
-          subtitle: "Define repeatable times when caregiver coverage is required",
-          icon: "time-outline",
-          keywords: "recurring coverage requirement schedule",
-          onPress: () => n.navigate("CareCoverageRequirements"),
-        },
-        {
-          title: "Weekly coverage approval",
-          subtitle: "Review the week, publish assignments, and track caregiver responses",
-          icon: "checkmark-done-outline",
-          keywords: "weekly approval publish assignment response deadline",
-          onPress: () => n.navigate("WeeklyCoveragePlan"),
-        },
-        {
-          title: "Smart Coverage Planner",
-          subtitle: "Scan the next 7 days, match caregivers, and review coverage suggestions",
-          icon: "sparkles-outline",
-          keywords: "smart planner match caregiver suggestions coverage",
-          onPress: () => n.navigate("SmartCoveragePlanner"),
-        },
-        {
-          title: "Open caregiver coverage",
-          subtitle: "Request help for an uncovered window or claim available coverage",
-          icon: "megaphone-outline",
-          keywords: "open coverage uncovered request claim backup",
-          onPress: () => n.navigate("CareCoverageRequests"),
-        },
-        {
-          title: "Caregiver availability & schedule",
-          subtitle: "Plan shifts, check-ins, attendance, swaps, and uncovered responsibilities",
-          icon: "calendar-outline",
-          keywords: "availability schedule shifts swap attendance",
-          onPress: () => n.navigate("CareSchedule"),
-        },
-        {
-          title: "Care coordination analytics",
-          subtitle: "Weekly workload, attendance, tasks, and coverage trends",
-          icon: "bar-chart-outline",
-          keywords: "analytics workload coverage attendance trends",
-          onPress: () => n.navigate("CareAnalytics"),
-        },
-        {
-          title: "Needs coordination",
-          subtitle: "Overlaps, uncovered work, appointment clashes, and long care days",
-          icon: "warning-outline",
-          keywords: "conflicts inbox coordination overlap uncovered",
-          onPress: () => n.navigate("CareCoordinationInbox"),
-        },
-        {
-          title: "Care tasks & shared care plan",
-          subtitle: "Assign responsibilities and track what the care team completes",
-          icon: "checkbox-outline",
-          keywords: "tasks assign responsibilities follow up",
-          onPress: () => n.navigate("CareTasks"),
-        },
-        {
-          title: "Family care calendar & agenda",
-          subtitle: "One day and week view across the shared care plan",
-          icon: "notifications-outline",
-          keywords: "calendar agenda day week reminder",
-          onPress: () => n.navigate("CareCalendar"),
-        },
-        {
-          title: "Family communication center",
-          subtitle: "Share family care updates and track acknowledgements",
-          icon: "chatbubbles-outline",
-          keywords: "family communication updates acknowledgement",
-          onPress: () => n.navigate("FamilyCommunication"),
-        },
-        {
-          title: "Provider & insurance communication",
-          subtitle: "Calls, portal messages, decisions, and follow-ups",
-          icon: "document-text-outline",
-          keywords: "provider insurance calls messages portal follow up",
-          onPress: () => n.navigate("CareCommunicationLog"),
         },
       ],
     },
@@ -1945,87 +1955,83 @@ export function ToolkitScreen() {
   const hasActiveResults =
     Boolean(normalizedQuery) || scope !== "all" || sort !== "relevance";
   const matches = findCareTools(searchableItems, normalizedQuery, scope, sort, preferences);
+  const activeGroup = groups.find((group) => group.title === openCategory);
+
+  if (activeGroup) {
+    return (
+      <Page key={activeGroup.title}>
+        <ToolGroup
+          group={activeGroup}
+          preferences={preferences}
+          onBack={() => setOpenCategory(null)}
+          onOpenTool={openTool}
+          onTogglePin={togglePin}
+        />
+      </Page>
+    );
+  }
 
   return (
-    <Page>
+    <Page key="directory">
       <View style={{ gap: 22 }}>
         <View style={{ gap: 14 }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-              paddingVertical: 4,
-            }}
-          >
-            <View style={{ flex: 1, minWidth: 0, gap: 7 }}>
-              <Text
-                style={[
-                  S.eyebrow,
-                  {
-                    color: themeForeground("#7A2F9E"),
-                    fontSize: 10.5,
-                    letterSpacing: 2.6,
-                  },
-                ]}
-              >
-                FIND WHAT YOU NEED
-              </Text>
-              <Text
-                accessibilityRole="header"
-                style={{
-                  fontFamily: "DMSans_700Bold",
-                  fontSize: contentWidth < 350 ? 32 : 39,
-                  letterSpacing: -1.05,
-                  color: themeForeground("#12133D"),
-                }}
-              >
-                Care Tools
-              </Text>
-              <Text
-                style={{
-                  fontFamily: "DMSans_400Regular",
-                  fontSize: 14,
-                  lineHeight: 20,
-                  color: themeForeground("#777489"),
-                }}
-              >
-                Quick access to your care features.
-              </Text>
-            </View>
-
+          <View style={{ paddingTop: 14, paddingBottom: 12 }}>
             {showHeroGraphic && (
               <View
                 pointerEvents="none"
                 accessible={false}
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
-                style={{
-                  width: 176 * heroScale,
-                  height: 156 * heroScale,
-                  flexShrink: 0,
-                }}
+                style={{ position: "absolute", right: -14, top: -4 }}
               >
-                <View
-                  style={{
-                    position: "absolute",
-                    left: (176 * heroScale - 176) / 2,
-                    top: (156 * heroScale - 156) / 2,
-                    transform: [{ scale: heroScale }],
-                  }}
-                >
-                  <ToolkitHeroGraphic />
-                </View>
+                <ToolkitHeroGraphic />
               </View>
             )}
+            <Text
+              style={[
+                S.eyebrow,
+                {
+                  maxWidth: showHeroGraphic ? "70%" : "100%",
+                  color: themeForeground("#6B2D8F"),
+                  fontSize: contentWidth < 350 ? 11 : 12.5,
+                  letterSpacing: contentWidth < 350 ? 2.4 : 3,
+                },
+              ]}
+            >
+              FIND WHAT YOU NEED
+            </Text>
+            <Text
+              accessibilityRole="header"
+              style={{
+                marginTop: 8,
+                maxWidth: showHeroGraphic ? "70%" : "100%",
+                fontFamily: "DMSans_700Bold",
+                fontSize: contentWidth < 350 ? 34 : 39,
+                letterSpacing: -0.8,
+                color: themeForeground("#17153D"),
+              }}
+            >
+              Care Tools
+            </Text>
+            <Text
+              style={{
+                marginTop: 8,
+                fontFamily: "DMSans_400Regular",
+                fontSize: 15,
+                lineHeight: 21,
+                color: themeForeground("#6F6884"),
+              }}
+            >
+              Quick access to your care features.
+            </Text>
           </View>
 
           <View
             style={{
               minHeight: 60,
-              borderRadius: 24,
-              borderWidth: 1,
-              borderColor: themeBorder("#E7DDEE"),
+              borderRadius: 28,
+              borderWidth: 1.5,
+              borderColor: searchFocused ? themeForeground("#7B3FA6") : themeBorder("#E4DAEE"),
               backgroundColor: themeBackground("#FFFFFF"),
               flexDirection: "row",
               alignItems: "center",
@@ -2048,13 +2054,18 @@ export function ToolkitScreen() {
               autoCorrect={false}
               returnKeyType="search"
               onSubmitEditing={() => Keyboard.dismiss()}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
               style={{
                 flex: 1,
+                minWidth: 0,
                 minHeight: 58,
                 paddingHorizontal: 13,
                 fontFamily: "DMSans_400Regular",
-                fontSize: 14,
+                fontSize: 16,
                 color: C.ink,
+                // The rounded bar shows focus, so hide the browser's square outline.
+                ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : {}),
               }}
             />
             {Boolean(query) && (
@@ -2082,7 +2093,7 @@ export function ToolkitScreen() {
                 setFiltersOpen((value) => !value);
               }}
               style={({ pressed }) => ({
-                width: 56,
+                width: 64,
                 minHeight: 58,
                 borderLeftWidth: 1,
                 borderLeftColor: themeBorder("#EEE6F2"),
@@ -2090,8 +2101,8 @@ export function ToolkitScreen() {
                 justifyContent: "center",
                 backgroundColor: filtersOpen || scope !== "all" || sort !== "relevance"
                   ? themeSurface("#F5ECFB") : "transparent",
-                borderTopRightRadius: 23,
-                borderBottomRightRadius: 23,
+                borderTopRightRadius: 26,
+                borderBottomRightRadius: 26,
                 opacity: pressed ? 0.6 : 1,
               })}
             >
@@ -2139,39 +2150,38 @@ export function ToolkitScreen() {
               accessibilityLabel="Emergency and warning signs"
               onPress={() => n.navigate("Emergency")}
               style={({ pressed }) => ({
-                minHeight: 88,
-                borderRadius: 24,
+                minHeight: 79,
+                borderRadius: 26,
                 overflow: "hidden",
-                paddingHorizontal: 16,
-                paddingVertical: 10,
+                padding: 14,
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 14,
-                backgroundColor: themeBackground("#FFF0F1"),
-                borderWidth: 1,
-                borderColor: themeBorder("#F5CFD5"),
+                gap: 12,
+                backgroundColor: themeBackground("#FCEFF2"),
+                borderWidth: 1.5,
+                borderColor: themeBorder("#F2CFD8"),
                 opacity: pressed ? 0.78 : 1,
               })}
             >
-              <ToolkitWave tint="#FFE3E7" />
+              <EmergencySwoosh />
               <View
                 style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: 26,
-                  backgroundColor: themeBackground("#FFE0E6"),
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  backgroundColor: themeBackground("#F8DCE3"),
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <Icon name="alert-circle-outline" size={29} color={themeForeground("#CE365C")} />
+                <Icon name="alert-circle-outline" size={28} color={themeForeground("#B5344F")} />
               </View>
               <View style={{ flex: 1, gap: 3 }}>
                 <Text
                   style={{
                     fontFamily: "DMSans_700Bold",
                     fontSize: 15.5,
-                    color: themeForeground("#A92F47"),
+                    color: themeForeground("#9E2F4A"),
                   }}
                 >
                   Emergency & warning signs
@@ -2179,8 +2189,8 @@ export function ToolkitScreen() {
                 <Text
                   style={{
                     fontFamily: "DMSans_400Regular",
-                    fontSize: 13,
-                    color: themeForeground("#A95865"),
+                    fontSize: 13.5,
+                    color: themeForeground("#A4566A"),
                   }}
                 >
                   Know when to get help
@@ -2191,12 +2201,12 @@ export function ToolkitScreen() {
                   width: 36,
                   height: 36,
                   borderRadius: 18,
-                  backgroundColor: themeBackground("#FFDDE4"),
+                  backgroundColor: themeBackground("#F8DCE3"),
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <Icon name="chevron-forward" size={19} color={themeForeground("#D1395D")} />
+                <Icon name="chevron-forward" size={19} color={themeForeground("#B5344F")} />
               </View>
             </Pressable>
           </View>
@@ -2289,70 +2299,19 @@ export function ToolkitScreen() {
             )}
           </View>
         ) : (
-          <View style={{ gap: 18 }}>
-            <View style={{ gap: 5, marginTop: 4 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Text
-                  style={{
-                    fontFamily: "DMSans_700Bold",
-                    fontSize: 27,
-                    lineHeight: 33,
-                    color: themeForeground("#14153D"),
-                  }}
-                >
-                  All care tools
-                </Text>
-                <HomeFloat distance={3} duration={1800}>
-                  <View style={{ flexDirection: "row", gap: 4 }}>
-                    <View
-                      style={{
-                        width: 5,
-                        height: 16,
-                        borderRadius: 3,
-                        backgroundColor: themeBackground("#C486ED"),
-                        transform: [{ rotate: "32deg" }],
-                      }}
-                    />
-                    <View
-                      style={{
-                        marginTop: 11,
-                        width: 13,
-                        height: 5,
-                        borderRadius: 3,
-                        backgroundColor: themeBackground("#D2A0F3"),
-                        transform: [{ rotate: "12deg" }],
-                      }}
-                    />
-                  </View>
-                </HomeFloat>
-              </View>
-              <Text
-                style={{
-                  fontFamily: "DMSans_400Regular",
-                  fontSize: 14,
-                  lineHeight: 20,
-                  color: themeForeground("#777489"),
-                }}
-              >
-                Open a category to choose a task, or use search.
-              </Text>
-            </View>
-
-            {groups.map((group) => (
-              <View key={group.title}>
-                <ToolGroup
-                  title={group.title}
-                  subtitle={group.subtitle}
-                  icon={group.icon}
-                  items={group.items}
-                  preferences={preferences}
-                  onOpenTool={openTool}
-                  onTogglePin={togglePin}
-                  defaultOpen={false}
-                />
-              </View>
-            ))}
-          </View>
+          <CareCategoryGrid
+            categories={groups.map(({ title, blurb, tone, items }) => ({
+              title,
+              blurb,
+              tone,
+              count: items.length,
+            }))}
+            onOpen={(title) => {
+              Keyboard.dismiss();
+              setFiltersOpen(false);
+              setOpenCategory(title);
+            }}
+          />
         )}
       </View>
     </Page>
@@ -2529,7 +2488,6 @@ export function LibraryScreen() {
   const n = useNav();
   const { state } = useCare();
   const [mode, setMode] = useState<"browse" | "search" | "saved">("browse");
-  const [query, setQuery] = useState("");
   const [guides, setGuides] = useState<ClinicalContentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -2549,13 +2507,16 @@ export function LibraryScreen() {
   useEffect(() => { void refresh(); }, []);
 
   const firstName = (state.name.trim() || "Caregiver").split(/\s+/)[0];
-  const search = mode === "search" ? query.trim().toLowerCase() : "";
-  const filtered = guides.filter((g) =>
-    (g.title + " " + g.category + " " + g.description + " " + g.id).toLowerCase().includes(search) &&
-    (mode !== "saved" || state.saved.includes(g.id)));
-  const conditions = filtered.filter((g) => g.category === "Condition guide").sort((a, b) => a.title.localeCompare(b.title));
-  const popular = filtered.filter((g) => g.category !== "Condition guide");
-  const externalTopics = mode === "saved" ? [] : conditionTopics.filter(t => !guides.some(g => g.id === t.id) && (t.title + " " + t.id + " " + t.keywords).toLowerCase().includes(search));
+  const searchIndex = React.useMemo(() => learnSearchIndex(guides, conditionTopics), [guides]);
+  const saved = guides.filter((guide) => state.saved.includes(guide.id));
+  const conditions = saved.filter((g) => g.category === "Condition guide").sort((a, b) => a.title.localeCompare(b.title));
+  const popular = saved.filter((g) => g.category !== "Condition guide");
+
+  function openResult(item: LearnSearchItem) {
+    if (item.kind === "topic") n.navigate("LearnMore", { topic: item.id });
+    else if (item.kind === "specialist") n.navigate("Specialist", { index: Number(item.id) });
+    else n.navigate("Guide", { id: item.id });
+  }
 
   function openArea(category: LearnCategoryMeta) {
     const options = areaConditions(guides, conditionTopics, category);
@@ -2600,6 +2561,11 @@ export function LibraryScreen() {
     </Pressable>
   );
 
+  if (mode === "search") return (
+    <LearnSearch index={searchIndex} savedIds={state.saved} loading={loading} message={message}
+      onRetry={() => void refresh()} onOpen={openResult} onAssistant={() => n.navigate("Assistant")} onClose={() => setMode("browse")} />
+  );
+
   return (
     <Page>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -2607,7 +2573,7 @@ export function LibraryScreen() {
         {mode === "browse" ? <>
           {roundButton("search-outline", "Search Learn", () => setMode("search"))}
           {roundButton("bookmark-outline", "Saved guides, " + state.saved.length, () => setMode("saved"), state.saved.length)}
-        </> : roundButton("close", mode === "saved" ? "Close saved guides" : "Close search", () => { setMode("browse"); setQuery(""); })}
+        </> : roundButton("close", "Close saved guides", () => setMode("browse"))}
       </View>
 
       {mode === "browse" && <>
@@ -2630,25 +2596,18 @@ export function LibraryScreen() {
         </View>
       </>}
 
-      {mode !== "browse" && <>
-        <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 30, lineHeight: 37, color: C.ink }}>{mode === "saved" ? "Saved guides" : "Search"}</Text>
-        {mode === "search" && <View style={[S.input, { minHeight: 52, borderRadius: 26, paddingVertical: 0, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 10 }]}>
-          <Icon name="search-outline" size={20} />
-          <TextInput autoFocus accessibilityLabel="Search resources" placeholder="Try “stroke” or “medication”"
-            placeholderTextColor={C.muted} value={query} onChangeText={setQuery}
-            style={{ flex: 1, minHeight: 48, fontFamily: "DMSans_400Regular", fontSize: 15, color: C.ink }} />
-        </View>}
+      {mode === "saved" && <>
+        <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 30, lineHeight: 37, color: C.ink }}>Saved guides</Text>
         {Boolean(message) && <Card style={{ backgroundColor: themeSurface(C.redBg) }}>
           <Text accessibilityRole="alert" style={S.body}>{message}</Text>
           <Button title="Try again" secondary onPress={() => void refresh()} />
         </Card>}
         {loading ? <Txt>Loading trusted guides…</Txt> : <View>
           {conditions.map(guideTile)}
-          {externalTopics.map((topic) => guideTile(topic))}
           {popular.map((guide) => guideTile(guide))}
-          {!message && !(conditions.length || popular.length || externalTopics.length) && <Card>
-            <Text style={S.h3}>{mode === "saved" ? "No saved guides yet" : "No guides found"}</Text>
-            <Txt>{mode === "saved" ? "Save a guide while you read it and it will appear here." : "Try another word."}</Txt>
+          {!message && !saved.length && <Card>
+            <Text style={S.h3}>No saved guides yet</Text>
+            <Txt>Save a guide while you read it and it will appear here.</Txt>
           </Card>}
         </View>}
       </>}
@@ -2656,54 +2615,174 @@ export function LibraryScreen() {
   );
 }
 
+type SupportMood = "drained" | "low" | "okay" | "good" | "great";
+
 export function SupportScreen() {
   const n = useNav();
+  const { state } = useCare();
+  const { url: photo } = useProfileAvatar();
+  // Kept on this screen only: the check-in is never saved or sent.
+  const [mood, setMood] = useState<SupportMood>("okay");
+  const name = state.name.trim() || "Caregiver";
+
+  const moods = [
+    { id: "drained" as const, label: "Drained", fill: "#D9C6EA", ink: "#18163C", mouth: "M9 16.2c1.8-1.8 4.2-1.8 6 0",
+      reply: "That sounds heavy. You don’t have to carry today by yourself." },
+    { id: "low" as const, label: "Low", fill: "#ECE0F5", ink: "#18163C", mouth: "M9.5 15.6c1.5-.9 3.5-.9 5 0",
+      reply: "Low days happen. Talking it through can help." },
+    { id: "okay" as const, label: "Okay", fill: "#FBE7EC", ink: "#18163C", mouth: "M9.5 15h5",
+      reply: "Thanks for checking in. Is there anything you could use a hand with?" },
+    { id: "good" as const, label: "Good", fill: "#F3BFCB", ink: "#18163C", mouth: "M9.5 14.4c1.5 1.4 3.5 1.4 5 0",
+      reply: "Glad to hear it. Is there anything you’d like help with today?" },
+    { id: "great" as const, label: "Great", fill: "#C34A67", ink: "#FFFFFF", mouth: "M8.8 13.8c1.8 2.4 4.6 2.4 6.4 0",
+      reply: "Lovely. A good day is a great time to plan ahead or ask a question." },
+  ];
+  const current = moods.find((item) => item.id === mood) ?? moods[2];
+
+  const more = [
+    { title: "Team conversation", subtitle: "Replies to your latest request", icon: "chatbox-outline",
+      surface: "#EEF3FB", accent: "#31587D", open: () => n.navigate("TeamConversation") },
+    { title: "Spiritual wellness", subtitle: "Opt-in encouragement", icon: "sunny-outline",
+      surface: "#FFF3DE", accent: "#93631D", open: () => n.navigate("Wellness") },
+  ];
+
   return (
     <Page>
-      <Heading
-        eyebrow="YOU ARE NOT ALONE"
-        title="Care for the caregiver"
-        body="Support for the practical, emotional, and spiritual parts of your journey."
-      />
-      <Row
-        title="Ask EnVizion Assistant"
-        subtitle="Basic guidance, with a path to a person"
-        icon="chatbubbles-outline"
-        onPress={() => n.navigate("Assistant")}
-      />
-      <Row
-        title="Your team conversation"
-        subtitle="View your latest request or ask for personal support"
-        icon="people-outline"
-        onPress={() => n.navigate("TeamConversation")}
-      />
-      <Card style={{ backgroundColor: C.deep, borderWidth: 0 }}>
-        <Icon name="people-outline" color={themeForeground("#E5C8ED")} size={32} />
-        <Text style={[S.h2, { color: C.white }]}>
-          An advocate. A listening ear.{"\n"}A clearer next step.
+      <View style={{ gap: 10 }}>
+        <View style={S.between}>
+          <Text style={[S.eyebrow, { flex: 1, fontSize: 11 }]}>YOU ARE NOT ALONE</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Your profile"
+            onPress={() => n.navigate("Profile")}
+            style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+          >
+            {photo ? <ProfileAvatar name={name} size={48} /> : (
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: themeAction("#74328F"), alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 19, color: themeForeground("#FFFFFF") }}>{name[0].toUpperCase()}</Text>
+              </View>
+            )}
+          </Pressable>
+        </View>
+        <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 40, lineHeight: 46, letterSpacing: -0.6, color: C.ink }}>
+          Care for the{"\n"}<Text style={{ fontStyle: "italic", color: themeForeground("#C34A67") }}>caregiver</Text>
         </Text>
-        <Txt style={{ color: themeForeground("#E9DDED") }}>
-          Explore one-on-one and group support with EnVizion Life.
-        </Txt>
-        <Button
-          title="Explore advocate coaching"
-          onPress={() => n.navigate("Coaching")}
-        />
-      </Card>
-      <Row
-        title="Spiritual Wellness"
-        subtitle="Faith, reflection, and room to breathe"
-        icon="sparkles-outline"
-        onPress={() => n.navigate("Wellness")}
-      />
-      <Card>
-        <Text style={S.eyebrow}>A GENTLE REMINDER</Text>
-        <Text style={S.h2}>You can ask for help and still be strong.</Text>
-        <Txt>
-          Consider one small task you could share with someone you trust today.
-        </Txt>
-      </Card>
-      <Safety onPress={() => n.navigate("Emergency")} />
+      </View>
+
+      <View style={{ marginTop: 4, borderRadius: 28, borderWidth: 1, borderColor: themeBorder("#E8DDF0"), backgroundColor: themeSurface("#F3ECF9"), padding: 20, gap: 16 }}>
+        <View style={{ gap: 2 }}>
+          <Text accessibilityRole="header" style={{ fontFamily: "DMSans_700Bold", fontSize: 19, lineHeight: 25, letterSpacing: -0.2, color: C.ink }}>How are you feeling today?</Text>
+          <Text style={[S.body, { lineHeight: 20, color: themeForeground("#625F78") }]}>A quick check-in, just for you.</Text>
+        </View>
+        <View accessibilityRole="radiogroup" accessibilityLabel="How are you feeling today?" style={{ flexDirection: "row", borderRadius: 20, backgroundColor: themeSurface("#FFFFFF"), paddingHorizontal: 6, paddingVertical: 12 }}>
+          {moods.map((item) => {
+            const selected = item.id === mood;
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="radio"
+                accessibilityLabel={item.label}
+                accessibilityState={{ checked: selected }}
+                onPress={() => setMood(item.id)}
+                style={({ pressed }) => ({ flex: 1, minWidth: 0, alignItems: "center", gap: 5, opacity: pressed ? 0.75 : 1 })}
+              >
+                <View style={{ width: 55, height: 55, borderRadius: 27.5, borderWidth: 2.5, borderColor: selected ? C.purple : "transparent", alignItems: "center", justifyContent: "center" }}>
+                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: artworkColor(item.fill), alignItems: "center", justifyContent: "center" }}>
+                    <Svg width={27} height={27} viewBox="0 0 24 24">
+                      <Circle cx={9.3} cy={10} r={1} fill={artworkColor(item.ink)} />
+                      <Circle cx={14.7} cy={10} r={1} fill={artworkColor(item.ink)} />
+                      <Path d={item.mouth} fill="none" stroke={artworkColor(item.ink)} strokeWidth={1.7} strokeLinecap="round" />
+                    </Svg>
+                  </View>
+                </View>
+                <Text numberOfLines={1} style={{ fontFamily: selected ? "DMSans_700Bold" : "DMSans_500Medium", fontSize: 13, lineHeight: 18, color: selected ? C.ink : themeForeground("#6C6A80") }}>{item.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View accessibilityLiveRegion="polite" style={{ gap: 14 }}>
+          <Text style={[S.body, { minHeight: 44, fontSize: 15, color: C.ink }]}>{current.reply}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Talk to EnVizion Virtual Assistant"
+            onPress={() => n.navigate("Assistant")}
+            style={({ pressed }) => ({
+              minHeight: 50, borderRadius: 25, paddingHorizontal: 18, paddingVertical: 12,
+              flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8,
+              backgroundColor: themeAction("#74328F"), opacity: pressed ? 0.75 : 1,
+            })}
+          >
+            <Text style={{ flexShrink: 1, fontFamily: "DMSans_600SemiBold", fontSize: 15, color: themeForeground("#FFFFFF") }}>Talk to EnVizion Virtual Assistant</Text>
+            <Icon name="arrow-forward" size={20} color={themeForeground("#FFFFFF")} />
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={{ borderRadius: 28, backgroundColor: themeBackground("#542267"), paddingHorizontal: 22, paddingTop: 22, paddingBottom: 12, gap: 16 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flexDirection: "row" }}>
+            {[["person", "#F3BFCB"], ["heart", "#DCC9EC"], ["chatbubble", "#F6E2B8"]].map(([icon, fill], index) => (
+              <View key={icon} style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: themeBackground("#542267"), marginLeft: index ? -8 : 0, backgroundColor: artworkColor(fill), alignItems: "center", justifyContent: "center" }}>
+                <Icon name={icon} size={15} color={artworkColor("#18163C")} />
+              </View>
+            ))}
+          </View>
+          <Text style={{ flex: 1, fontFamily: "DMSans_500Medium", fontSize: 14, lineHeight: 20, color: themeForeground("#FFFFFF") }}>Real people, here to help</Text>
+        </View>
+        <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 25, lineHeight: 32, letterSpacing: -0.3, color: themeForeground("#FFFFFF") }}>
+          An advocate. A listening ear. A{"\u00A0"}clearer next step.
+        </Text>
+        <View style={{ gap: 4, marginTop: 2 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Talk to an advocate"
+            onPress={() => n.navigate("Handoff")}
+            style={({ pressed }) => ({
+              minHeight: 54, borderRadius: 27, paddingHorizontal: 22, paddingVertical: 12,
+              flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10,
+              backgroundColor: themeSurface("#FFFFFF"), opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Text style={{ flexShrink: 1, fontFamily: "DMSans_600SemiBold", fontSize: 16, color: C.ink }}>Talk to an advocate</Text>
+            <Icon name="arrow-forward" size={22} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Explore advocate coaching"
+            onPress={() => n.navigate("Coaching")}
+            style={({ pressed }) => ({ minHeight: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}
+          >
+            <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 15, color: themeForeground("#FFFFFF") }}>Explore advocate coaching</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={{ marginTop: 8, gap: 14 }}>
+        <Text accessibilityRole="header" style={[S.h2, { fontSize: 21, lineHeight: 27 }]}>More support</Text>
+        <View style={[S.card, { paddingVertical: 4, paddingHorizontal: 18, gap: 0 }]}>
+          {more.map((item, index) => (
+            <Pressable
+              key={item.title}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.title}. ${item.subtitle}`}
+              onPress={item.open}
+              style={({ pressed }) => ({
+                flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16,
+                borderTopWidth: index ? 1 : 0, borderTopColor: C.line, opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: themeIconSurface(item.surface), alignItems: "center", justifyContent: "center" }}>
+                <Icon name={item.icon} size={24} color={themeForeground(item.accent)} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={S.h3}>{item.title}</Text>
+                <Text style={[S.body, { lineHeight: 20, color: themeForeground("#6C6A80") }]}>{item.subtitle}</Text>
+              </View>
+              <Icon name="chevron-forward" size={17} color={themeForeground("#857F96")} />
+            </Pressable>
+          ))}
+        </View>
+      </View>
     </Page>
   );
 }

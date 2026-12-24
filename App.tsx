@@ -5,6 +5,7 @@ import {
   Pressable,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
 import { AppearanceProvider, themedScreen, useAppearance } from "./src/appearance";
@@ -22,7 +23,7 @@ import {
   DMSans_700Bold,
 } from "@expo-google-fonts/dm-sans";
 import { Lora_500Medium, Lora_600SemiBold } from "@expo-google-fonts/lora";
-import { AuthProvider, AuthScreen, PasswordRecoveryScreen, useAuth } from "./src/auth";
+import { AUTH_WIDE_MIN_WIDTH, AuthProvider, AuthScreen, PasswordRecoveryScreen, useAuth } from "./src/auth";
 import { withStartupTimeout } from "./src/startupTimeout";
 import { StartupMark } from "./src/WorkspaceCover";
 import { CareProvider, useCare } from "./src/store";
@@ -70,6 +71,7 @@ import {
 import { EnVizionAIScreen } from "./src/screens/EnVizionAIScreen";
 import type { RootStack, Tabs } from "./src/navigation";
 import { C, Icon } from "./src/ui";
+import { ConfirmHost } from "./src/confirmAction";
 import { NotificationsProvider } from "./src/notifications";
 import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 import { NotificationSettingsScreen } from "./src/screens/NotificationSettingsScreen";
@@ -120,6 +122,7 @@ import {
 } from "./src/screens/SupportScreens";
 import { WellnessScreen } from "./src/screens/WellnessScreen";
 import { LearnCategoryScreen } from "./src/screens/LearnCategoryScreen";
+import { mainTabBarStyle, mainTabIcon, mainTabInactiveColor, mainTabLabelStyle } from "./src/components/MainTabBar";
 import { LearnMoreScreen } from "./src/screens/LearnMoreScreen";
 
 const Stack = createNativeStackNavigator<RootStack>();
@@ -215,42 +218,15 @@ function MainTabs() {
         ...motion,
         headerShown: false,
         tabBarActiveTintColor: C.purple,
-        tabBarInactiveTintColor: dark ? "#ACA3BB" : "#8A8494",
+        tabBarInactiveTintColor: mainTabInactiveColor(dark),
         tabBarHideOnKeyboard: true,
-        tabBarStyle: {
-          backgroundColor: dark ? "#24202D" : "#FFFFFF",
-          borderTopWidth: 1,
-          borderTopColor: dark ? "#403749" : "#F0E9F1",
-          height: 78,
-          paddingTop: 8,
-          paddingBottom: 12,
-          shadowColor: dark ? "#000000" : "#2E2135",
-          shadowOpacity: 0.035,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: -3 },
-          elevation: 5,
-        },
+        tabBarStyle: mainTabBarStyle(dark),
         tabBarItemStyle: {
           paddingVertical: 2,
         },
-        tabBarLabelStyle: {
-          fontFamily: "DMSans_600SemiBold",
-          fontSize: 10,
-          marginTop: 2,
-        },
+        tabBarLabelStyle: mainTabLabelStyle,
         tabBarIcon: ({ color, focused }) => (
-          <Icon
-            name={( 
-              {
-                Home: focused ? "home" : "home-outline",
-                Toolkit: focused ? "grid" : "grid-outline",
-                Library: focused ? "book" : "book-outline",
-                Support: focused ? "heart" : "heart-outline",
-              } as Record<string, string>)[route.name] || "ellipse-outline"
-            }
-            color={color}
-            size={23}
-          />
+          <Icon name={mainTabIcon(route.name, focused)} color={color} size={23} />
         ),
       })}
     >
@@ -391,7 +367,7 @@ function SignedInNavigation() {
           <Stack.Screen
             name="CareCalendar"
             component={themedScreen(CareCalendarScreen)}
-            options={{ headerShown: false }}
+            options={{ title: "Care calendar" }}
           />
           <Stack.Screen
             name="CareDocuments"
@@ -406,62 +382,62 @@ function SignedInNavigation() {
           <Stack.Screen
             name="CareCommunicationLog"
             component={themedScreen(CareCommunicationLogScreen)}
-            options={{ title: "Provider & insurance communication" }}
+            options={{ title: "Calls and messages" }}
           />
           <Stack.Screen
             name="FamilyCommunication"
             component={themedScreen(FamilyCommunicationScreen)}
-            options={{ title: "Family communication" }}
+            options={{ title: "Family updates" }}
           />
           <Stack.Screen
             name="CareTasks"
             component={themedScreen(CareTasksScreen)}
-            options={{ title: "Care tasks & shared care plan" }}
+            options={{ title: "Care tasks" }}
           />
           <Stack.Screen
             name="CareShiftBoard"
             component={themedScreen(CareShiftBoardScreen)}
-            options={{ headerShown: false }}
+            options={{ title: "Today’s shifts" }}
           />
           <Stack.Screen
             name="OnShiftCaregiver"
             component={themedScreen(OnShiftCaregiverScreen)}
-            options={{ title: "On-shift caregiver" }}
+            options={{ title: "My shift" }}
           />
           <Stack.Screen
             name="CareSchedule"
             component={themedScreen(CareScheduleScreen)}
-            options={{ title: "Caregiver availability & schedule" }}
+            options={{ title: "Schedule" }}
           />
           <Stack.Screen
             name="CareAnalytics"
             component={themedScreen(CareAnalyticsScreen)}
-            options={{ title: "Care coordination analytics" }}
+            options={{ title: "How the week went" }}
           />
           <Stack.Screen
             name="CareCoordinationInbox"
             component={themedScreen(CareCoordinationInboxScreen)}
-            options={{ title: "Needs coordination" }}
+            options={{ title: "Things to sort out" }}
           />
           <Stack.Screen
             name="CareContinuity"
             component={themedScreen(CareContinuityScreen)}
-            options={{ title: "Live care team & continuity" }}
+            options={{ title: "Who is here now" }}
           />
           <Stack.Screen
             name="CareCoverageRequirements"
             component={themedScreen(CareCoverageRequirementsScreen)}
-            options={{ title: "Recurring care coverage" }}
+            options={{ title: "Times that need someone" }}
           />
           <Stack.Screen
             name="WeeklyCoveragePlan"
             component={themedScreen(WeeklyCoveragePlanScreen)}
-            options={{ title: "Weekly coverage approval" }}
+            options={{ title: "Weekly plan" }}
           />
           <Stack.Screen
             name="SmartCoveragePlanner"
             component={themedScreen(SmartCoveragePlannerScreen)}
-            options={{ title: "Smart Coverage Planner" }}
+            options={{ title: "Find someone" }}
           />
           <Stack.Screen
             name="CoverageInsights"
@@ -476,7 +452,7 @@ function SignedInNavigation() {
           <Stack.Screen
             name="CareCoverageRequests"
             component={themedScreen(CareCoverageRequestsScreen)}
-            options={{ title: "Open caregiver coverage" }}
+            options={{ title: "Ask for help" }}
           />
           <Stack.Screen
             name="CarePacket"
@@ -1019,6 +995,9 @@ function AuthGate() {
 
 function AppShell() {
   const { dark, ready } = useAppearance();
+  const { width } = useWindowDimensions();
+  const { session, loading, startupError } = useAuth();
+  const fullWidth = !session && !loading && !startupError && width >= AUTH_WIDE_MIN_WIDTH;
   const reducedMotion = useReducedMotion();
   const [fontsTimedOut, setFontsTimedOut] = useState(false);
   const [loaded, error] = useFonts({
@@ -1049,7 +1028,7 @@ function AppShell() {
         <View
           style={{
             width: "100%",
-            maxWidth: 480,
+            maxWidth: fullWidth ? undefined : 480,
             flex: 1,
             backgroundColor: C.paper,
             ...(Platform.OS === "web"
@@ -1060,6 +1039,7 @@ function AppShell() {
           <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
             <ReducedMotion.Provider value={reducedMotion ?? true}>
               <AuthGate />
+              <ConfirmHost />
             </ReducedMotion.Provider>
           </SafeAreaView>
         </View>

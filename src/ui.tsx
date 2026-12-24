@@ -1,10 +1,11 @@
 import { themeShadow, themeSurface } from "./themeColors";
-import React, { useEffect, useRef } from "react";
-import { FadeIn } from "./navigationMotion";
+import React, { createContext, useContext, useEffect, useMemo, useRef } from "react";
+import { FadeIn, ReducedMotion } from "./navigationMotion";
 import { createPalette, themedStyles, themeBackground, themeForeground, themeBorder, themeAction, artworkColor, artworkBackdrop } from "./themeColors";
 import { useAppearance } from "./appearance";
 import {
   Image,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -218,21 +219,100 @@ export function Card({
     <View style={[S.card, style]}>{children}</View>
   );
 }
+const PageScroll = createContext<{
+  scroll: React.RefObject<ScrollView | null>;
+  content: React.RefObject<View | null>;
+  top: number;
+  gap: number;
+} | null>(null);
+const defaultPageLayout = { side: 20, top: 18, bottom: 42, gap: 20 };
+
+/**
+ * Brings its content to the top of the page when it appears, and again when `when` changes.
+ * Use it for forms that open away from the button that opened them.
+ */
+export function ScrollIntoView({ children, when }: { children: React.ReactNode; when?: string | number | null }) {
+  const page = useContext(PageScroll);
+  const reducedMotion = useContext(ReducedMotion);
+  const target = useRef<View>(null);
+  useEffect(() => {
+    // Wait for layout, because the form and anything it replaced have only just changed.
+    const timer = setTimeout(() => {
+      const content = page?.content.current;
+      if (!content) return;
+      target.current?.measureLayout(content, (_x, y) => {
+        page?.scroll.current?.scrollTo({ y: Math.max(0, y + page.top - 12), animated: !reducedMotion });
+      });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [when]);
+  return <View ref={target} collapsable={false} style={{ gap: page?.gap }}>{children}</View>;
+}
+
+/** Sits below the scrolling page, so a result or an error is seen wherever the person has scrolled to. */
+function PageNotice({ message, onDismiss }: { message: string; onDismiss?: () => void }) {
+  useEffect(() => {
+    if (message) Keyboard.dismiss();
+  }, [message]);
+  return (
+    <View accessibilityLiveRegion="polite">
+      {Boolean(message) && (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            paddingLeft: 18,
+            paddingRight: 8,
+            paddingVertical: 8,
+            backgroundColor: themeAction(C.deep),
+          }}
+        >
+          <Text accessibilityRole="alert" style={[S.body, { flex: 1, color: themeForeground("#FFFFFF") }]}>
+            {message}
+          </Text>
+          {onDismiss && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close message"
+              onPress={onDismiss}
+              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+            >
+              <Icon name="close" color={themeForeground("#FFFFFF")} size={22} />
+            </Pressable>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
 /** Changing `resetKey` returns the page to the top, for screens that swap their content in place. */
-export function Page({ children, resetKey }: { children: React.ReactNode; resetKey?: string | number }) {
+export function Page({ children, resetKey, notice, onDismissNotice, layout = defaultPageLayout }: {
+  children: React.ReactNode;
+  resetKey?: string | number;
+  notice?: string;
+  onDismissNotice?: () => void;
+  layout?: { side: number; top: number; bottom: number; gap: number; background?: string };
+}) {
   useAppearance();
   const scroll = useRef<ScrollView>(null);
+  const content = useRef<View>(null);
+  const pageScroll = useMemo(
+    () => ({ scroll, content, top: layout.top, gap: layout.gap }),
+    [layout.top, layout.gap],
+  );
   useEffect(() => {
     if (resetKey !== undefined) scroll.current?.scrollTo({ y: 0, animated: false });
   }, [resetKey]);
-  return (
+  const page = (
     <ScrollView
       ref={scroll}
-      style={{ flex: 1, backgroundColor: C.paper }}
+      style={{ flex: 1, backgroundColor: layout.background ?? C.paper }}
       contentContainerStyle={{
-        paddingHorizontal: 20,
-        paddingTop: 18,
-        paddingBottom: 42,
+        paddingHorizontal: layout.side,
+        paddingTop: layout.top,
+        paddingBottom: layout.bottom,
       }}
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode="on-drag"
@@ -241,16 +321,25 @@ export function Page({ children, resetKey }: { children: React.ReactNode; resetK
       horizontal={false}
     >
       <View
+        ref={content}
+        collapsable={false}
         style={{
           width: "100%",
           maxWidth: 440,
           alignSelf: "center",
-          gap: 20,
+          gap: layout.gap,
         }}
       >
-        {children}
+        <PageScroll.Provider value={pageScroll}>{children}</PageScroll.Provider>
       </View>
     </ScrollView>
+  );
+  if (notice === undefined) return page;
+  return (
+    <View style={{ flex: 1, backgroundColor: layout.background ?? C.paper }}>
+      {page}
+      <PageNotice message={notice} onDismiss={onDismissNotice} />
+    </View>
   );
 }
 export function Heading({
@@ -352,12 +441,14 @@ export function Field({
   onChange,
   numeric = false,
   multiline = false,
+  email = false,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   numeric?: boolean;
   multiline?: boolean;
+  email?: boolean;
 }) {
   return (
     <View style={{ gap: 8 }}>
@@ -370,7 +461,9 @@ export function Field({
         ]}
         value={value}
         onChangeText={onChange}
-        keyboardType={numeric ? "decimal-pad" : "default"}
+        keyboardType={email ? "email-address" : numeric ? "decimal-pad" : "default"}
+        autoCapitalize={email ? "none" : undefined}
+        autoCorrect={email ? false : undefined}
         multiline={multiline}
         placeholder={numeric ? "0" : "Write here…"}
         placeholderTextColor={themeForeground("#AAA0AF")}

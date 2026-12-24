@@ -48,6 +48,21 @@ test("Care tab does not repeat category links in suggested or quick lists", () =
   assert.match(care, /scope === "pinned"/);
 });
 
+test("Care directory opens four categories with real tool counts and a way back", () => {
+  const categories = [...care.matchAll(/title: "([^"]+)",\s+blurb: "/g)].map((match) => match[1]);
+  assert.deepEqual(categories, ["Daily care", "Plan & prepare", "Care team", "Documents"]);
+  assert.match(care, /<CareCategoryGrid/);
+  assert.match(care, /count: items\.length/);
+  assert.match(care, /onBack=\{\(\) => setOpenCategory\(null\)\}/);
+  assert.equal((care.match(/accessibilityLabel="Emergency and warning signs"/g) ?? []).length, 1);
+  assert.doesNotMatch(care, /All care tools/);
+
+  const documents = care.slice(care.indexOf('title: "Documents"'));
+  for (const route of ["CareDocuments", "CarePacket", "Transition"]) {
+    assert.ok(documents.includes(`n.navigate("${route}")`), `${route} belongs in Documents`);
+  }
+});
+
 test("educational navigation has a single home under Learn", () => {
   assert.doesNotMatch(care, /n\.navigate\("Specialists"\)/);
   assert.doesNotMatch(learn, /n\.navigate\("Specialists"\)/);
@@ -63,6 +78,17 @@ test("Support no longer duplicates clinical care tools", () => {
   assert.match(support, /n\.navigate\("Assistant"\)/);
   assert.match(support, /n\.navigate\("Coaching"\)/);
   assert.match(support, /n\.navigate\("Wellness"\)/);
+});
+
+test("Support check-in leads to real destinations and makes no live-availability claim", () => {
+  for (const route of ["Handoff", "TeamConversation"]) {
+    assert.ok(support.includes(`n.navigate("${route}")`), `${route} is reachable from Support`);
+  }
+  assert.equal((support.match(/n\.navigate\("Assistant"\)/g) ?? []).length, 1);
+  // The check-in always leads to the Assistant; the advocate has one button, in the card below it.
+  assert.match(support, />Talk to EnVizion Virtual Assistant</);
+  assert.equal((support.match(/n\.navigate\("Handoff"\)/g) ?? []).length, 1);
+  assert.doesNotMatch(support, /online now/i);
 });
 
 test("Home has contextual shortcuts without re-listing care and support", () => {

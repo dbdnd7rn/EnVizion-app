@@ -1,12 +1,7 @@
-import { themeBackground, themeBorder, themeSurface } from "../themeColors";
-import { themeAction } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { loadCareAgendaData, type CareAgendaData } from "../careAgenda";
 import {
-  coordinationConflictCounts,
-  coordinationConflictKindLabels,
-  coordinationConflictKinds,
   detectCoordinationConflicts,
   type CoordinationConflict,
   type CoordinationConflictKind,
@@ -19,15 +14,12 @@ import {
   resolveCoordinationConflict,
   snoozeCoordinationConflict,
   syncCoordinationConflicts,
-  type CoordinationHistoryEvent,
-  type CoordinationResolution,
   type CoordinationWorkflowData,
 } from "../careCoordinationWorkflow";
 import {
   coordinationHandlingLabel,
   coordinationHistoryActionLabel,
   currentActionableConflicts,
-  currentResolvedConflicts,
   currentSnoozedConflicts,
   effectiveCoordinationStatus,
   resolutionMap,
@@ -35,24 +27,29 @@ import {
 import { loadCareSchedule } from "../careSchedule";
 import {
   loadCareTeam,
-  type CareTeamMember,
   type CareTeamRoster,
 } from "../careTeam";
 import { supabase } from "../supabase";
+import { LoadFailed, StaleNotice, useLoadStatus } from "../loadStatus";
 import { useCare } from "../store";
 import { useCarePresence } from "../CarePresenceProvider";
+import { friendlyDateTime, friendlyDay, inSentence, localDay } from "../friendlyDates";
 import {
-  Button,
-  C,
-  Card,
-  Field,
-  Heading,
-  Icon,
-  Page,
-  S,
-  Section,
-  Txt,
-} from "./ProfileLinkedUI";
+  Empty,
+  FormPart,
+  FormTitle,
+  GroupTitle,
+  Initial,
+  LinkButton,
+  List,
+  ListRow,
+  Loading,
+  MoreOptions,
+  PeopleChoices,
+  RowIcon,
+  Summary,
+} from "../components/CareKit";
+import { Button, C, Field, Page, S, Txt } from "../ui";
 import { useNav } from "./MainScreens";
 
 function horizon(now = new Date()) {
@@ -77,403 +74,19 @@ function conflictIcon(kind: CoordinationConflictKind) {
   return "person-remove-outline";
 }
 
-function ConflictCard({
-  conflict,
-  resolution,
-  caregiverName,
-  commentCount,
-  readOnly,
-  onManage,
-  onOpenSource,
-}: {
-  conflict: CoordinationConflict;
-  resolution: CoordinationResolution | null;
-  caregiverName: (userId: string | null) => string;
-  commentCount: number;
-  readOnly: boolean;
-  onManage: () => void;
-  onOpenSource: () => void;
-}) {
-  const urgent = conflict.priority === "time_sensitive";
-  const handling = coordinationHandlingLabel(resolution, caregiverName);
+/** What the button that fixes the problem should say. */
+const fixLabels: Record<CoordinationConflict["fixTarget"], string> = {
+  CareSchedule: "Fix it in the schedule",
+  Appointments: "Fix it in doctor visits",
+  CareTasks: "Fix it in care tasks",
+  CareCommunicationLog: "Fix it in calls and messages",
+};
 
-  return (
-    <Card
-      style={{
-        borderColor: themeBorder(urgent ? "#E8BDC3" : C.line),
-        backgroundColor: themeBackground(urgent ? "#FFF8F7" : C.white),
-      }}
-    >
-      <View style={{ flexDirection: "row", gap: 12 }}>
-        <View
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 14,
-            backgroundColor: urgent ? C.redBg : C.lavender,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Icon
-            name={conflictIcon(conflict.kind)}
-            color={urgent ? C.rose : C.purple}
-            size={22}
-          />
-        </View>
-        <View style={{ flex: 1, gap: 5 }}>
-          <View style={S.between}>
-            <Text style={[S.h3, { flex: 1 }]}>{conflict.title}</Text>
-            <View
-              style={[
-                S.pill,
-                { backgroundColor: urgent ? C.redBg : C.lavender },
-              ]}
-            >
-              <Text
-                style={[
-                  S.small,
-                  {
-                    color: urgent ? C.rose : C.deep,
-                    fontFamily: "DMSans_600SemiBold",
-                  },
-                ]}
-              >
-                {urgent ? "Time-sensitive" : "Review"}
-              </Text>
-            </View>
-          </View>
-
-          <Txt>{conflict.detail}</Txt>
-
-          <Txt style={S.small}>
-            {coordinationConflictKindLabels[conflict.kind]} ·{" "}
-            {new Date(conflict.startsAt).toLocaleString()}
-          </Txt>
-
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
-            <View
-              style={[
-                S.pill,
-                {
-                  backgroundColor: resolution?.assignedTo
-                    ? "#EAF4EF"
-                    : "#F3EFF5",
-                },
-              ]}
-            >
-              <Txt style={S.small}>{handling}</Txt>
-            </View>
-            <View style={[S.pill, { backgroundColor: themeBackground("#F3EFF5") }]}>
-              <Txt style={S.small}>
-                {commentCount} comment{commentCount === 1 ? "" : "s"}
-              </Txt>
-            </View>
-          </View>
-        </View>
-      </View>
-
-      <Button
-        title={readOnly ? "View coordination" : "Manage coordination"}
-        secondary
-        icon="people-outline"
-        onPress={onManage}
-      />
-      <Button
-        title="Open source record"
-        secondary
-        icon="arrow-forward-outline"
-        onPress={onOpenSource}
-      />
-    </Card>
-  );
-}
-
-function HistoryList({
-  history,
-  caregiverName,
-}: {
-  history: CoordinationHistoryEvent[];
-  caregiverName: (userId: string | null) => string;
-}) {
-  if (!history.length) {
-    return <Txt style={S.small}>No workflow changes have been recorded yet.</Txt>;
-  }
-
-  return (
-    <View style={{ gap: 8 }}>
-      {history
-        .slice()
-        .reverse()
-        .slice(0, 12)
-        .map((event) => (
-          <View key={event.id} style={{ gap: 2 }}>
-            <Text style={[S.h3, { fontSize: 13 }]}>
-              {coordinationHistoryActionLabel(event.action)}
-              {event.action === "assigned" && event.assignedTo
-                ? ` to ${caregiverName(event.assignedTo)}`
-                : ""}
-            </Text>
-            <Txt style={S.small}>
-              {event.actorUserId
-                ? caregiverName(event.actorUserId)
-                : "Former care-team member"}{" "}
-              · {new Date(event.createdAt).toLocaleString()}
-              {event.snoozedUntil
-                ? ` · Until ${new Date(event.snoozedUntil).toLocaleString()}`
-                : ""}
-            </Txt>
-          </View>
-        ))}
-    </View>
-  );
-}
-
-function WorkflowPanel({
-  conflict,
-  resolution,
-  comments,
-  history,
-  assignableMembers,
-  caregiverName,
-  readOnly,
-  busy,
-  commentDraft,
-  onCommentDraft,
-  onAssign,
-  onSnooze,
-  onResolve,
-  onReopen,
-  onComment,
-  onClose,
-}: {
-  conflict: CoordinationConflict;
-  resolution: CoordinationResolution | null;
-  comments: CoordinationWorkflowData["comments"];
-  history: CoordinationWorkflowData["history"];
-  assignableMembers: CareTeamMember[];
-  caregiverName: (userId: string | null) => string;
-  readOnly: boolean;
-  busy: boolean;
-  commentDraft: string;
-  onCommentDraft: (value: string) => void;
-  onAssign: (userId: string | null) => void;
-  onSnooze: (until: Date) => void;
-  onResolve: () => void;
-  onReopen: () => void;
-  onComment: () => void;
-  onClose: () => void;
-}) {
-  const effectiveStatus = effectiveCoordinationStatus(resolution);
-  const activeSnooze =
-    resolution?.status === "snoozed" &&
-    resolution.snoozedUntil &&
-    new Date(resolution.snoozedUntil).getTime() > Date.now();
-
-  const tomorrowMorning = () => {
-    const date = new Date();
-    date.setDate(date.getDate() + 1);
-    date.setHours(9, 0, 0, 0);
-    return date;
-  };
-
-  return (
-    <Card style={{ borderColor: themeBorder("#CDB8D6"), backgroundColor: themeBackground("#FBF8FC") }}>
-      <View style={S.between}>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={S.eyebrow}>COORDINATION WORKFLOW</Text>
-          <Text style={S.h2}>{conflict.title}</Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close coordination workflow"
-          onPress={onClose}
-          style={{ minHeight: 44, minWidth: 44, alignItems: "flex-end" }}
-        >
-          <Icon name="close-outline" />
-        </Pressable>
-      </View>
-
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <View style={[S.pill, { backgroundColor: themeBackground("#EAF4EF") }]}>
-          <Txt style={S.small}>
-            {resolution?.assignedTo
-              ? coordinationHandlingLabel(resolution, caregiverName)
-              : "Unassigned"}
-          </Txt>
-        </View>
-        <View style={[S.pill, { backgroundColor: themeSurface(C.lavender) }]}>
-          <Txt style={S.small}>
-            {activeSnooze
-              ? `Snoozed until ${new Date(
-                  resolution!.snoozedUntil!,
-                ).toLocaleString()}`
-              : effectiveStatus === "resolved"
-                ? "Resolved"
-                : resolution?.status === "snoozed"
-                  ? "Snooze ended · open again"
-                  : "Open"}
-          </Txt>
-        </View>
-      </View>
-
-      {!readOnly && (
-        <>
-          <Section title="Who is handling this?" />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ selected: !resolution?.assignedTo }}
-              disabled={busy}
-              onPress={() => onAssign(null)}
-              style={[
-                S.pill,
-                {
-                  minHeight: 44,
-                  justifyContent: "center",
-                  backgroundColor: !resolution?.assignedTo
-                    ? themeAction(C.purple)
-                    : C.lavender,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  S.small,
-                  {
-                    color: !resolution?.assignedTo ? C.white : C.deep,
-                    fontFamily: "DMSans_600SemiBold",
-                  },
-                ]}
-              >
-                Unassigned
-              </Text>
-            </Pressable>
-
-            {assignableMembers.map((member) => {
-              const selected = resolution?.assignedTo === member.userId;
-              return (
-                <Pressable
-                  key={member.userId}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  disabled={busy}
-                  onPress={() => onAssign(member.userId)}
-                  style={[
-                    S.pill,
-                    {
-                      minHeight: 40,
-                      justifyContent: "center",
-                      backgroundColor: selected ? themeAction(C.purple) : C.lavender,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      S.small,
-                      {
-                        color: selected ? C.white : C.deep,
-                        fontFamily: "DMSans_600SemiBold",
-                      },
-                    ]}
-                  >
-                    {member.isCurrentUser
-                      ? `${member.displayName || "Me"} (me)`
-                      : member.displayName || "Caregiver"}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Section title="Pause or finish" />
-          <View style={{ flexDirection: "row", gap: 9, flexWrap: "wrap" }}>
-            <View style={{ flex: 1, minWidth: 150 }}>
-              <Button
-                title="Snooze 2 hours"
-                secondary
-                disabled={busy}
-                icon="time-outline"
-                onPress={() =>
-                  onSnooze(new Date(Date.now() + 2 * 60 * 60_000))
-                }
-              />
-            </View>
-            <View style={{ flex: 1, minWidth: 150 }}>
-              <Button
-                title="Tomorrow 9 AM"
-                secondary
-                disabled={busy}
-                icon="alarm-outline"
-                onPress={() => onSnooze(tomorrowMorning())}
-              />
-            </View>
-          </View>
-
-          {effectiveStatus === "resolved" ? (
-            <Button
-              title="Reopen coordination item"
-              secondary
-              disabled={busy}
-              icon="refresh-outline"
-              onPress={onReopen}
-            />
-          ) : (
-            <Button
-              title="Mark resolved"
-              disabled={busy}
-              icon="checkmark-circle-outline"
-              onPress={onResolve}
-            />
-          )}
-
-          <Section title="Family comment" />
-          <Field
-            label="Add context for the care team"
-            value={commentDraft}
-            onChange={onCommentDraft}
-            multiline
-          />
-          <Button
-            title={busy ? "Saving…" : "Add comment"}
-            secondary
-            disabled={busy || !commentDraft.trim()}
-            icon="chatbubble-outline"
-            onPress={onComment}
-          />
-        </>
-      )}
-
-      <Section title="Conversation" />
-      {!comments.length ? (
-        <Txt style={S.small}>No family comments yet.</Txt>
-      ) : (
-        comments.map((comment) => (
-          <View key={comment.id} style={{ gap: 3 }}>
-            <Text style={[S.h3, { fontSize: 13 }]}>
-              {comment.authorUserId
-                ? caregiverName(comment.authorUserId)
-                : "Former care-team member"}
-            </Text>
-            <Txt>{comment.body}</Txt>
-            <Txt style={S.small}>
-              {new Date(comment.createdAt).toLocaleString()}
-            </Txt>
-          </View>
-        ))
-      )}
-
-      <Section title="Resolution history" />
-      <HistoryList history={history} caregiverName={caregiverName} />
-
-      {readOnly && (
-        <Txt style={S.small}>
-          Viewer access can read coordination status, comments, and history but
-          cannot assign, snooze, resolve, reopen, or add comments.
-        </Txt>
-      )}
-    </Card>
-  );
+function tomorrowMorning() {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  date.setHours(9, 0, 0, 0);
+  return date;
 }
 
 export function CareCoordinationInboxScreen() {
@@ -515,18 +128,20 @@ export function CareCoordinationInboxScreen() {
     comments: [],
     history: [],
   });
-  const [filters, setFilters] = useState<CoordinationConflictKind[]>([
-    ...coordinationConflictKinds,
-  ]);
   const [selectedWorkflowKey, setSelectedWorkflowKey] = useState<string | null>(
     null,
   );
   const [commentDraft, setCommentDraft] = useState("");
+  const [openResolvedId, setOpenResolvedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [workflowBusy, setWorkflowBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   const range = useMemo(() => horizon(), []);
+
+  const { markLoaded, markFailed, loaded, blocked, stale } = useLoadStatus(
+    careRecipientId,
+  );
 
   const refresh = useCallback(async () => {
     if (!careRecipientId) {
@@ -565,16 +180,13 @@ export function CareCoordinationInboxScreen() {
       setSchedule(scheduleRows);
       setRoster(team);
       setWorkflow(workflowRows);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not check the care plan for coordination conflicts.",
-      );
+      markLoaded();
+    } catch {
+      markFailed();
     } finally {
       setLoading(false);
     }
-  }, [careRecipientId, range.endIso, range.startIso, readOnly]);
+  }, [careRecipientId, range.endIso, range.startIso, readOnly, markFailed, markLoaded]);
 
   useEffect(() => {
     void refresh();
@@ -691,12 +303,10 @@ export function CareCoordinationInboxScreen() {
   );
 
   function caregiverName(userId: string | null) {
-    if (!userId) return "Shared care team";
+    if (!userId) return "The care team";
     const member = memberMap.get(userId);
     if (!member) return "Caregiver";
-    return member.isCurrentUser
-      ? `${member.displayName || "Me"} (me)`
-      : member.displayName || "Caregiver";
+    return member.isCurrentUser ? "You" : member.displayName || "Caregiver";
   }
 
   const conflicts = useMemo(
@@ -730,32 +340,14 @@ export function CareCoordinationInboxScreen() {
     () => currentSnoozedConflicts(conflicts, workflow.resolutions),
     [conflicts, workflow.resolutions],
   );
-  const resolvedCurrent = useMemo(
-    () => currentResolvedConflicts(conflicts, workflow.resolutions),
-    [conflicts, workflow.resolutions],
-  );
-
-  const selectedKinds = useMemo(() => new Set(filters), [filters]);
-  const visibleActionable = actionable.filter((conflict) =>
-    selectedKinds.has(conflict.kind),
-  );
-  const visibleSnoozed = snoozed.filter((conflict) =>
-    selectedKinds.has(conflict.kind),
-  );
-  const timeSensitive = visibleActionable.filter(
-    (conflict) => conflict.priority === "time_sensitive",
-  );
-  const review = visibleActionable.filter(
-    (conflict) => conflict.priority === "review",
-  );
-  const counts = coordinationConflictCounts(actionable);
+  const urgent = actionable.filter((conflict) => conflict.priority === "time_sensitive");
+  const later = actionable.filter((conflict) => conflict.priority === "review");
 
   const resolvedHistory = useMemo(
     () =>
       workflow.resolutions
         .filter(
-          (row) =>
-            row.status === "resolved" && selectedKinds.has(row.conflictKind),
+          (row) => row.status === "resolved",
         )
         .sort(
           (a, b) =>
@@ -763,7 +355,7 @@ export function CareCoordinationInboxScreen() {
             new Date(a.resolvedAt ?? a.updatedAt).getTime(),
         )
         .slice(0, 12),
-    [selectedKinds, workflow.resolutions],
+    [workflow.resolutions],
   );
 
   const selectedConflict = selectedWorkflowKey
@@ -783,16 +375,14 @@ export function CareCoordinationInboxScreen() {
       )
     : [];
 
-  function toggleFilter(kind: CoordinationConflictKind) {
-    setFilters((current) =>
-      current.includes(kind)
-        ? current.filter((item) => item !== kind)
-        : [...current, kind],
-    );
-  }
-
   function openWorkflow(conflict: CoordinationConflict) {
     setSelectedWorkflowKey(conflict.id);
+    setCommentDraft("");
+    setMessage("");
+  }
+
+  function closeWorkflow() {
+    setSelectedWorkflowKey(null);
     setCommentDraft("");
   }
 
@@ -800,19 +390,21 @@ export function CareCoordinationInboxScreen() {
     action: () => Promise<unknown>,
     success: string,
   ) {
-    if (readOnly || workflowBusy) return;
+    if (readOnly || workflowBusy) return false;
     setWorkflowBusy(true);
     setMessage("");
     try {
       await action();
       await refresh();
       setMessage(success);
+      return true;
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We could not update this coordination item.",
+          : "We could not save this change.",
       );
+      return false;
     } finally {
       setWorkflowBusy(false);
     }
@@ -828,363 +420,349 @@ export function CareCoordinationInboxScreen() {
           userId,
         ),
       userId
-        ? `Assigned to ${caregiverName(userId)}.`
-        : "Assignment cleared.",
+        ? `${caregiverName(userId)} will sort it out.`
+        : "No one is on it now.",
     );
   }
 
   async function snoozeSelected(until: Date) {
     if (!careRecipientId || !selectedConflict) return;
-    await runWorkflowAction(
+    const saved = await runWorkflowAction(
       () =>
         snoozeCoordinationConflict(careRecipientId, selectedConflict, until),
-      `Snoozed until ${until.toLocaleString()}.`,
+      `Put away until ${inSentence(friendlyDateTime(until.toISOString()))}.`,
     );
+    if (saved) closeWorkflow();
   }
 
   async function resolveSelected() {
     if (!careRecipientId || !selectedConflict) return;
-    await runWorkflowAction(
+    const saved = await runWorkflowAction(
       () => resolveCoordinationConflict(careRecipientId, selectedConflict),
-      "Coordination item marked resolved.",
+      "Sorted out. Well done.",
     );
+    if (saved) closeWorkflow();
   }
 
   async function reopenSelected() {
     if (!careRecipientId || !selectedConflict) return;
     await runWorkflowAction(
       () => reopenCoordinationConflict(careRecipientId, selectedConflict),
-      "Coordination item reopened.",
+      "It is back on the list.",
     );
   }
 
   async function commentSelected() {
     if (!careRecipientId || !selectedConflict || !commentDraft.trim()) return;
     const body = commentDraft;
-    await runWorkflowAction(
+    const saved = await runWorkflowAction(
       () => addCoordinationComment(careRecipientId, selectedConflict, body),
-      "Family comment added.",
+      "Message added.",
     );
-    setCommentDraft("");
+    // Keep the words if they were not saved.
+    if (saved) setCommentDraft("");
   }
 
-  function openSource(conflict: CoordinationConflict) {
-    n.navigate(conflict.fixTarget);
+  function historyRows(conflictKey: string) {
+    const events = workflow.history.filter((event) => event.conflictKey === conflictKey);
+    if (!events.length) return <Txt>Nothing has happened yet.</Txt>;
+    return (
+      <List>
+        {events
+          .slice()
+          .reverse()
+          .slice(0, 12)
+          .map((event) => (
+            <ListRow
+              key={event.id}
+              title={`${coordinationHistoryActionLabel(event.action)}${
+                event.action === "assigned" && event.assignedTo
+                  ? ` to ${caregiverName(event.assignedTo).replace(/^You$/, "you")}`
+                  : ""
+              }`}
+              detail={`${
+                event.actorUserId ? caregiverName(event.actorUserId) : "Someone who left the team"
+              } · ${friendlyDateTime(event.createdAt)}`}
+            />
+          ))}
+      </List>
+    );
   }
 
   if (!careRecipientId) {
     return (
       <Page>
-        <Heading
-          eyebrow="NEEDS COORDINATION"
-          title="Choose a care profile first."
-          body="Coordination checks follow one shared care profile at a time."
+        <Summary
+          title="Choose who you care for first"
+          detail="We check the plan of the person you are caring for."
         />
       </Page>
     );
   }
 
+  if (blocked) {
+    return (
+      <LoadFailed
+        what="the things to sort out"
+        busy={loading}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
+  if (selectedConflict) {
+    const status = effectiveCoordinationStatus(selectedResolution);
+    const setAside =
+      selectedResolution?.status === "snoozed" &&
+      selectedResolution.snoozedUntil &&
+      new Date(selectedResolution.snoozedUntil).getTime() > Date.now();
+    return (
+      <Page
+        resetKey={selectedConflict.id}
+        notice={message}
+        onDismissNotice={() => setMessage("")}
+      >
+        <FormTitle title={selectedConflict.title} onClose={closeWorkflow} />
+        <Text style={[S.body, { fontSize: 16, color: C.ink }]}>{selectedConflict.detail}</Text>
+        {selectedConflict.caregiverId && (
+          <Txt>This is about {caregiverName(selectedConflict.caregiverId).replace(/^You$/, "you")}.</Txt>
+        )}
+        {setAside && (
+          <Txt>
+            Put away until {inSentence(friendlyDateTime(selectedResolution!.snoozedUntil!))}.
+          </Txt>
+        )}
+
+        {readOnly ? (
+          <Txt>{coordinationHandlingLabel(selectedResolution, caregiverName)}.</Txt>
+        ) : (
+          <>
+            {status !== "resolved" && (
+              <Button
+                title={fixLabels[selectedConflict.fixTarget]}
+                onPress={() => n.navigate(selectedConflict.fixTarget)}
+              />
+            )}
+            <FormPart title="Who will sort it out?">
+              <PeopleChoices
+                people={assignableMembers.map((member) => ({
+                  id: member.userId,
+                  name: member.isCurrentUser ? "Me" : member.displayName || "Caregiver",
+                }))}
+                value={selectedResolution?.assignedTo ?? null}
+                anyone="No one yet"
+                disabled={workflowBusy}
+                onChange={(userId) => void assignSelected(userId)}
+              />
+            </FormPart>
+            {status === "resolved" ? (
+              <LinkButton
+                title="It is not sorted out yet"
+                icon="refresh-outline"
+                disabled={workflowBusy}
+                onPress={() => void reopenSelected()}
+              />
+            ) : (
+              <>
+                <LinkButton
+                  title="It is sorted out"
+                  icon="checkmark"
+                  disabled={workflowBusy}
+                  onPress={() => void resolveSelected()}
+                />
+                <FormPart title="Not now?">
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                    <LinkButton
+                      title="In 2 hours"
+                      icon="time-outline"
+                      disabled={workflowBusy}
+                      onPress={() =>
+                        void snoozeSelected(new Date(Date.now() + 2 * 60 * 60_000))
+                      }
+                    />
+                    <LinkButton
+                      title="Tomorrow, 9:00 AM"
+                      icon="alarm-outline"
+                      disabled={workflowBusy}
+                      onPress={() => void snoozeSelected(tomorrowMorning())}
+                    />
+                  </View>
+                </FormPart>
+              </>
+            )}
+          </>
+        )}
+
+        <GroupTitle>Messages about this</GroupTitle>
+        {selectedComments.length ? (
+          <List>
+            {selectedComments.map((comment) => {
+              const who = comment.authorUserId
+                ? caregiverName(comment.authorUserId)
+                : "Someone who left the team";
+              return (
+                <ListRow
+                  key={comment.id}
+                  left={<Initial name={who} />}
+                  title={comment.body}
+                  detail={`${who} · ${friendlyDateTime(comment.createdAt)}`}
+                />
+              );
+            })}
+          </List>
+        ) : (
+          <Txt>No messages yet.</Txt>
+        )}
+        {!readOnly && (
+          <>
+            <Field
+              label="Write to the care team"
+              value={commentDraft}
+              onChange={setCommentDraft}
+              multiline
+            />
+            <LinkButton
+              title={workflowBusy ? "Saving…" : "Send message"}
+              icon="chatbubble-outline"
+              disabled={workflowBusy || !commentDraft.trim()}
+              onPress={() => void commentSelected()}
+            />
+          </>
+        )}
+        <MoreOptions title="What happened so far">
+          {historyRows(selectedConflict.id)}
+        </MoreOptions>
+      </Page>
+    );
+  }
+
+  function conflictRow(conflict: CoordinationConflict) {
+    const resolution = resolutionsByConflict.get(conflict.id) ?? null;
+    const comments = workflow.comments.filter(
+      (comment) => comment.conflictKey === conflict.id,
+    ).length;
+    return (
+      <ListRow
+        key={conflict.id}
+        left={<RowIcon name={conflictIcon(conflict.kind)} />}
+        title={conflict.title}
+        detail={[
+          conflict.kind === "long_scheduled_day"
+            ? friendlyDay(localDay(new Date(conflict.startsAt)))
+            : friendlyDateTime(conflict.startsAt),
+          resolution?.assignedTo ? coordinationHandlingLabel(resolution, caregiverName) : "",
+          comments ? `${comments} ${comments === 1 ? "message" : "messages"}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        onPress={() => openWorkflow(conflict)}
+      />
+    );
+  }
+
   return (
-    <Page>
-      <Heading
-        eyebrow="NEEDS COORDINATION"
-        title="Make every handoff a little clearer."
-        body="See what needs attention over the next seven days, who's handling it, and what's been resolved."
+    <Page notice={message} onDismissNotice={() => setMessage("")}>
+      <Summary
+        title={
+          !loaded
+            ? "Checking the next 7 days"
+            : actionable.length
+              ? `${actionable.length} ${actionable.length === 1 ? "thing" : "things"} to sort out`
+              : "Nothing to sort out"
+        }
+        alert={
+          urgent.length
+            ? `${urgent.length} ${urgent.length === 1 ? "needs" : "need"} you soon`
+            : undefined
+        }
+        detail="We look for problems in the plan for the next 7 days."
       />
 
-      <Card style={{ backgroundColor: themeBackground("#F6EFFC"), borderColor: themeBorder("#E6D7EF"), gap: 14 }}>
-        <Text style={S.eyebrow}>NEXT 7 DAYS · CARE TEAM OVERVIEW</Text>
-        <Text accessibilityRole="header" style={[S.h2, { fontSize: 22, lineHeight: 30 }]}>
-          {counts.total
-            ? `${counts.total} item${counts.total === 1 ? "" : "s"} need coordination`
-            : "Nothing needs coordination right now"}
-        </Text>
-        <View style={{ flexDirection: "row", alignItems: "stretch" }}>
-          {[
-            { label: "Time-sensitive", value: counts.timeSensitive, icon: "alert-circle-outline" },
-            { label: "To review", value: counts.review, icon: "eye-outline" },
-            { label: "Snoozed", value: snoozed.length, icon: "time-outline" },
-          ].map((item, index) => (
-            <React.Fragment key={item.label}>
-              {index > 0 && <View style={{ width: 1, backgroundColor: themeBackground("#DFD0EA"), marginVertical: 5 }}/>}
-              <View style={{ flex: 1, minWidth: 0, alignItems: "center", gap: 4, paddingHorizontal: 5 }}>
-                <Icon name={item.icon} size={19} color={item.label === "Time-sensitive" && item.value > 0 ? C.rose : C.purple}/>
-                <Text style={{ fontFamily: "Lora_500Medium", color: C.ink, fontSize: 25 }}>{item.value}</Text>
-                <Text style={[S.small, { textAlign: "center", fontSize: 11 }]}>{item.label}</Text>
-              </View>
-            </React.Fragment>
-          ))}
-        </View>
-      </Card>
+      {stale && <StaleNotice busy={loading} onRetry={() => void refresh()} />}
 
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
-
-      {readOnly && (
-        <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-          <Icon name="eye-outline" />
-          <Text style={S.h3}>Viewer access is read-only.</Text>
-          <Txt>
-            You can see who is handling an issue, family comments, and resolution
-            history, but only Owners and Caregivers can change workflow state.
-          </Txt>
-        </Card>
-      )}
-
-      <Section
-        title="Filter inbox"
-        action="Refresh"
-        onPress={() => void refresh()}
-      />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {coordinationConflictKinds.map((kind) => {
-          const selected = filters.includes(kind);
-          return (
-            <Pressable
-              key={kind}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: selected }}
-              onPress={() => toggleFilter(kind)}
-              style={[
-                S.pill,
-                {
-                  minHeight: 40,
-                  justifyContent: "center",
-                  paddingHorizontal: 11,
-                  backgroundColor: selected ? themeAction(C.purple) : C.lavender,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  S.small,
-                  {
-                    color: selected ? C.white : C.deep,
-                    fontFamily: "DMSans_600SemiBold",
-                  },
-                ]}
-              >
-                {coordinationConflictKindLabels[kind]}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {selectedConflict && (
-        <WorkflowPanel
-          conflict={selectedConflict}
-          resolution={selectedResolution}
-          comments={selectedComments}
-          history={selectedHistory}
-          assignableMembers={assignableMembers}
-          caregiverName={caregiverName}
-          readOnly={readOnly}
-          busy={workflowBusy}
-          commentDraft={commentDraft}
-          onCommentDraft={setCommentDraft}
-          onAssign={(userId) => void assignSelected(userId)}
-          onSnooze={(until) => void snoozeSelected(until)}
-          onResolve={() => void resolveSelected()}
-          onReopen={() => void reopenSelected()}
-          onComment={() => void commentSelected()}
-          onClose={() => {
-            setSelectedWorkflowKey(null);
-            setCommentDraft("");
-          }}
-        />
-      )}
-
-      {loading ? (
-        <Card>
-          <ActivityIndicator color={C.purple} />
-          <Txt>Checking the shared care plan and family workflow…</Txt>
-        </Card>
-      ) : !visibleActionable.length && !visibleSnoozed.length ? (
-        <Card style={{ backgroundColor: themeBackground("#EAF4EF") }}>
-          <Icon name="checkmark-circle-outline" size={30} />
-          <Text style={S.h3}>
-            Nothing in the selected filters needs active coordination.
-          </Text>
-          <Txt>
-            This is a planning check, not emergency monitoring. Keep using the
-            care team’s normal communication channels for urgent changes.
-          </Txt>
-        </Card>
+      {!loaded ? (
+        <Loading>Checking the plan…</Loading>
+      ) : !actionable.length ? (
+        <Empty title="Everything looks good." detail="If two things clash, or no one is there for a task, it shows here." />
       ) : (
         <>
-          {timeSensitive.length > 0 && (
+          {urgent.length > 0 && (
             <>
-              <Section title="Time-sensitive" />
-              {timeSensitive.map((conflict) => (
-                <ConflictCard
-                  key={conflict.id}
-                  conflict={conflict}
-                  resolution={resolutionsByConflict.get(conflict.id) ?? null}
-                  caregiverName={caregiverName}
-                  commentCount={
-                    workflow.comments.filter(
-                      (comment) => comment.conflictKey === conflict.id,
-                    ).length
-                  }
-                  readOnly={readOnly}
-                  onManage={() => openWorkflow(conflict)}
-                  onOpenSource={() => openSource(conflict)}
-                />
-              ))}
+              <GroupTitle tone="late">Soon</GroupTitle>
+              <List tone="late">{urgent.map(conflictRow)}</List>
             </>
           )}
+          {later.length > 0 && (
+            <>
+              <GroupTitle>When you have time</GroupTitle>
+              <List>{later.map(conflictRow)}</List>
+            </>
+          )}
+        </>
+      )}
 
-          {review.length > 0 && (
-            <>
-              <Section title="Review when planning" />
-              {review.map((conflict) => (
-                <ConflictCard
-                  key={conflict.id}
-                  conflict={conflict}
-                  resolution={resolutionsByConflict.get(conflict.id) ?? null}
-                  caregiverName={caregiverName}
-                  commentCount={
-                    workflow.comments.filter(
-                      (comment) => comment.conflictKey === conflict.id,
-                    ).length
-                  }
-                  readOnly={readOnly}
-                  onManage={() => openWorkflow(conflict)}
-                  onOpenSource={() => openSource(conflict)}
-                />
-              ))}
-            </>
-          )}
+      {readOnly && <Txt>You can read this. The caregivers sort it out.</Txt>}
 
-          {visibleSnoozed.length > 0 && (
-            <>
-              <Section title="Snoozed" />
-              {visibleSnoozed.map((conflict) => {
-                const resolution =
-                  resolutionsByConflict.get(conflict.id) ?? null;
-                return (
-                  <Card key={conflict.id} style={{ backgroundColor: themeBackground("#F7F2F8") }}>
-                    <View style={S.row}>
-                      <Icon name="time-outline" />
-                      <View style={{ flex: 1, gap: 4 }}>
-                        <Text style={S.h3}>{conflict.title}</Text>
-                        <Txt>
-                          {resolution?.snoozedUntil
-                            ? `Hidden from the active inbox until ${new Date(
-                                resolution.snoozedUntil,
-                              ).toLocaleString()}.`
-                            : "Snoozed"}
-                        </Txt>
-                        <Txt style={S.small}>
-                          {coordinationHandlingLabel(
-                            resolution,
-                            caregiverName,
-                          )}
-                        </Txt>
-                      </View>
-                    </View>
-                    <Button
-                      title={readOnly ? "View coordination" : "Manage or bring back"}
-                      secondary
-                      onPress={() => openWorkflow(conflict)}
-                    />
-                  </Card>
-                );
-              })}
-            </>
-          )}
+      {snoozed.length > 0 && (
+        <>
+          <GroupTitle>Put away for later</GroupTitle>
+          <List>
+            {snoozed.map((conflict) => {
+              const until = resolutionsByConflict.get(conflict.id)?.snoozedUntil;
+              return (
+                <ListRow
+                  key={conflict.id}
+                  left={<RowIcon name="time-outline" />}
+                  title={conflict.title}
+                  detail={until ? `Until ${inSentence(friendlyDateTime(until))}` : undefined}
+                  onPress={() => openWorkflow(conflict)}
+                />
+              );
+            })}
+          </List>
         </>
       )}
 
       {resolvedHistory.length > 0 && (
-        <>
-          <Section title="Resolved recently" />
-          {resolvedHistory.map((resolution) => {
-            const currentConflict =
-              conflictMap.get(resolution.conflictKey) ?? null;
-            const currentComments = workflow.comments.filter(
-              (comment) => comment.conflictKey === resolution.conflictKey,
-            );
-            return (
-              <Card key={resolution.id} style={{ backgroundColor: themeBackground("#F4F1F4") }}>
-                <View style={S.row}>
-                  <Icon name="checkmark-circle-outline" color={C.green} />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={S.h3}>{resolution.conflictTitle}</Text>
-                    <Txt style={S.small}>
-                      Resolved{" "}
-                      {resolution.resolvedAt
-                        ? new Date(resolution.resolvedAt).toLocaleString()
-                        : new Date(resolution.updatedAt).toLocaleString()}
-                      {resolution.resolvedBy
-                        ? ` · by ${caregiverName(resolution.resolvedBy)}`
-                        : ""}
-                    </Txt>
-                    <Txt style={S.small}>
-                      {coordinationHandlingLabel(
-                        resolution,
-                        caregiverName,
-                      )}{" "}
-                      · {currentComments.length} comment
-                      {currentComments.length === 1 ? "" : "s"}
-                    </Txt>
-                    {!currentConflict && (
-                      <Txt style={S.small}>
-                        The source conflict is no longer detected in the current
-                        seven-day care plan.
-                      </Txt>
-                    )}
-                  </View>
-                </View>
-
-                {currentConflict ? (
-                  <Button
-                    title={readOnly ? "View resolution history" : "View or reopen"}
-                    secondary
-                    onPress={() => openWorkflow(currentConflict)}
-                  />
-                ) : (
-                  <HistoryList
-                    history={workflow.history.filter(
-                      (event) => event.conflictKey === resolution.conflictKey,
-                    )}
-                    caregiverName={caregiverName}
-                  />
-                )}
-              </Card>
-            );
-          })}
-        </>
+        <MoreOptions title={`Sorted out (${resolvedHistory.length})`}>
+          <List>
+            {resolvedHistory.map((resolution) => {
+              const current = conflictMap.get(resolution.conflictKey);
+              const expanded = openResolvedId === resolution.id;
+              return (
+                <ListRow
+                  key={resolution.id}
+                  left={<RowIcon name="checkmark" />}
+                  title={current?.title ?? resolution.conflictTitle}
+                  detail={`${
+                    resolution.resolvedBy ? `${caregiverName(resolution.resolvedBy)} · ` : ""
+                  }${friendlyDateTime(resolution.resolvedAt ?? resolution.updatedAt)}`}
+                  expanded={current ? undefined : expanded}
+                  onPress={() =>
+                    current
+                      ? openWorkflow(current)
+                      : setOpenResolvedId(expanded ? null : resolution.id)
+                  }
+                >
+                  {current ? null : historyRows(resolution.conflictKey)}
+                </ListRow>
+              );
+            })}
+          </List>
+        </MoreOptions>
       )}
 
-      <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-        <Icon name="information-circle-outline" />
-        <Text style={S.h3}>How EnVizion decides what appears here</Text>
-        <Txt>
-          Appointment double-booking requires the exact same recorded time.
-          Follow-up collisions use a 60-minute planning window. A long scheduled
-          day flag appears above 12 scheduled hours in one local day. These are
-          coordination heuristics, not clinical, employment, or performance
-          judgments.
-        </Txt>
-        <Txt style={S.small}>
-          Workflow comments can contain sensitive family context. They remain
-          inside this care profile and follow the same shared-care access rules.
-        </Txt>
-      </Card>
+      <List>
+        <ListRow
+          left={<RowIcon name="calendar-outline" />}
+          title="Care calendar"
+          onPress={() => n.navigate("CareCalendar")}
+        />
+      </List>
 
-      <Button
-        title="Open family care calendar"
-        secondary
-        icon="calendar-outline"
-        onPress={() => n.navigate("CareCalendar")}
-      />
+      <Text style={S.small}>
+        This only checks the plan. In an emergency, call your local emergency number.
+      </Text>
     </Page>
   );
 }
