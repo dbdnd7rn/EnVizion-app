@@ -555,8 +555,8 @@ function Composer({
             maxHeight: 110,
             paddingVertical: 13,
             fontFamily: "DMSans_400Regular",
-            fontSize: 14,
-            lineHeight: 20,
+            fontSize: 16, borderRadius: 14,
+            lineHeight: 22,
             color: themeForeground("#171943"),
             textAlignVertical: "center",
           }}

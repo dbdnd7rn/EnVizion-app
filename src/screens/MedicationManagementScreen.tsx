@@ -1235,8 +1235,8 @@ export function MedicationManagementScreen() {
                   paddingHorizontal: 15,
                   paddingTop: 14,
                   fontFamily: "DMSans_400Regular",
-                  fontSize: 14,
-                  lineHeight: 20,
+                  fontSize: 16,
+                  lineHeight: 22,
                   color: C.ink,
                   textAlignVertical: "top",
                 }}

@@ -506,7 +506,7 @@ export function StaffClinicalContentScreen() {
             autoCapitalize="none"
             returnKeyType="search"
             style={{
-              flex: 1, fontFamily: "DMSans_400Regular", fontSize: 13.2,
+              flex: 1, fontFamily: "DMSans_400Regular", fontSize: 16, borderRadius: 14,
               minHeight: 45, color: ink,
             }}
           />
@@ -763,7 +763,7 @@ function EditorGlassField({
           minHeight: multiline ? 112 : 52,
           paddingHorizontal: 14,
           paddingVertical: multiline ? 14 : 12,
-          fontSize: 13.6,
+          fontSize: 16,
           lineHeight: multiline ? 21 : 20,
           fontFamily: "DMSans_400Regular",
         }}
@@ -1168,7 +1168,7 @@ export function ClinicalContentEditorScreen({
             </Text>
             <TextInput accessibilityLabel="Lesson text from review" value={paste} multiline maxLength={60001} autoCorrect={false}
               onChangeText={(value) => { setPaste(value); setPasteError(""); }}
-              style={{ minHeight: 95, maxHeight: 180, padding: 12, color: ink, borderColor: muted, borderWidth: 1, borderRadius: 14 }}/>
+              style={{ fontSize: 16, minHeight: 95, maxHeight: 180, padding: 12, color: ink, borderColor: muted, borderWidth: 1, borderRadius: 14 }}/>
             {!!pasteError && <Text accessibilityRole="alert" style={{ color: ink }}>{pasteError}</Text>}
             <Button title="Stage sections for editing" disabled={!paste.trim()} onPress={() => {
               try {

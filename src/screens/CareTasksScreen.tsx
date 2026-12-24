@@ -1224,7 +1224,7 @@ export function CareTasksScreen() {
             style={{
               flex: 1,
               fontFamily: "DMSans_400Regular",
-              fontSize: 16,
+              fontSize: 16, borderRadius: 14,
               color: C.ink,
               backgroundColor: themeBackground("transparent"),
             }}

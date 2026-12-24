@@ -103,7 +103,8 @@ export const S = themedStyles(StyleSheet.create({
     borderColor: themeBorder("#E6DCE9"),
     borderRadius: 20,
     padding: 15,
-    fontSize: 15,
+    // iPhone browsers zoom the whole page into any field smaller than 16.
+    fontSize: 16,
     fontFamily: "DMSans_400Regular",
     color: C.ink,
     backgroundColor: themeBackground(C.white),

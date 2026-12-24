@@ -60,6 +60,9 @@ const preloadFonts = fs.readdirSync(path.join(dist, "assets"), { recursive: true
 const webAppHead = [
   ...preloadFonts,
   '<!-- EnVizion Life iPhone Home Screen web app -->',
+  // Fields show focus in the brand purple, following their own rounded corners. :where() keeps
+  // this below any style a screen sets itself.
+  '<style>:where(input,textarea,select):where(:focus){outline:2px solid #8A4FB0;outline-offset:-1px}</style>',
   '<link rel="manifest" href="/manifest.webmanifest" />',
   '<link rel="apple-touch-icon" href="/icons/envizion-app-icon.png" />',
   '<link rel="icon" type="image/png" href="/icons/envizion-app-icon.png" />',
