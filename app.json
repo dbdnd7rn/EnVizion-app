@@ -2,7 +2,7 @@
   "expo": {
     "name": "EnVizion Life",
     "slug": "envizion-life",
-    "version": "0.1.4",
+    "version": "0.1.7",
     "icon": "./assets/envizion-app-icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.envizionlife.caregiver",
-      "versionCode": 8,
+      "versionCode": 12,
       "softwareKeyboardLayoutMode": "resize",
       "icon": "./assets/envizion-app-icon.png",
       "adaptiveIcon": {
