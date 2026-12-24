@@ -56,6 +56,10 @@ test("condition guides use two stages and scoped persistent observation APIs", (
   // Built-in education never replaces a published guide or wears its review badge.
   assert.match(guide,/const builtIn = guide \? \[\] : learnStepSections\(g\.id\)/);
   assert.match(guide,/const reviewed = !!guide && \(/);
+  // The last lesson is the last part, with sources tucked into one row.
+  assert.match(guide,/const lastPart = current >= parts\.length - 1/);
+  assert.doesNotMatch(guide,/parts\.length \+ 1/);
+  assert.match(guide,/<MoreOptions title="Read from trusted sources"/);
   assert.match(guide,/general education based on trusted health organizations/);
   assert.match(guide,/!!guide && <MoreOptions title="Save or print this guide"/);
   assert.match(guide,/unsaved \? "Skip without saving" : "Finish"/);
