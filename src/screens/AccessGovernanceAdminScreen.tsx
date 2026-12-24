@@ -388,6 +388,7 @@ export function AccessGovernanceAdminScreen() {
           placeholderTextColor={themeForeground("#918897")}
           autoCapitalize="none"
           style={{
+            fontSize: 16,
             minHeight: 46,
             borderRadius: 16,
             borderWidth: 1,

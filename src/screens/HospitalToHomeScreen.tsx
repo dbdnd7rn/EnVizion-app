@@ -453,8 +453,8 @@ function GlassField({
             paddingTop: multiline ? 14 : 0,
             paddingBottom: multiline ? 14 : 0,
             fontFamily: "DMSans_400Regular",
-            fontSize: 14,
-            lineHeight: 20,
+            fontSize: 16,
+            lineHeight: 22,
             color: NAVY,
             textAlignVertical: multiline ? "top" : "center",
           }}

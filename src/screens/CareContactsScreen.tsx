@@ -801,7 +801,7 @@ export function CareContactsScreen() {
             style={{
               flex: 1,
               fontFamily: "DMSans_400Regular",
-              fontSize: 14,
+              fontSize: 16, borderRadius: 14,
               color: C.ink,
             }}
           />

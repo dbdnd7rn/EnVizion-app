@@ -73,7 +73,7 @@ function Editable({ label, value, onChange, multiline = false }: {
           paddingHorizontal: 13, paddingVertical: 12,
           minHeight: multiline ? 100 : 46, color: themeForeground(INK),
           textAlignVertical: multiline ? "top" : "center",
-          fontFamily: "DMSans_400Regular", fontSize: 14,
+          fontFamily: "DMSans_400Regular", fontSize: 16,
           backgroundColor: themeBackground("#FFFFFF"),
         }}/>
     </View>
@@ -573,7 +573,7 @@ export function EnVizionAIScreen() {
               borderWidth: 1, borderColor: themeBorder("#E0D3EA"),
               borderRadius: 22, paddingHorizontal: 15, paddingVertical: 13,
               color: themeForeground(INK), fontFamily: "DMSans_400Regular",
-              fontSize: 14, lineHeight: 20, backgroundColor: themeBackground("#FFFFFF"),
+              fontSize: 16, lineHeight: 22, backgroundColor: themeBackground("#FFFFFF"),
             }}/>
           <Pressable accessibilityRole="button" accessibilityLabel="Send to EnVizion AI"
             disabled={busy || !draftText.trim()}

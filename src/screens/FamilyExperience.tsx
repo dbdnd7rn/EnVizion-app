@@ -414,7 +414,7 @@ export function FamilyHelpScreen(){
         onChangeText={setNote} placeholder="For example, I can drive on Monday."
         maxLength={500} multiline textAlignVertical="top"
         placeholderTextColor={themeForeground("#91849D")}
-        style={{minHeight:105,borderRadius:20,borderWidth:1,padding:14,
+        style={{fontSize: 16, minHeight:105,borderRadius:20,borderWidth:1,padding:14,
           borderColor:themeBorder("#E7DCEF"),color:C.ink,
           backgroundColor:themeBackground("#FFFEFF"),fontFamily:TEXT}}/>
       <Text style={[S.small,{textAlign:"right"}]}>{note.length}/500</Text>

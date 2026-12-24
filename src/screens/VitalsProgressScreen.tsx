@@ -191,7 +191,7 @@ export function VitalsProgressScreen() {
           <View key={field.label} style={{ flex: 1, gap: 6 }}>
             <Text style={[S.small,{ color: themeForeground("#7A6391") }]}>{field.label}</Text>
             <TextInput value={field.value} onChangeText={field.change} placeholder="YYYY-MM-DD" accessibilityLabel={field.label} autoCapitalize="none"
-              style={{ borderWidth: 1, borderColor: themeBorder("#D8C8E8"), borderRadius: 16, minHeight: 45,
+              style={{ fontSize: 16, borderWidth: 1, borderColor: themeBorder("#D8C8E8"), borderRadius: 16, minHeight: 45,
                 backgroundColor: themeBackground("#FFFFFF"), paddingHorizontal: 10, color: themeForeground("#241E3C") }} />
           </View>
         ))}
