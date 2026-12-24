@@ -557,7 +557,7 @@ export function CareAccessRecertificationScreen() {
                   style={{
                     borderRadius: 17,
                     backgroundColor:
-                      decision === "revoke" ? "#FFF1EC" : "#EDF7F1",
+                      decision === "revoke" ? themeBackground("#FFF1EC") : themeBackground("#EDF7F1"),
                     padding: 13,
                     gap: 5,
                   }}
