@@ -371,13 +371,13 @@ function SignArt({ letter, index, f }: { letter: string; index: number; f: Fill 
   return <><Person {...who} x={118} y={114} s={1.18} face="concern" /><Bubble x={168} y={34} w={98} h={58} fill="#FFFFFF"><Path d="M184 62 q5 -14 11 0 t9 4 t13 -9 t10 6 t15 -4" fill="none" stroke={paints.rose[1]} strokeWidth={5.5} strokeLinecap="round" strokeLinejoin="round" /></Bubble></>;
 }
 
-function Stage({ tint, accent, height, cover, children }: { tint: string; accent: string; height: number; cover?: boolean; children: (fill: Fill) => React.ReactNode }) {
+function Stage({ tint, accent, height, narrow, children }: { tint: string; accent: string; height: number; /** Keep only the middle in view, so the drawing stays large in a small tile and whole in a wide one. */ narrow?: boolean; children: (fill: Fill) => React.ReactNode }) {
   const uid = "ls" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const fill: Fill = (paint) => `url(#${uid}${paint})`;
   return (
     <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none"
       style={{ height, borderRadius: 24, overflow: "hidden", alignItems: "center", backgroundColor: themeSurface(tint) }}>
-      <Svg width="100%" height={height} viewBox="0 0 320 180" preserveAspectRatio={cover ? "xMidYMax slice" : "xMidYMax meet"}>
+      <Svg width="100%" height={height} viewBox={narrow ? "60 0 200 180" : "0 0 320 180"} preserveAspectRatio="xMidYMax meet">
         <Defs>
           {(Object.keys(paints) as Paint[]).map((paint) => (
             <RadialGradient key={paint} id={uid + paint} cx="34%" cy="26%" r="85%" fx="34%" fy="26%">
@@ -423,7 +423,7 @@ const doctors: Pick<PersonProps, "skin" | "style" | "hair">[] = [
 export function DoctorStage({ index, tint, accent, height, clipboard }: { index: number; tint: string; accent: string; height: number; clipboard?: boolean }) {
   const shirts: Paint[] = ["purple", "rose", "purple", "gold", "purple", "green", "blue", "gold"];
   return (
-    <Stage tint={tint} accent={accent} height={height} cover>
+    <Stage tint={tint} accent={accent} height={height} narrow>
       {(f) => <>
         <Person f={f} x={146} y={98} s={1.18} shirt={shirts[index] ?? "purple"} {...(doctors[index] ?? doctors[0])} />
         <Path d="M96 186 C94 140 112 118 132 113 L146 150 L160 113 C180 118 198 140 196 186 H150 L146 160 L142 186 Z" fill="#FFFFFF" stroke="#E3D5F0" strokeWidth={2} strokeLinejoin="round" />
