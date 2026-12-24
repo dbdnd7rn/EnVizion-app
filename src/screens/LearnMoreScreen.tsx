@@ -3,14 +3,14 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStack } from "../navigation";
 import { loadPublishedGuides, type ClinicalContentRecord } from "../clinicalContent";
-import { everydayTopics, featuredGuides } from "../learnPresentation";
+import { everydayTopics } from "../learnPresentation";
 import { everydayLessons, noticing } from "../lessons/everydayLessons";
 import { Button, C, Card, Icon, Page, Row, S, Txt } from "../ui";
 import { ChoiceRow, EmergencyLink } from "../components/LearnSteps";
 import { themeBackground, themeBorder, themeIconSurface } from "../themeColors";
 import { useNav } from "./MainScreens";
 
-/** Everything in Learn that is not a condition: everyday topics, specialists, references and visit support. */
+/** Only what the main Learn page does not already offer: everyday topics, specialists, references and visit support. */
 export function LearnMoreScreen({ route }: NativeStackScreenProps<RootStack, "LearnMore">) {
   const n = useNav();
   const [guides, setGuides] = useState<ClinicalContentRecord[]>([]);
@@ -65,13 +65,10 @@ export function LearnMoreScreen({ route }: NativeStackScreenProps<RootStack, "Le
     );
   }
 
-  const featured = featuredGuides(guides);
   const caregiverGuides = guides.filter((guide) => guide.category !== "Condition guide").length;
   return (
     <Page>
       <Title>More topics</Title>
-      {!!featured.beFast && <Row title="Spot a stroke: B.E. F.A.S.T." subtitle="Interactive guide" icon="flash-outline" onPress={() => n.navigate("Guide", { id: featured.beFast!.id, step: "Learn" })} />}
-      {!!featured.zones && <Row title="Green, yellow and red zones" subtitle={featured.zones.title} icon="color-filter-outline" onPress={() => n.navigate("Guide", { id: featured.zones!.id, step: "Learn" })} />}
       <Text accessibilityRole="header" style={[S.h3, { fontSize: 17 }]}>Everyday care</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
         {everydayTopics.map((topic) => (
@@ -91,7 +88,6 @@ export function LearnMoreScreen({ route }: NativeStackScreenProps<RootStack, "Le
         <ChoiceRow title="Your care team" hint="What each doctor does" divider={caregiverGuides > 0} onPress={() => n.navigate("Specialists")} />
         <ChoiceRow title="Get ready for a visit" hint="Doctor Visit Companion" divider onPress={() => n.navigate("DoctorVisitCompanion")} />
         <ChoiceRow title="Trusted websites" hint="Printable sheets and health websites" divider onPress={() => n.navigate("Resources")} />
-        <ChoiceRow title="Ask EnVizion AI" hint="Ask a question in your own words" divider onPress={() => n.navigate("Assistant", { learningPrompt: "Choose a topic" })} />
       </Card>
     </Page>
   );

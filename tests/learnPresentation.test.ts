@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import {
-  actionZones, areaConditions, beFastSigns, everydayTopics, learningLayout, learningParts, splitPoints, featuredGuides,
+  actionZones, areaConditions, beFastSigns, everydayTopics, learningLayout, learningParts, splitPoints,
   learnCategories, learnCategory, assistantPromptsFor, categoryForGuide, conditionShortName,
 } from "../src/learnPresentation.ts";
 import { focusAreas } from "../src/conditionJourney.ts";
@@ -40,16 +40,6 @@ test("layout keeps every published section exactly once", () => {
   assert.equal(layout.zones.length, 2);
   assert.deepEqual(layout.cards.map((c) => c.title), ["Overview", "Questions to ask"]);
   assert.deepEqual(splitPoints("• One\n- Two\n\nThree"), ["One", "Two", "Three"]);
-});
-
-test("featured guides only use published records supplied", () => {
-  const guides = [
-    { id: "copd", title: "Living with COPD", category: "Condition guide", sections: [s("Green zone"), s("Red zone")] },
-    { id: "stroke", title: "Stroke", category: "Condition guide", sections: [s("Overview")] },
-    { id: "rights", title: "Your voice matters", category: "Patient rights", sections: [] },
-  ];
-  assert.equal(featuredGuides(guides).zones?.id, "copd");
-  assert.equal(featuredGuides(guides).beFast, undefined);
 });
 
 test("a guide is read one part at a time, in published order, with nothing lost", () => {
@@ -153,10 +143,14 @@ test("the guide moves Learn, Track, Finish as separate screens with emergency he
 
 test("everyday topics and support stay reachable under More topics", () => {
   assert.deepEqual(everydayTopics.map((topic) => topic.title), ["Medications", "Symptoms", "Home care", "Appointments"]);
-  for (const route of ["Specialists", "DoctorVisitCompanion", "Resources", "Assistant"]) {
+  for (const route of ["Specialists", "DoctorVisitCompanion", "Resources"]) {
     assert.ok(more.includes('n.navigate("' + route + '"'), route);
   }
   for (const topic of everydayTopics) assert.ok(app.includes('name="' + topic.route + '"'), topic.route);
+  // Conditions and the assistant already have their own buttons on the main Learn page.
+  const menu = more.slice(more.indexOf("<Title>More topics</Title>"));
+  assert.doesNotMatch(menu, /n\.navigate\("(Guide|LearnCategory|Assistant|Emergency)"/);
+  assert.match(library, /<TutorEntry onPress=\{\(\) => n\.navigate\("Assistant"/);
 });
 
 test("every font the app asks for is loaded", () => {
