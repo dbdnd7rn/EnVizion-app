@@ -1,4 +1,4 @@
-import { themeAction, themeBackground, themeBorder, themeSurface } from "../themeColors";
+import { themeAction, themeBackground, themeBorder, themeSurface, themeForeground } from "../themeColors";
 import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import {
@@ -165,7 +165,7 @@ export function CareTeamAccessReportScreen() {
       <Card style={{ backgroundColor: themeAction(C.deep), borderWidth: 0, gap: 12 }}>
         <View style={S.between}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[S.eyebrow, { color: "#DECBE5" }]}>
+            <Text style={[S.eyebrow, { color: themeForeground("#DECBE5") }]}>
               {state.careRecipientName || "CARE PROFILE"}
             </Text>
             <Text style={[S.h2, { color: C.white }]}>
@@ -186,7 +186,7 @@ export function CareTeamAccessReportScreen() {
           </View>
         </View>
 
-        <Txt style={{ color: "#EADFED" }}>
+        <Txt style={{ color: themeForeground("#EADFED") }}>
           Medications, diagnoses, observations, visit notes, Care Vault
           documents and other clinical details are intentionally excluded.
         </Txt>
@@ -208,7 +208,7 @@ export function CareTeamAccessReportScreen() {
             gap: 10,
           }}
         >
-          <Icon name="shield-outline" size={28} color="#A65C3D" />
+          <Icon name="shield-outline" size={28} color={themeForeground("#A65C3D")} />
           <Text style={S.h2}>Primary Advocate access required</Text>
           <Txt>
             Full care-team accountability reports can contain information about

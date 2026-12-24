@@ -29,14 +29,14 @@ function severityStyle(severity: CareTeamSecurityFinding["severity"]) {
     return {
       label: "Critical",
       background: "#FBE8E3",
-      color: "#B4472D",
+      color: themeForeground("#B4472D"),
     };
   }
   if (severity === "warning") {
     return {
       label: "Warning",
       background: "#FFF3DE",
-      color: "#93631D",
+      color: themeForeground("#93631D"),
     };
   }
   return {
@@ -51,7 +51,7 @@ function optionTone(option: CareTeamSecurityRemediationOption) {
     ? {
         background: "#FFF6F2",
         border: "#EAC8B8",
-        color: "#A75538",
+        color: themeForeground("#A75538"),
         icon: "warning-outline",
       }
     : {
@@ -229,7 +229,7 @@ export function CareTeamSecurityRemediationScreen() {
       >
         <View style={S.between}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[S.eyebrow, { color: "#DECBE5" }]}>
+            <Text style={[S.eyebrow, { color: themeForeground("#DECBE5") }]}>
               SAFE CHANGE CONTROL
             </Text>
             <Text style={[S.h2, { color: C.white }]}>
@@ -249,7 +249,7 @@ export function CareTeamSecurityRemediationScreen() {
             <Icon name="lock-closed-outline" size={24} color="#F2E4F6" />
           </View>
         </View>
-        <Txt style={{ color: "#EADFED" }}>
+        <Txt style={{ color: themeForeground("#EADFED") }}>
           Each remediation is generated from the current server state. If
           access changes after preview, EnVizion blocks the confirmation and
           requires a fresh review.
@@ -451,7 +451,7 @@ export function CareTeamSecurityRemediationScreen() {
                   style={{
                     borderRadius: 17,
                     borderWidth: 1,
-                    borderColor: confirmed ? C.purple : "#DCCFDF",
+                    borderColor: confirmed ? C.purple : themeBorder("#DCCFDF"),
                     backgroundColor: themeBackground(confirmed ? "#F3EAF7" : C.white),
                     padding: 13,
                     flexDirection: "row",
@@ -466,7 +466,7 @@ export function CareTeamSecurityRemediationScreen() {
                         : "square-outline"
                     }
                     size={22}
-                    color={confirmed ? C.purple : "#746C78"}
+                    color={confirmed ? C.purple : themeForeground("#746C78")}
                   />
                   <View style={{ flex: 1, gap: 3 }}>
                     <Text style={S.h3}>I reviewed this before-and-after change</Text>

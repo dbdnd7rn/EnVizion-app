@@ -52,15 +52,15 @@ function bucketLabel(bucket: AccessReviewBucket) {
 
 function bucketTone(bucket: AccessReviewBucket) {
   if (bucket === "overdue_14") {
-    return { background: "#FBE8E3", color: "#B4472D" };
+    return { background: "#FBE8E3", color: themeForeground("#B4472D") };
   }
   if (bucket === "overdue_7" || bucket === "due") {
-    return { background: "#FFF3DE", color: "#93631D" };
+    return { background: "#FFF3DE", color: themeForeground("#93631D") };
   }
   if (bucket === "upcoming_7") {
     return { background: "#F1E8F5", color: C.purple };
   }
-  return { background: "#F4F1F5", color: "#746C78" };
+  return { background: "#F4F1F5", color: themeForeground("#746C78") };
 }
 
 function decisionLabel(
@@ -81,7 +81,7 @@ function statusPresentation(
       body: "At least one 90-day access review is severely overdue or an active access record is missing an open recertification.",
       icon: "alert-circle-outline",
       background: "#FFF1EC",
-      color: "#B4472D",
+      color: themeForeground("#B4472D"),
     };
   }
   if (status === "attention") {
@@ -90,7 +90,7 @@ function statusPresentation(
       body: "One or more access reviews are due or overdue and need Primary Advocate sign-off.",
       icon: "warning-outline",
       background: "#FFF7E8",
-      color: "#93631D",
+      color: themeForeground("#93631D"),
     };
   }
   if (status === "review") {
@@ -355,7 +355,7 @@ export function AccessGovernanceAdminScreen() {
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              style={[S.small, { color: String(color), textAlign: "center" }]}
+              style={[S.small, { color: themeForeground(String(color)), textAlign: "center" }]}
             >
               {String(label)}
             </Text>

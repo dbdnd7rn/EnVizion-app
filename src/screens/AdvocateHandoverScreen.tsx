@@ -118,7 +118,7 @@ function PillButton({
         alignItems: "center", justifyContent: "center",
         flexDirection: "row", gap: 10,
         overflow: "hidden",
-        borderWidth: 1, borderColor: secondary ? themeBorder("#FFFFFF") : "#9253CC",
+        borderWidth: 1, borderColor: secondary ? themeBorder("#FFFFFF") : themeBorder("#9253CC"),
         backgroundColor: secondary ? themeBackground("#EBE1FA") : "#7136AE",
         opacity: disabled ? 0.45 : pressed ? 0.76 : 1,
         shadowColor: secondary ? "#BAA4D0" : "#6B33A4",
@@ -139,8 +139,8 @@ function PillButton({
           <Rect width="340" height="54" fill="url(#handoverButton)" />
         </Svg>
       )}
-      <Icon name={icon} size={19} color={secondary ? PURPLE : "#FFFFFF"} />
-      <Text style={{ color: secondary ? PURPLE : "#FFFFFF",
+      <Icon name={icon} size={19} color={secondary ? themeForeground(PURPLE) : "#FFFFFF"} />
+      <Text style={{ color: secondary ? themeForeground(PURPLE) : "#FFFFFF",
         fontFamily: BOLD, fontSize: 13.5 }}>{title}</Text>
     </Pressable>
   );
@@ -537,7 +537,7 @@ function HandoverContent({ recipientId }: { recipientId: string }) {
             {(preview || decision) && (
               <View style={{ gap: 12 }}>
                 <BlockTitle>{actionTitle}</BlockTitle>
-                <Glass tint="#E8DBFA" style={{ borderColor: "#C4ABE1" }}>
+                <Glass tint="#E8DBFA" style={{ borderColor: themeBorder("#C4ABE1") }}>
                   {(preview || decision?.action === "accept") ? (
                     <>
                       <Text style={{ color: themeForeground(PURPLE), fontFamily: BOLD, fontSize: 10.5,

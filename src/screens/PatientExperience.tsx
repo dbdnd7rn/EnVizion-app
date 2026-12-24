@@ -1,3 +1,4 @@
+import { activeAppearance } from "../themeColors";
 import React, { useCallback, useMemo, useState } from "react";
 import { FadeIn as PatientReveal } from "../navigationMotion";
 import {
@@ -14,7 +15,7 @@ import { chatPeople, type ChatPerson } from "../careChat";
 import { supabase } from "../supabase";
 import { ProfileAvatar, useProfileAvatar } from "../profileAvatar";
 import { AccountCareAccessPanel } from "./FamilyProfileScreen";
-import { themeBackground, themeBorder, themeForeground, themeShadow, themeTint, artworkColor } from "../themeColors";
+import { themeBackground, themeBorder, themeForeground, themeShadow, themeTint, artworkColor, artworkBackdrop } from "../themeColors";
 import { Brand, C, Icon, Page } from "../ui";
 import { NotificationBell } from "../notifications";
 import { useNav } from "./MainScreens";
@@ -111,7 +112,7 @@ function PatientTile({ icon, title, detail, onPress, accent = "#F2E8FA" }: {
       overflow: "hidden", opacity: pressed ? 0.72 : 1,
     })}>
     <Svg width={95} height={92} viewBox="0 0 95 92" style={{
-      position: "absolute", top: -16, right: -19, opacity: 0.62,
+      position: "absolute", top: -16, right: -19, opacity: activeAppearance() === "dark" ? 0.16 : 0.62,
     }} pointerEvents="none">
       <Circle cx={61} cy={31} r={36} fill={artworkColor(accent)}/>
       <Circle cx={61} cy={31} r={23} stroke={artworkColor("#CBA5E1")} strokeWidth={2.5} fill="none"/>
@@ -658,8 +659,8 @@ export function PatientTeamScreen() {
       })}>
       <Svg width={99} height={105} viewBox="0 0 99 105" pointerEvents="none"
         style={{ position: "absolute", right: -14, top: -14, opacity: 0.7 }}>
-        <Circle cx={64} cy={37} r={47} fill={artworkColor("#E4CDF3")}/>
-        <Circle cx={64} cy={37} r={30} stroke={artworkColor("#BB94D6")} strokeWidth={2} fill="none"/>
+        <Circle cx={64} cy={37} r={47} fill={artworkBackdrop("#E4CDF3", "#4A3A63")}/>
+        <Circle cx={64} cy={37} r={30} stroke={artworkBackdrop("#BB94D6", "#7D62A0")} strokeWidth={2} fill="none"/>
       </Svg>
       <View style={{ width: 55, height: 55, borderRadius: 20,
         backgroundColor: themeBackground("#E0C9F0"), alignItems: "center", justifyContent: "center" }}>

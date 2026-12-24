@@ -79,7 +79,7 @@ function Button({ title, onPress, secondary = false, icon, disabled = false }: {
   return <Pressable accessibilityRole="button" accessibilityLabel={title}
     accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => ({ borderRadius: 30, minHeight: 53,
-      borderColor: secondary ? "#E2CDF7" : "#9D65D4", borderWidth: 1,
+      borderColor: secondary ? themeBorder("#E2CDF7") : themeBorder("#9D65D4"), borderWidth: 1,
       backgroundColor: secondary ? themeBackground("#F0E8FB") : PURPLE,
       alignItems: "center", justifyContent: "center",
       flexDirection: "row", gap: 9, overflow: "hidden",
@@ -94,16 +94,16 @@ function Button({ title, onPress, secondary = false, icon, disabled = false }: {
       </LinearGradient></Defs>
       <Rect width="320" height="53" fill="url(#reviewAction)"/>
     </Svg>}
-    {icon && <Icon name={icon} color={secondary ? PURPLE : "#FFFFFF"} size={20}/>}
+    {icon && <Icon name={icon} color={secondary ? themeForeground(PURPLE) : "#FFFFFF"} size={20}/>}
     <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 14,
-      color: secondary ? PURPLE : "#FFFFFF" }}>{title}</Text>
+      color: secondary ? themeForeground(PURPLE) : "#FFFFFF" }}>{title}</Text>
   </Pressable>;
 }
 function IconTile({ icon, green = false }: { icon: string; green?: boolean }) {
   return <View style={{ width: 50, height: 50, borderRadius: 20,
     backgroundColor: themeBackground(green ? "#E8F6EE" : "#F0E7FC"),
     justifyContent: "center", alignItems: "center" }}>
-    <Icon name={icon} color={green ? "#229870" : PURPLE} size={25}/>
+    <Icon name={icon} color={green ? themeForeground("#229870") : themeForeground(PURPLE)} size={25}/>
   </View>;
 }
 function GlassCalendar() {
@@ -183,7 +183,7 @@ function decisionPresentation(
     title: "Revoke access",
     icon: "remove-circle-outline",
     background: "#FFF1EC",
-    color: "#B24B2E",
+    color: themeForeground("#B24B2E"),
     body: "End this person’s access to the care space.",
   };
 }
@@ -436,7 +436,7 @@ export function CareAccessRecertificationScreen() {
             style={{
               gap: 10,
               borderColor:
-                selectedId === item.id ? C.purple : "#E3D9E6",
+                selectedId === item.id ? C.purple : themeBorder("#E3D9E6"),
             }}
           >
             <View style={S.between}>
@@ -451,7 +451,7 @@ export function CareAccessRecertificationScreen() {
                   style={[
                     S.small,
                     {
-                      color: "#93631D",
+                      color: themeForeground("#93631D"),
                       fontFamily: "DMSans_600SemiBold",
                     },
                   ]}
@@ -511,7 +511,7 @@ export function CareAccessRecertificationScreen() {
                       borderWidth: 1,
                       borderColor: selectedDecision
                         ? C.purple
-                        : "#DED3E1",
+                        : themeBorder("#DED3E1"),
                       backgroundColor: selectedDecision
                         ? presentation.background
                         : C.white,
@@ -557,7 +557,7 @@ export function CareAccessRecertificationScreen() {
                   style={{
                     borderRadius: 17,
                     backgroundColor:
-                      decision === "revoke" ? "#FFF1EC" : "#EDF7F1",
+                      decision === "revoke" ? themeBackground("#FFF1EC") : themeBackground("#EDF7F1"),
                     padding: 13,
                     gap: 5,
                   }}
@@ -579,7 +579,7 @@ export function CareAccessRecertificationScreen() {
                   style={{
                     borderRadius: 17,
                     borderWidth: 1,
-                    borderColor: confirmed ? C.purple : "#DCCFDF",
+                    borderColor: confirmed ? C.purple : themeBorder("#DCCFDF"),
                     backgroundColor: themeBackground(confirmed ? "#F3EAF7" : C.white),
                     padding: 13,
                     flexDirection: "row",
@@ -590,7 +590,7 @@ export function CareAccessRecertificationScreen() {
                   <Icon
                     name={confirmed ? "checkbox-outline" : "square-outline"}
                     size={22}
-                    color={confirmed ? C.purple : "#746C78"}
+                    color={confirmed ? C.purple : themeForeground("#746C78")}
                   />
                   <View style={{ flex: 1, gap: 3 }}>
                     <Text style={S.h3}>I reviewed this person’s access</Text>

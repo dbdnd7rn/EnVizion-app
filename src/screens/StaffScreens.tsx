@@ -957,7 +957,7 @@ export function StaffSupportThreadScreen({
               <Text
                 style={[
                   S.eyebrow,
-                  { color: staff ? "#E5C8ED" : C.purple },
+                  { color: staff ? themeForeground("#E5C8ED") : C.purple },
                 ]}
               >
                 {staff ? "ENVIZION STAFF" : request.caregiverName}
@@ -968,7 +968,7 @@ export function StaffSupportThreadScreen({
               <Text
                 style={[
                   S.small,
-                  { color: staff ? "#DDCAE5" : C.muted },
+                  { color: staff ? themeForeground("#DDCAE5") : C.muted },
                 ]}
               >
                 {new Date(item.createdAt).toLocaleString()}

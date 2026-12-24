@@ -500,7 +500,7 @@ export function CareDocumentsScreen() {
         )}
       </View>
 
-      <Card style={{ backgroundColor: C.deep, borderWidth: 0 }}>
+      <Card style={{ backgroundColor: themeAction(C.deep), borderWidth: 0 }}>
         <Text style={[S.eyebrow, { color: themeForeground("#E5C8ED") }]}>ACTIVE CARE PROFILE</Text>
         <Text style={[S.h2, { color: C.white }]}>
           {state.careRecipientName || "Care profile"}
@@ -636,7 +636,7 @@ export function CareDocumentsScreen() {
                       minHeight: 42,
                       borderRadius: 21,
                       paddingHorizontal: 10,
-                      backgroundColor: uploadBiometric ? themeAction(C.purple) : "#E6E0E8",
+                      backgroundColor: uploadBiometric ? themeAction(C.purple) : themeSurface("#E6E0E8"),
                       alignItems: "center",
                       justifyContent: "center",
                       opacity: pressed ? 0.7 : 1,

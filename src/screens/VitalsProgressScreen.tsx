@@ -41,7 +41,7 @@ function MeasureChart({
     const fahrenheit = recordedUnit === "F" ? raw : (raw * 9 / 5 + 32);
     return [{ entry, a: temperatureUnit === "F" ? fahrenheit : (fahrenheit - 32) * 5 / 9, b: null }];
   });
-  const colors = metric === "bp" ? ["#77389D", "#DE699E"] : metric === "pulse" ? ["#7A42B6"] : ["#4384BA"];
+  const colors = (metric === "bp" ? ["#77389D", "#DE699E"] : metric === "pulse" ? ["#7A42B6"] : ["#4384BA"]).map(themeForeground);
   const values = selected.flatMap((item) => item.b === null ? [item.a] : [item.a, item.b]);
   const min = Math.min(...values), max = Math.max(...values);
   const margin = Math.max(2, (max - min) * .17);

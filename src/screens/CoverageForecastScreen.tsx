@@ -1,4 +1,4 @@
-import { themeForeground, themeSurface } from "../themeColors";
+import { themeForeground, themeSurface, themeAction } from "../themeColors";
 import { themeBackground } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
@@ -426,7 +426,7 @@ export function CoverageForecastScreen({ navigation }: Props) {
         </Card>
       )}
 
-      <Card style={{ backgroundColor: C.deep, borderWidth: 0 }}>
+      <Card style={{ backgroundColor: themeAction(C.deep), borderWidth: 0 }}>
         <View style={S.row}>
           <Icon name="telescope-outline" color={themeForeground("#E5C8ED")} size={27} />
           <View style={{ flex: 1, gap: 4 }}>

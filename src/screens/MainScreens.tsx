@@ -549,10 +549,10 @@ export function HomeScreen() {
                   borderWidth: 1,
                   borderColor:
                     recertificationAttention.overdue14 > 0
-                      ? "#E9BFB2"
+                      ? themeBorder("#E9BFB2")
                       : recertificationAttention.due > 0
-                        ? "#E4D3B1"
-                        : "#D9D1E4",
+                        ? themeBorder("#E4D3B1")
+                        : themeBorder("#D9D1E4"),
                   backgroundColor: themeSurface(
                     recertificationAttention.overdue14 > 0
                       ? "#FFF5F1"
@@ -593,9 +593,9 @@ export function HomeScreen() {
                     size={22}
                     color={
                       recertificationAttention.overdue14 > 0
-                        ? "#B55235"
+                        ? themeForeground("#B55235")
                         : recertificationAttention.due > 0
-                          ? "#906622"
+                          ? themeForeground("#906622")
                           : C.purple
                     }
                   />
@@ -608,9 +608,9 @@ export function HomeScreen() {
                       {
                         color:
                           recertificationAttention.overdue14 > 0
-                            ? "#A44E36"
+                            ? themeForeground("#A44E36")
                             : recertificationAttention.due > 0
-                              ? "#8A6530"
+                              ? themeForeground("#8A6530")
                               : C.purple,
                       },
                     ]}
@@ -649,8 +649,8 @@ export function HomeScreen() {
                   borderRadius: 22,
                   borderWidth: 1,
                   borderColor: invitationAttention.expired
-                    ? "#F2C7B7"
-                    : "#E3D2B8",
+                    ? themeBorder("#F2C7B7")
+                    : themeBorder("#E3D2B8"),
                   backgroundColor: themeSurface(invitationAttention.expired
                     ? "#FFF7F2"
                     : "#FFFAF1"),
@@ -681,7 +681,7 @@ export function HomeScreen() {
                         : "time-outline"
                     }
                     size={22}
-                    color={invitationAttention.expired ? "#B95734" : "#946B24"}
+                    color={invitationAttention.expired ? themeForeground("#B95734") : themeForeground("#946B24")}
                   />
                 </View>
 
@@ -1487,7 +1487,7 @@ function ToolItemRow({
       >
         <Icon
           name={pinned ? "star" : "star-outline"}
-          color={pinned ? "#8D3CAA" : "#7D7B95"}
+          color={pinned ? themeForeground("#8D3CAA") : themeForeground("#7D7B95")}
           size={25}
         />
       </Pressable>
@@ -1601,7 +1601,7 @@ function ToolTile({
       >
         <Icon
           name={pinned ? "star" : "star-outline"}
-          color={pinned ? "#8D3CAA" : "#7D7B95"}
+          color={pinned ? themeForeground("#8D3CAA") : themeForeground("#7D7B95")}
           size={21}
         />
       </Pressable>

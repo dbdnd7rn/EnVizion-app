@@ -1,4 +1,4 @@
-import { themeBackground, themeForeground, themeSurface } from "../themeColors";
+import { themeBackground, themeForeground, themeSurface, themeBorder } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import type { RootStack } from "../navigation";
@@ -1141,7 +1141,7 @@ export function DoctorVisitCompanionScreen() {
               <Card
                 style={{
                   backgroundColor: themeBackground(recorderState.isRecording ? "#FFF1F3" : "#F8F3FB"),
-                  borderColor: recorderState.isRecording ? "#F2C8D2" : "#E7DCEF",
+                  borderColor: recorderState.isRecording ? themeBorder("#F2C8D2") : themeBorder("#E7DCEF"),
                 }}
               >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 13 }}>
