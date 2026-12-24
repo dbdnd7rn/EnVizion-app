@@ -77,8 +77,12 @@ test("published action zones and all six stroke signs group into interactive les
     const c = ask("B.E. F.A.S.T.", {id,mode:"overview"}, [g]);
     assert.equal(c.context.id,id);
     assert.equal(c.group?.kind,"beFast");
+    // An incomplete published set is never shown as the full sequence. The complete built-in one is used.
     g.sections.pop();
-    assert.equal(ask("B.E. F.A.S.T.",{id,mode:"overview"},[g]).group,undefined);
+    const fallback = ask("B.E. F.A.S.T.",{id,mode:"overview"},[g]);
+    assert.equal(fallback.group?.kind,"beFast");
+    if (fallback.group?.kind === "beFast") assert.ok(fallback.group.signs.every(sign => sign.body !== "Test."));
+    assert.doesNotMatch(fallback.source!, /Published guide/);
   }
 });
 
@@ -95,10 +99,10 @@ test("controls never use another subject, a stale version, unpublished content, 
     for (const q of ["Next lesson", "Quick quiz", "What are the symptoms?", "Show a diagram","Trusted sources"]) {
       const result = ask(q,context,[hidden,fixture("heart")]);
       assert.doesNotMatch(JSON.stringify(result), /PRIVATE TEXT|Never display|heart example/);
-      assert.equal(result.chapters,undefined);
+      assert.doesNotMatch(result.source ?? "", /Published guide/);
     }
   }
-  assert.match(ask("What to track?",context,[]).text,/factual note/);
+  assert.equal(ask("What to track?",context,[]).title,"What to track");
   assert.ok(ask("Quick quiz",context,[]).quiz);
 });
 

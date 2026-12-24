@@ -34,7 +34,11 @@ test("answers quote actual published sections and attach the original guide, not
 test("unpublished or unrelated guides never substitute for the requested disease", () => {
   const r = answerLearningRequest(request("Learn about Parkinson’s disease"), [published,draft]);
   assert.equal(r.learning.guideId, undefined);
-  assert.match(r.reply, /couldn't find a published guide/);
+  // The built-in lesson for the same disease answers, and says what it is.
+  assert.equal(r.learning.tutor?.context.id, "parkinsons");
+  assert.match(r.reply, /general education/);
+  assert.doesNotMatch(r.reply, /Published guide/);
+  for (const section of draft.sections) assert.ok(!r.reply.includes(section.body));
   const d = answerLearningRequest(request("Learn about Alzheimer’s disease"), [memory]);
   assert.equal(d.learning.guideId, undefined);
   const menu = answerLearningRequest(request("Browse condition guides"), [published,draft]);

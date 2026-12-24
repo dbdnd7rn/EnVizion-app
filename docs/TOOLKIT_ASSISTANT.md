@@ -57,7 +57,7 @@ The previous lesson supplies the subject, chapter and publication version for fo
 
 ### Content and release
 
-The app includes no private review file. It accepts clinical text from published records only. Condition guides use the existing catalog IDs. Specialist records use category `Specialist guide` and the IDs in `src/assistant/tutorTopics.ts`. Without a specialist record, the built-in care-team directory and question list still work.
+The app includes no private review file. Published records come first; see “Built-in lessons” below for general education used when there is no published answer. Condition guides use the existing catalog IDs. Specialist records use category `Specialist guide` and the IDs in `src/assistant/tutorTopics.ts`. Without a specialist record, the built-in care-team directory and question list still work.
 
 The separate review copy contains proposed lesson text. Staff with an existing matching draft can copy a lesson from that preview, select **Import lesson text**, and stage it for editing. This only changes the unsaved sections and source URL. Compare the draft with the original before saving. The existing review, approval and publication permissions still apply. The importer cannot create records, change slugs, edit published content or approve a revision. Missing records need to be provisioned by the content administrator.
 
@@ -70,3 +70,15 @@ Before release, review illustrations, captions, practice examples, wording, link
 - Turn profile access off, ask an educational question and then request saved appointments. Confirm only the second request prompts for access.
 
 No database migration, provider key, function deployment or change to account permissions is included.
+
+## Built-in lessons
+
+`src/lessons` holds general education for the eleven Learn conditions and eight specialist teams, so the tutor and the Learn step can teach before a guide is published. The project owner requested it on 24 December 2026 and reported that Dr. Delphine Tolbert authorized adding education content. This is not a clinical review record. The lessons have not gone through the staff review workflow.
+
+- A published guide always answers first. A built-in lesson is used when no guide exists or the guide does not cover the question.
+- Built-in lessons carry the label “EnVizion lesson · general education, not personal medical advice”. They never show “Published guide” or the “Clinically reviewed” badge.
+- `coreLessons.ts` is the short set shown in the Learn step. `moreLessons.ts` adds tests, causes, treatment, daily care, tracking and advocacy for the tutor. `lessonQuizzes.ts` holds practice questions. `lessonCues.ts` maps everyday words to a section.
+- Lessons contain no doses, personal targets or treatment decisions. The emergency and individual-treatment rules still run before any lesson.
+- Draft and in-review database records are still never shown.
+
+This replaces the earlier rule that clinical text comes from published records only. To move a lesson into the reviewed library, use the existing staff editor, review and publication steps.

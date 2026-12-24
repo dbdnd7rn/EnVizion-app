@@ -18,6 +18,7 @@ import { conditionTrackers, isQuestionSection } from "../conditionJourney";
 import { topicById, referencesForCondition, safeReference } from "../conditionReferences";
 import { TutorEntry } from "../components/TutorLesson";
 import { titleFor, specialtyIds } from "../assistant/tutorTopics";
+import { learnStepSections } from "../lessons/builtInLessons";
 import { learningPromptForGuide } from "../assistant/conditionLearning";
 import {
   Brand,
@@ -964,7 +965,9 @@ export function GuideScreen({
   const stage = isCondition && route.params.step === "Track" ? "Track" : "Learn";
   const goTo = (step: typeof guideStages[number]) => n.push("Guide", { id: g.id, step });
   const questionSections = (guide?.sections ?? []).filter(isQuestionSection);
-  const learningSections = (guide?.sections ?? []).filter((section) => !questionSections.includes(section));
+  // General education fills the Learn step until EnVizion publishes a reviewed guide for this condition.
+  const builtIn = guide ? [] : learnStepSections(g.id);
+  const learningSections = (guide?.sections ?? builtIn).filter((section) => !questionSections.includes(section));
   const parts = learningParts(learningSections);
   const current = Math.min(part, parts.length);
   const shown = parts[current];
@@ -1003,8 +1006,10 @@ export function GuideScreen({
           </Card>}
           {lastPart && <>
             {!guide && <Card style={{ borderRadius: 22, padding: 16, gap: 4, backgroundColor: themeSurface(tint), borderWidth: 0 }}>
-              <Text style={S.h3}>EnVizion guide awaiting publication</Text>
-              <Txt>Until our own guide is available, start with these trusted sources. No draft medical content is shown.</Txt>
+              <Text style={S.h3}>{builtIn.length ? "About this lesson" : "EnVizion guide awaiting publication"}</Text>
+              <Txt>{builtIn.length
+                ? "This is general education based on trusted health organizations. It is not personal medical advice, and a clinically reviewed EnVizion guide will replace it when published."
+                : "Until our own guide is available, start with these trusted sources."}</Txt>
             </Card>}
             <Text accessibilityRole="header" style={[S.h2, { fontSize: 20 }]}>Read from trusted sources</Text>
             <View style={{ gap: 10 }}>

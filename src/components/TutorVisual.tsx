@@ -99,8 +99,8 @@ function Model({ id, second }: { id: string; second: boolean }) {
     </G>)}</>;
   }
 }
-export function TutorVisual({ id, interactive }: { id: string; interactive: boolean }) {
-  const [view,setView] = useState(0);
+export function TutorVisual({ id, interactive, startSecond = false }: { id: string; interactive: boolean; startSecond?: boolean }) {
+  const [view,setView] = useState(startSecond ? 1 : 0);
   const labels = visuals[id];
   if (specialistIndex(id) >= 0) return <SpecialistArtwork index={specialistIndex(id)} height={114} compact/>;
   if (!interactive || !labels) return <ConditionArtwork id={id} title={titleFor(id)} size={68} bare/>;

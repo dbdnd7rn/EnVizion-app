@@ -1,4 +1,5 @@
 import type { CareAIAnswer } from "./validateAssistantDraft.ts";
+import { lessonCue } from "../lessons/lessonCues.ts";
 import { specialtyIds, specialtyMatchers, subjects, titleFor } from "./tutorTopics.ts";
 
 export const clean = (s: string) => s.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -24,7 +25,7 @@ export const intents = {
 };
 export type Intent = keyof typeof intents | "next" | "previous" | "menu" | "specialties" | "search";
 export type LessonContext = { id: string; part?: number; version?: number; mode: Intent };
-export type Request = { id: string; mode: Intent; keywords?: string[]; compare?: string; part?: number; version?: number };
+export type Request = { id: string; mode: Intent; keywords?: string[]; compare?: string; part?: number; version?: number; query?: string };
 const normalized = (s: string) => clean(s)
   .replace(/\b(dialisis|diaylsis|dyalisis)\b/g, "dialysis")
   .replace(/\b(diabetis|diabeties)\b/g, "diabetes")
@@ -56,7 +57,7 @@ export function learningSafety(message: string): CareAIAnswer | undefined {
   if (/\b(?:fever|infection)\b/.test(s) && /\b(chemo\w*|oncology|cancer treatment|immunosuppress\w*)\b/.test(s)) {
     return { reply: "A fever during chemotherapy is a medical emergency. Signs of infection during immune-suppressing treatment can also be urgent. Follow the team’s emergency instructions and contact them immediately. If you cannot reach them, seek urgent medical care now. For severe symptoms call local emergency services.", action: null, resource: { destination:"CareContacts", label:"Open care contacts" } };
   }
-  if ((/\bshould (i|we) call\b/.test(s) && !/\b(when|who|whom|which)\b/.test(s)) || personalReading || /\b(?:what (?:medicine|medication|dose|drug|treatment) (?:can|should)|diagnose|prescribe|what is (?:wrong with|causing my)|how many units|units of insulin|(?:oxygen|glucose|blood sugar|insulin) (?:setting|target|dose|flow rate) (?:for|should)|should (?:i|we) (?:go|wait)|do (?:we|i) need (?:a doctor|an ambulance)|is (?:my|his|her|their) (?:level|reading)|can (?:we|i) (?:increase|reduce|lower|adjust|raise)|what should i give|how (?:much|many) (?:should|can) (?:i|we) (?:give|use|take))\b/.test(s) || /\b(what should (i|we) do (right )?now|is (this|that) (an )?emergency|am i having|can you diagnose|can i (give|stop)|what (oxygen|sugar|glucose|blood pressure|weight) (level|reading|target) (should|is safe)|is (his|her|my|their) .{1,28}(too high|too low|safe|normal)|(?:he|she|they|my (dad|mom|mother|father)) (missed|skipped) (a |his |her |their )?(dialysis|treatment|medicine))\b/.test(s)
+  if ((/\bshould (i|we) call\b/.test(s) && !/\b(when|who|whom|which)\b/.test(s)) || personalReading || /\b(?:what (?:medicine|medication|dose|drug|treatment) (?:can|should)|(?<!\btests? )diagnose|prescribe|what is (?:wrong with|causing my)|how many units|units of insulin|(?:oxygen|glucose|blood sugar|insulin) (?:setting|target|dose|flow rate) (?:for|should)|should (?:i|we) (?:go|wait)|do (?:we|i) need (?:a doctor|an ambulance)|is (?:my|his|her|their) (?:level|reading)|can (?:we|i) (?:increase|reduce|lower|adjust|raise)|what should i give|how (?:much|many) (?:should|can) (?:i|we) (?:give|use|take))\b/.test(s) || /\b(what should (i|we) do (right )?now|is (this|that) (an )?emergency|am i having|can you diagnose|can i (give|stop)|what (oxygen|sugar|glucose|blood pressure|weight) (level|reading|target) (should|is safe)|is (his|her|my|their) .{1,28}(too high|too low|safe|normal)|(?:he|she|they|my (dad|mom|mother|father)) (missed|skipped) (a |his |her |their )?(dialysis|treatment|medicine))\b/.test(s)
     || /\b(dos(es?|ing|age)|prescribe|diagnose me|do (i|we|they) have|does (he|she|my \w+) have|is (it|this|that) (safe|normal|serious|a stroke)|how (much|many|often) .{0,40}(give|take|use|oxygen|insulin|tablets?|pills?|units?|medicine|fluid|water)|(?:change|adjust|turn up|raise|lower|reduce|increase|decrease|double|skip|stop|start) .{0,28}(oxygen|medicine|insulin|meds?|medication|inhaler|prescription)|(?:should|can|could|may) (?:i|we|he|she|they|my \w+) .{0,26}(?:take|stop|start|skip|give|change|increase|use|double|inject|wait)|(?:\d+) (mg|ml|litres?|liters?|units?|mmhg|mmol|lpm))\b/.test(s) ||
     (personal && /\b(wheezing|pain|fever|dizzy|coughing|breathless|vomiting|swell\w*|swollen|symptoms? now|not feeling well|low blood sugar|getting worse|confused|shaking)\b/.test(s))) {
     return { reply: "I can explain general topics, but I can’t assess symptoms, diagnose, set targets or change treatment. Follow the person’s written instructions and contact their clinician or pharmacist promptly. For severe or sudden symptoms, seek local emergency help now.",
@@ -70,6 +71,10 @@ const termTopics: [RegExp, string][] = [
   [/\b(breathing|lung function) tests?\b/, "copd"],
   [/\b(heart (tests?|echo)|ekg|ecg|electrocardiogram|echocardiogram)\b/, "heart"],
   [/\b(wandering|memory loss|repeated questions|cognitive decline)\b/, "dementia"],
+  [/\b(sundown\w*)\b/, "dementia"],
+  [/\baphasia\b/, "stroke"],
+  [/\bkidney transplants?\b/, "renal-failure"],
+  [/\bglucagon\b/, "diabetes"],
   [/\b(wearing off|freezing of gait)\b/, "parkinsons"],
   [/\b(fistula|dialysis access)\b/, "dialysis"],
   [/\b(cbc|blood count|blood smear|biopsy|chemotherapy|bone marrow)\b/, "hematology-oncology"],
@@ -84,6 +89,7 @@ const termTopics: [RegExp, string][] = [
   [/\b(a1c|hba1c|hypoglyc\w*|hyperglyc\w*|insulin)\b/, "diabetes"],
   [/\b(egfr|gfr|creatinine|albumin\w*|uacr)\b/, "kidney"],
   [/\b(ejection fraction|echo\w*|bnp)\b/, "heart"],
+  [/\bkidneys?\b/, "kidney"],
 ];
 const skipWords = new Set(("i my our we me do does did you your can could would please a an day of the to for learn about it its in with and or between at as from that this is are how what when which where tell need more should was also on during they person their people like someone loved one his her why if any some mean means meaning simple simply terms there get us have has understand best basic main common much need know most important explain teach show help me id want just really easy language mom dad mother father mum husband wife next time doctor care team disease illness condition health include give include chronic affect used called typical differences difference vs versus compare look out than in").split(" "));
 export function terms(s: string) {
@@ -92,8 +98,21 @@ export function terms(s: string) {
 }
 const command = /\b(profile|password|account|privacy|sign in|notifications?|support team|care calendar|where can i find|how (do|can) i use (this|the) app|remind me|(?:set|make|create|schedule|draft|add|save|write|record|update|edit|delete|open|go to|show my|list my) .{0,50}(?:reminder|task|medications?|visit|appointment|note|care plan|record|summary|trend|calendar|contacts?)|my (care )?(?:tasks?|reminders?|appointments?|trends?|records?|notes?|calendar|schedule)|care rhythm|care summary|turn that into|log this)\b/;
 export function parseTutor(message: string, context?: LessonContext): Request | null {
-  const s = normalized(message);
-  if (!s || learningSafety(s) || command.test(s)) return null;
+  const query = normalized(message);
+  if (!query || learningSafety(query) || command.test(query)) return null;
+  const request = route(query, context);
+  if (request) return { ...request, query };
+  // "Heart failure diet" is a lesson request too. Bare stroke and TIA messages stay with the emergency rules.
+  const named = subjects.filter(t => t.match.test(query));
+  if (named.length === 1 && !["stroke", "tia"].includes(named[0].id) && lessonCue(named[0].id, query))
+    return { id: named[0].id, mode: "search", keywords: terms(query), query };
+  // During a lesson, "How do I bathe her?" is still about the lesson subject.
+  if (context && titleFor(context.id) && /\b(?:how|what|why|when|can|could|is|are|does|do|tell me|explain|help)\b/.test(query)
+    && !/\b(?:app|today|saved)\b/.test(query) && lessonCue(context.id, query))
+    return { id: context.id, mode: "search", keywords: terms(query), part: context.part, version: context.version, query };
+  return null;
+}
+function route(s: string, context?: LessonContext): Request | null {
   if (/^(browse condition guides|choose (a |another )?topic|change topic|more topics|learn about (health conditions|diseases)|condition education|show disease guides|teach me|start learning)$/.test(s)) return { id: "", mode: "menu" };
   if (/^(specialists|the specialists|meet (my |the )?care team|specialist guides|your care team|explore specialists)$/.test(s)) return { id: "", mode: "specialties" };
   const previous = context && titleFor(context.id) ? context : undefined;
@@ -103,7 +122,7 @@ export function parseTutor(message: string, context?: LessonContext): Request | 
   const hits = subjects.filter(t => t.match.test(s) && !(t.id === "stroke" && /warning stroke/.test(s)));
   const specialist = specialtyMatchers.findIndex(match => match.test(s));
   const explicit = /\b(learn|about|teach|explain|show|tell|what|why|how|help|causes?|common|education|guide|compare|difference|vs|define|symptoms?|questions?|warning signs|resources?|references?|for caregivers|which|when|who|meaning|examples?|understand)\b/.test(s);
-  if (!explicit && /\b(stroke|tia|ministroke)\b/.test(s) && !/^(stroke recovery|be fast|stroke signs|stroke tests)$/.test(s)) return null;
+  if (!explicit && /\b(stroke|tia|ministroke)\b/.test(s) && !/^(stroke recovery|be fast|stroke signs|stroke tests|stroke (?:depression|mood|types|prevention|rehab|speech|swallowing))$/.test(s)) return null;
   if (hits.length > 1) {
     if (hits.length === 2 && /\b(compare|vs|versus|difference|different|same|distinguish)\b/.test(s)) return { id: hits[0].id, compare: hits[1].id, mode: "overview" };
     return { id: "", mode: "menu" };

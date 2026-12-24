@@ -39,7 +39,7 @@ test("assistant provides independent references without impersonating unpublishe
   assert.equal(result.learning.topicId, "copd");
   assert.equal(result.action, null);
   assert.match(result.reply, /Conversation starters/);
-  assert.match(result.reply, /couldn't find a published guide/);
+  assert.doesNotMatch(result.reply, /Published guide|clinically reviewed/i);
   assert.equal(parseLearningRequest("I cannot breathe and have COPD"), null);
 });
 test("condition guides use two stages and scoped persistent observation APIs", () => {
@@ -53,6 +53,10 @@ test("condition guides use two stages and scoped persistent observation APIs", (
   assert.match(guide,/\["Learn","Track"\]/);
   assert.match(guide,/ConditionObservation key=\{g.id/);
   assert.match(guide,/EnVizion guide awaiting publication/);
+  // Built-in education never replaces a published guide or wears its review badge.
+  assert.match(guide,/const builtIn = guide \? \[\] : learnStepSections\(g\.id\)/);
+  assert.match(guide,/const reviewed = !!guide && \(/);
+  assert.match(guide,/general education based on trusted health organizations/);
   assert.match(guide,/!!guide && <MoreOptions title="Save or print this guide"/);
   assert.match(guide,/unsaved \? "Skip without saving" : "Finish"/);
   assert.doesNotMatch(guide,/stage === "Plan"|goTo\("Plan"\)|learningQuestion: question/);
