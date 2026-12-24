@@ -3,12 +3,13 @@ import React, { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { C, Icon, S } from "../ui";
 import { themeAction, themeBorder, themeForeground, themeSurface } from "../themeColors";
+import { SignScene } from "./LessonScene";
 import type { ActionZone, BeFastSign, ZoneId } from "../learnPresentation";
 
-const zoneStyle: Record<ZoneId, { name: string; bg: string; border: string; pill: string; pillText: string; text: string }> = {
-  green: { name: "GREEN ZONE", bg: "#E6F4EC", border: "#C2E3D0", pill: "#1E8A62", pillText: "#FFFFFF", text: "#1E3D30" },
-  yellow: { name: "YELLOW ZONE", bg: "#FDF3DC", border: "#F1D693", pill: "#E3A72F", pillText: "#3A2A0E", text: "#4A3510" },
-  red: { name: "RED ZONE", bg: "#FBE2E2", border: "#EFAAAA", pill: "#B82E2E", pillText: "#FFFFFF", text: "#5E1717" },
+const zoneStyle: Record<ZoneId, { name: string; icon: string; bg: string; border: string; pill: string; pillText: string; text: string }> = {
+  green: { name: "GREEN ZONE", icon: "checkmark-circle", bg: "#E6F4EC", border: "#C2E3D0", pill: "#1E8A62", pillText: "#FFFFFF", text: "#1E3D30" },
+  yellow: { name: "YELLOW ZONE", icon: "call", bg: "#FDF3DC", border: "#F1D693", pill: "#E3A72F", pillText: "#3A2A0E", text: "#4A3510" },
+  red: { name: "RED ZONE", icon: "alert-circle", bg: "#FBE2E2", border: "#EFAAAA", pill: "#B82E2E", pillText: "#FFFFFF", text: "#5E1717" },
 };
 
 /** Visual layout for published green/yellow/red action-guide sections. Educational only. */
@@ -27,7 +28,8 @@ export function ActionZoneCards({ zones, onEmergency }: { zones: ActionZone[]; o
         return (
           <View key={zone.zone} style={{ gap: 10, padding: 16, borderRadius: 22, borderWidth: 1, backgroundColor: themeSurface(look.bg), borderColor: themeBorder(look.border) }}>
             <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-              <View style={{ backgroundColor: look.pill, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: look.pill, borderRadius: 999, paddingLeft: 7, paddingRight: 12, paddingVertical: 5 }}>
+                <Icon name={look.icon} size={18} color={look.pillText} />
                 <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 11, letterSpacing: 1.2, color: look.pillText }}>{look.name}</Text>
               </View>
               {Boolean(zone.label) && <Text accessibilityRole="header" style={[S.h3, { fontSize: 17, color: themeForeground(look.text) }]}>{zone.label}</Text>}
@@ -83,8 +85,9 @@ export function BeFastLearning({ signs, onEmergency }: { signs: BeFastSign[]; on
             style={{ top: 0, bottom: 0, borderRadius: 15, borderWidth: 2, borderColor: "#FFFFFF" }} />
         </View>
       </View>
-      <View accessibilityLiveRegion="polite" style={{ gap: 12, padding: 16, borderRadius: 22, borderWidth: 1.5, backgroundColor: themeSurface("#FFFFFF"), borderColor: themeBorder("#F2C3CF") }}>
+      <View accessibilityLiveRegion="polite" style={{ gap: 12, padding: 10, paddingBottom: 16, borderRadius: 28, borderWidth: 1.5, backgroundColor: themeSurface("#FFFFFF"), borderColor: themeBorder("#F2C3CF") }}>
         <TabPanel value={index} style={{ gap: 12 }}>
+        <SignScene letter={current.letter} index={index} />
         <Text style={S.small}>Sign {index + 1} of {signs.length}</Text>
         <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 26, lineHeight: 32, color: C.ink }}>
           <Text style={{ color: themeForeground("#A93A56") }}>{current.letter}</Text> · {current.word}

@@ -17,6 +17,7 @@ import { ConditionObservation } from "../components/ConditionObservation";
 import { conditionTrackers, isQuestionSection } from "../conditionJourney";
 import { topicById, referencesForCondition, safeReference } from "../conditionReferences";
 import { TutorEntry } from "../components/TutorLesson";
+import { LessonCard, LessonProgress } from "../components/LessonCard";
 import { titleFor, specialtyIds } from "../assistant/tutorTopics";
 import { learnStepSections } from "../lessons/builtInLessons";
 import { learningPromptForGuide } from "../assistant/conditionLearning";
@@ -987,7 +988,12 @@ export function GuideScreen({
   return (
     <Page resetKey={current}>
       {isCondition
-        ? <StepHeader step={guideStages.indexOf(stage) + 1} total={guideStages.length} condition={g.title} title={stage} hint={stageHints[stage]} accent={accent} />
+        ? stage === "Learn" && parts.length > 0
+          ? <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, justifyContent: "space-between" }}>
+              <Text style={[S.small, { fontFamily: "DMSans_600SemiBold", fontSize: 13, color: themeForeground(accent) }]}>Step 1 of 2 · {g.title}</Text>
+              {reviewed}
+            </View>
+          : <StepHeader step={guideStages.indexOf(stage) + 1} total={guideStages.length} condition={g.title} title={stage} hint={stageHints[stage]} accent={accent} />
         : <View style={{ gap: 6 }}>
             <Text style={S.eyebrow}>{guide?.category}</Text>
             <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 30, lineHeight: 37, color: C.ink }}>{g.title}</Text>
@@ -996,14 +1002,16 @@ export function GuideScreen({
           </View>}
 
       {stage === "Learn" && <>
-        {parts.length > 0 && <Text style={[S.small, { fontFamily: "DMSans_600SemiBold", fontSize: 13 }]}>Part {current + 1} of {parts.length + 1}</Text>}
+        {parts.length > 0 && <LessonProgress current={current} total={parts.length + 1} accent={accent} />}
         <TabPanel value={current}>
           {shown?.kind === "beFast" && <BeFastLearning signs={shown.signs} onEmergency={openEmergency} />}
           {shown?.kind === "zones" && <ActionZoneCards zones={shown.zones} onEmergency={openEmergency} />}
-          {shown?.kind === "section" && <Card style={{ borderRadius: 26, gap: 12, padding: 22 }}>
-            <Text accessibilityRole="header" style={[S.h2, { fontSize: 21 }]}>{shown.section.title}</Text>
-            <Text style={[S.body, { fontSize: 16, lineHeight: 26, color: C.ink }]}>{shown.section.body}</Text>
-          </Card>}
+          {shown?.kind === "section" && (isCondition
+            ? <LessonCard section={shown.section} topicId={g.id} topicTitle={g.title} icon={g.icon} tint={tint} accent={accent} />
+            : <Card style={{ borderRadius: 26, gap: 12, padding: 22 }}>
+                <Text accessibilityRole="header" style={[S.h2, { fontSize: 21 }]}>{shown.section.title}</Text>
+                <Text style={[S.body, { fontSize: 16, lineHeight: 26, color: C.ink }]}>{shown.section.body}</Text>
+              </Card>)}
           {lastPart && <>
             {!guide && <Card style={{ borderRadius: 22, padding: 16, gap: 4, backgroundColor: themeSurface(tint), borderWidth: 0 }}>
               <Text style={S.h3}>{builtIn.length ? "About this lesson" : "EnVizion guide awaiting publication"}</Text>
@@ -1079,7 +1087,7 @@ export function GuideScreen({
         </View>
       </>}
 
-      {stage === "Learn" && tutorEntry}
+      {stage === "Learn" && lastPart && tutorEntry}
 
       {isCondition && stage === "Track" && <>
         <ConditionObservation key={g.id + ":" + (state.careRecipientId ?? "none")} guide={g} onUnsavedChange={setUnsaved} />
