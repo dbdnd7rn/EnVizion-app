@@ -82,6 +82,7 @@ export type RootStack = {
   Resources: undefined;
   Profile: undefined;
   PrivacyData: undefined;
+  Plans: undefined;
   Accessibility: undefined;
   LaunchValidation: undefined;
   PilotFeedback: undefined;

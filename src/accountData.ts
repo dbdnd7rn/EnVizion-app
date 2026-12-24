@@ -1,4 +1,5 @@
 import { Platform, Share } from "react-native";
+import { stopPlanRenewals } from "./billing";
 import { supabase } from "./supabase";
 
 export type AccountExport = Record<string, unknown>;
@@ -55,6 +56,12 @@ export async function deleteOwnAccount(input: {
   if (reauthError) {
     throw new Error("Password verification failed. Your account was not deleted.");
   }
+
+  // Once the account is gone nothing links it to Stripe, so renewals must stop first.
+  // This keeps the time already paid for, which matters if the deletion below is refused.
+  await stopPlanRenewals().catch(() => {
+    throw new Error("We could not confirm that plan payments are stopped, so your account was not deleted. Please try again.");
+  });
 
   await invokeAccountData({
     action: "delete_account",

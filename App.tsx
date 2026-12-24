@@ -85,6 +85,8 @@ import { CareTeamSecurityRemediationScreen } from "./src/screens/CareTeamSecurit
 import { AdvocateHandoverScreen } from "./src/screens/AdvocateHandoverScreen";
 import { CareAccessRecertificationScreen } from "./src/screens/CareAccessRecertificationScreen";
 import { PrivacyDataScreen } from "./src/screens/PrivacyDataScreen";
+import { PlansScreen } from "./src/screens/PlansScreen";
+import { billingReturnPending } from "./src/billing";
 import { AccessibilityScreen } from "./src/screens/AccessibilityScreen";
 import { LaunchValidationScreen } from "./src/screens/LaunchValidationScreen";
 import { PilotFeedbackScreen } from "./src/screens/PilotFeedbackScreen";
@@ -321,7 +323,10 @@ function SignedInNavigation() {
         </Pressable>
       )}
       <NavigationContainer key={workspace}
-        initialState={openHandover ? { index: 1, routes: [{ name: "Main" }, { name: "AdvocateHandover" }] } : undefined}
+        initialState={openHandover ? { index: 1, routes: [{ name: "Main" }, { name: "AdvocateHandover" }] }
+          // Coming back from Stripe reloads the web app, so reopen the page they left.
+          : billingReturnPending() && (state.accessRole === "owner" || state.accessRole === "caregiver")
+            ? { index: 2, routes: [{ name: "Main" }, { name: "Profile" }, { name: "Plans" }] } : undefined}
         theme={{
           ...(dark ? DarkTheme : DefaultTheme),
           colors: {
@@ -570,6 +575,11 @@ function SignedInNavigation() {
             name="PrivacyData"
             component={themedScreen(PrivacyDataScreen)}
             options={{ title: "Account, privacy & data" }}
+          />
+          <Stack.Screen
+            name="Plans"
+            component={themedScreen(PlansScreen)}
+            options={{ title: "Plans & billing" }}
           />
           <Stack.Screen
             name="Accessibility"

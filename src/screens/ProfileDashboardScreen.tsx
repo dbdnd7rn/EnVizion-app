@@ -6,8 +6,10 @@ import {
   Pressable, Switch, Text, View, useWindowDimensions,
 } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
+import { useFocusEffect } from "@react-navigation/native";
 import { useAuth } from "../auth";
 import { updateFaithPreference } from "../backend";
+import { canCheckoutHere, loadBilling } from "../billing";
 import { loadCareSpaces, loadCareTeam } from "../careTeam";
 import { ProfileAvatar, useProfileAvatar } from "../profileAvatar";
 import { useCare } from "../store";
@@ -154,6 +156,7 @@ export function ProfileDashboardScreen() {
   const [teamCount, setTeamCount] = useState<number | null>(null);
   const [profileCount, setProfileCount] = useState<number | null>(null);
   const [faithBusy, setFaithBusy] = useState(false);
+  const [planLine, setPlanLine] = useState<string | null>(null);
   const name = (state.name || user?.user_metadata?.full_name || "Caregiver").trim();
   const firstName = name.split(/\s+/)[0];
   const role = state.accessRole === "owner" ? "Primary advocate"
@@ -174,6 +177,18 @@ export function ProfileDashboardScreen() {
     }
     return () => { active = false; };
   }, [state.careRecipientId]);
+
+  // Billing stays out of sight until plans exist, and never blocks the rest of the profile.
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    void loadBilling().then((billing) => {
+      if (!active) return;
+      const current = billing.subscription?.name ?? billing.purchases[0]?.name;
+      setPlanLine(current ? `Your plan: ${current}.`
+        : billing.enabled && canCheckoutHere && billing.plans.length ? "See plans and pay securely." : null);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []));
 
   const changeFaith = useCallback(async (faith: boolean) => {
     if (faithBusy) return;
@@ -366,6 +381,10 @@ export function ProfileDashboardScreen() {
               icon={item.icon} onPress={() => n.navigate(item.route)} />
           ))}
         </View>
+        {planLine && (
+          <ProfileEntry title="Plans & billing" subtitle={planLine}
+            icon="card-outline" onPress={() => n.navigate("Plans")} />
+        )}
         <ProfileEntry title="Notification preferences"
           subtitle="Push updates, quiet hours and alert categories."
           icon="notifications-outline"
