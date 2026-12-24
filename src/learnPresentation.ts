@@ -29,7 +29,7 @@ export const learnCategories: LearnCategoryMeta[] = [
   { id: "lung", short: "Lungs", title: "Lung & respiratory health", conditions: "COPD",
     tint: "#EEF3FB", accent: "#31587D", artworkKey: "copd", specialistIndex: 6, specialistRole: "Pulmonologist",
     topicIds: ["copd"] },
-  { id: "kidney", short: "Kidney", title: "Kidney health", conditions: "Kidney disease · renal failure · dialysis",
+  { id: "kidney", short: "Kidney", title: "Kidney health", conditions: "Kidney disease · kidney failure · dialysis",
     tint: "#FFF3DE", accent: "#93631D", artworkKey: "kidney", specialistIndex: 3, specialistRole: "Nephrologist",
     topicIds: ["kidney", "renal-failure", "dialysis"] },
   { id: "diabetes", short: "Diabetes", title: "Diabetes & metabolic health", conditions: "Diabetes",
@@ -57,7 +57,7 @@ export function areaConditions(guides: (GuideLike & AreaCondition)[], topics: Ar
 
 const shortNames: Record<string, string> = {
   stroke: "Stroke", tia: "TIA", dementia: "Dementia", alzheimers: "Alzheimer’s", parkinsons: "Parkinson’s",
-  kidney: "Kidney disease", "renal-failure": "Renal failure", dialysis: "Dialysis",
+  kidney: "Kidney disease", "renal-failure": "Kidney failure", dialysis: "Dialysis",
 };
 
 /** A label that fits under a picker circle. The full title is always shown with the choice itself. */

@@ -2563,7 +2563,8 @@ export function LibraryScreen() {
 
   if (mode === "search") return (
     <LearnSearch index={searchIndex} savedIds={state.saved} loading={loading} message={message}
-      onRetry={() => void refresh()} onOpen={openResult} onAssistant={() => n.navigate("Assistant")} onClose={() => setMode("browse")} />
+      onRetry={() => void refresh()} onOpen={openResult} onEmergency={() => n.navigate("Emergency")}
+      onAssistant={(question) => n.navigate("Assistant", { learningPrompt: question })} onClose={() => setMode("browse")} />
   );
 
   return (

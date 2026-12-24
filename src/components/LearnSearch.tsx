@@ -3,7 +3,7 @@ import { Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from
 import { useAppearance } from "../appearance";
 import { themeBackground, themeBorder, themeForeground, themeIconSurface, themeSurface } from "../themeColors";
 import {
-  groupLearnResults, highlightTitle, learnSearchSuggestions, searchLearn, type LearnSearchItem,
+  groupLearnResults, highlightTitle, learnSearchSuggestions, searchLearnHelp, type LearnSearchItem,
 } from "../learnSearch";
 import { Button, C, Icon, S } from "../ui";
 import { ConditionArtwork } from "./ConditionArtwork";
@@ -15,18 +15,19 @@ type Props = {
   message: string;
   onRetry: () => void;
   onOpen: (item: LearnSearchItem) => void;
-  onAssistant: () => void;
+  onAssistant: (question: string) => void;
+  onEmergency: () => void;
   onClose: () => void;
 };
 
 /** Full-screen Learn search. The bar stays in place while results scroll beneath it. */
-export function LearnSearch({ index, savedIds, loading, message, onRetry, onOpen, onAssistant, onClose }: Props) {
+export function LearnSearch({ index, savedIds, loading, message, onRetry, onOpen, onAssistant, onEmergency, onClose }: Props) {
   useAppearance();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInput>(null);
   const typed = query.trim();
-  const { items, exact } = useMemo(() => searchLearn(index, typed), [index, typed]);
+  const { items, exact, emergency, everyday } = useMemo(() => searchLearnHelp(index, typed), [index, typed]);
   const conditions = index.filter((item) => item.kind === "condition");
 
   function choose(term: string) {
@@ -85,7 +86,7 @@ export function LearnSearch({ index, savedIds, loading, message, onRetry, onOpen
         <View style={{ flex: 1, minWidth: 0, minHeight: 52, borderRadius: 26, borderWidth: 1.5, paddingLeft: 16, flexDirection: "row", alignItems: "center", gap: 10,
           borderColor: focused ? C.purple : themeBorder("#E4DAEE"), backgroundColor: themeBackground("#FFFFFF") }}>
           <Icon name="search-outline" size={20} />
-          <TextInput ref={input} autoFocus accessibilityLabel="Search Learn" placeholder="Condition, guide or topic"
+          <TextInput ref={input} autoFocus accessibilityLabel="Search Learn" placeholder="Try “forgetting” or “cough”"
             placeholderTextColor={C.muted} value={query} onChangeText={setQuery}
             autoCapitalize="none" autoCorrect={false} returnKeyType="search" onSubmitEditing={() => Keyboard.dismiss()}
             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
@@ -115,21 +116,31 @@ export function LearnSearch({ index, savedIds, loading, message, onRetry, onOpen
           {!typed && suggestions}
           {!typed && group("All conditions", conditions)}
 
-          {Boolean(typed) && <Text accessibilityLiveRegion="polite" style={[S.body, { color: themeForeground("#6C6A80") }]}>
+          {Boolean(typed) && Boolean(emergency) && <View accessibilityLiveRegion="assertive"
+            style={[S.card, { gap: 12, backgroundColor: themeSurface(C.redBg), borderColor: themeBorder("#E9A9A9") }]}>
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <Icon name="alert-circle" size={22} color={C.rose} />
+              <Text style={[S.body, { flex: 1, color: C.ink }]}>{emergency}</Text>
+            </View>
+            <Button title="Get emergency help" icon="call-outline" onPress={() => { Keyboard.dismiss(); onEmergency(); }} />
+          </View>}
+
+          {Boolean(typed) && !(emergency && !items.length) && <Text accessibilityLiveRegion="polite" style={[S.body, { color: themeForeground("#6C6A80") }]}>
             {!items.length ? (loading ? "Searching…" : "No results")
+              : everyday ? "Guides that talk about this. They can’t tell you the cause."
               : exact ? items.length + (items.length === 1 ? " result" : " results")
               : "No exact match. These are the closest."}
           </Text>}
           {Boolean(typed) && groupLearnResults(items).map((section) => group(section.title, section.items))}
 
-          {Boolean(typed) && !items.length && !loading && <>
+          {Boolean(typed) && !items.length && !loading && !emergency && <>
             <View style={[S.card, { alignItems: "center", paddingVertical: 26 }]}>
               <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: themeIconSurface("#F3ECF9"), alignItems: "center", justifyContent: "center" }}>
                 <Icon name="search-outline" size={25} />
               </View>
               <Text style={[S.h3, { fontSize: 18, lineHeight: 25, textAlign: "center" }]}>Nothing found for “{typed}”</Text>
-              <Text style={[S.body, { textAlign: "center" }]}>Check the spelling, or try a shorter word.</Text>
-              <Button title="Ask EnVizion Assistant" secondary onPress={onAssistant} />
+              <Text style={[S.body, { textAlign: "center" }]}>Try another word, or ask your question instead.</Text>
+              <Button title="Ask EnVizion AI" secondary icon="sparkles-outline" onPress={() => onAssistant(typed)} />
             </View>
             {suggestions}
           </>}

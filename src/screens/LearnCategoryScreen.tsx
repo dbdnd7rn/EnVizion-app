@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStack } from "../navigation";
+import { specialistNames } from "../content";
+import { learningPromptForGuide } from "../assistant/conditionLearning";
 import { loadPublishedGuides, type ClinicalContentRecord } from "../clinicalContent";
 import { ChoiceRow, ConditionPicker, OrganPanel, PanelTile } from "../components/LearnSteps";
 import { MainTabBar } from "../components/MainTabBar";
@@ -62,10 +64,10 @@ export function LearnCategoryScreen({ route }: NativeStackScreenProps<RootStack,
         <OrganPanel id={selected.id} title={selected.title} tint={category.tint} detailed
           footer={
             <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-              <PanelTile icon="medkit-outline" hint="Your specialist" title={category.specialistRole} accent={accent}
+              <PanelTile icon="medkit-outline" hint={category.specialistRole} title={specialistNames[category.specialistIndex].plain} accent={accent}
                 onPress={() => n.navigate("Specialist", { index: category.specialistIndex })} />
-              <PanelTile icon="sparkles-outline" hint="Have a question?" title="Ask the Assistant" accent={accent}
-                onPress={() => n.navigate("Assistant")} />
+              <PanelTile icon="sparkles-outline" hint="Have a question?" title="Ask EnVizion AI" accent={accent}
+                onPress={() => n.navigate("Assistant", { learningPrompt: learningPromptForGuide(selected) })} />
             </View>
           }>
           <TabPanel value={selected.id} style={{}}>

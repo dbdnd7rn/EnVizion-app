@@ -155,6 +155,18 @@ export const guides: Guide[] = [
     ],
   })),
 ];
+/** Everyday name and job title for each specialist, in the same order as `specialists`. */
+export const specialistNames: { plain: string; role: string }[] = [
+  { plain: "Family doctor", role: "Primary care" },
+  { plain: "Heart doctor", role: "Cardiologist" },
+  { plain: "Blood and cancer doctor", role: "Hematologist or oncologist" },
+  { plain: "Kidney doctor", role: "Nephrologist" },
+  { plain: "Brain and nerve doctor", role: "Neurologist" },
+  { plain: "Hormone and diabetes doctor", role: "Endocrinologist" },
+  { plain: "Lung doctor", role: "Pulmonologist" },
+  { plain: "Joint doctor", role: "Rheumatologist" },
+];
+
 export const specialists = [
   [
     "Primary care",
