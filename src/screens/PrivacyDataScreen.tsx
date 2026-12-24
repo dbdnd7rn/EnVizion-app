@@ -458,6 +458,10 @@ export function PrivacyDataScreen() {
           care recipient, but your author identity is detached from those
           records.
         </Txt>
+        <Txt>
+          If you have a paid plan, its renewal is stopped first so you are not
+          charged again.
+        </Txt>
         <Txt style={S.small}>
           You must delete every care profile you own first. Staff/admin
           accounts require review by another administrator before deletion.
