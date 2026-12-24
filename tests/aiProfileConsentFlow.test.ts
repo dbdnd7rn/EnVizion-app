@@ -30,11 +30,14 @@ test("the assistant requires a deliberate one-tap opt-in and re-asks without reu
   assert.match(screen, /profilePrompt === value && messages\.at\(-1\)\?\.role === "assistant"/);
   assert.match(screen, /const priorMessages = explicitlyApprovedProfile \? \[\] :/);
   assert.match(screen, /const includeCareData = explicitlyApprovedProfile \|\| careDataAllowed/);
-  assert.match(screen, /title="Use profile and continue"/);
+  assert.match(screen, /title=\{`Use \$\{owner\} care profile`\}/);
+  assert.match(screen, /title="Not now"/);
   assert.match(screen, /setCareDataAllowed\(true\)/);
   assert.match(screen, /void send\(question, false, true\)/);
   assert.match(screen, /setProfilePrompt\(null\)/);
-  assert.match(screen, /Privacy & AI settings/);
-  assert.match(screen, /Care profile: \{careDataAllowed \? "On" : "Off"\}/);
+  // The current setting stays on screen, beside the way to change it.
+  assert.match(screen, /General guidance only\. Records are off/);
+  assert.match(screen, /Care profile access is \$\{careDataAllowed \? "on" : "off"\}\. Change/);
+  assert.match(screen, /Changing this setting clears the conversation/);
   assert.doesNotMatch(screen, /A little support, anytime\./);
 });

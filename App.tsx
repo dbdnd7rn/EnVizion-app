@@ -14,7 +14,7 @@ import { ReducedMotion, stackMotion, useTabMotion } from "./src/navigationMotion
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { StatusBar } from "expo-status-bar";
+import { StatusBarTint } from "./src/statusBarTint";
 import {
   useFonts,
   DMSans_400Regular,
@@ -1035,7 +1035,6 @@ function AppShell() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style={dark ? "light" : "dark"} />
       <View
         style={{ flex: 1, backgroundColor: dark ? "#17151F" : "#EDE5EF", alignItems: "center" }}
       >
@@ -1060,6 +1059,7 @@ function AppShell() {
           </SafeAreaView>
         </View>
       </View>
+      <StatusBarTint dark={dark} />
     </SafeAreaProvider>
   );
 }
