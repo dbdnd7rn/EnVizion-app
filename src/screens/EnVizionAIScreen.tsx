@@ -1,17 +1,19 @@
-import { themeBackground, themeForeground, themeBorder, themeShadow, themeAction } from "../themeColors";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { artworkBackdrop, themeAction, themeBackground, themeBorder, themeForeground, themeShadow } from "../themeColors";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import type { RootStack } from "../navigation";
 import {
-  ActivityIndicator, Dimensions, Keyboard, Platform, Pressable, ScrollView,
-  Switch, Text, TextInput, View,
+  ActivityIndicator, Dimensions, Keyboard, Modal, Platform, Pressable, ScrollView,
+  Text, TextInput, View, useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCare } from "../store";
 import { makeMessage } from "../assistant/model";
 import { parseLearningRequest } from "../assistant/conditionLearning";
 import { specialistIndex } from "../assistant/tutorTopics";
 import { TutorLesson } from "../components/TutorLesson";
 import { profileRequestGate } from "../assistant/profileRequestGate";
+import { asksForNote, plainReply, profileOwner, quickReplies } from "../assistant/guidedPrompts";
 import {
   askCareAI, validateAssistantDraft,
   type AssistantDraft, type AssistantHistory,
@@ -20,58 +22,87 @@ import {
   createCareReminder, detectedTimezone, localDateTimeToIso,
 } from "../reminders";
 import { createCareCommunication } from "../careCommunications";
+import { doctorVisitTimeLabel } from "../doctorVisitDateTimeHelpers";
+import { friendlyDay, inSentence } from "../friendlyDates";
+import { ReducedMotion } from "../navigationMotion";
+import { useStatusBarTint } from "../statusBarTint";
 import { Icon } from "../ui";
-import { AIAtmosphere, AIGlassOrb, AIIconBubble, useAIMotionPreference } from "../components/EnVizionAIArtwork";
+import { DayField, Side, TimeField } from "../components/CareKit";
+import { EnVizionFigures } from "../components/EnVizionAIArtwork";
 import { AICareTrends } from "../components/AICareTrends";
 import { useNav } from "./MainScreens";
 
 const PURPLE = "#70338F";
-const INK = "#19143F";
-const MUTED = "#69617E";
-const glass = () => ({
-  ...(Platform.OS === "web" ? { backdropFilter: "blur(18px)" } : {}),
-  borderWidth: 1, borderColor: themeBorder("#E5D9ED"), borderRadius: 23,
-  backgroundColor: themeBackground("#FFFDFEF0"), shadowColor: themeShadow("#5C3877"),
-  shadowOpacity: 0.075, shadowRadius: 18,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 1,
-} as const);
+/** Colors that need their own dark value, read while rendering so a theme change shows at once. */
+const tone = artworkBackdrop;
+const ink = () => tone("#19143F", "#EFE9F4");
+const muted = () => tone("#69617E", "#B9B1C6");
+const quiet = () => tone("#746B87", "#ACA3BB");
+const page = () => tone("#FBF8FD", "#191720");
+const header = () => tone("#5A2776", "#3D1D52");
+const soft = () => tone("#EADCF4", "#352B43");
+const softer = () => tone("#F1E8F7", "#352B43");
+const line = () => tone("#E5D9ED", "#403749");
+const card = () => ({
+  borderWidth: 1, borderColor: tone("#DCC8E9", "#403749"), borderRadius: 24,
+  backgroundColor: themeBackground("#FFFFFF"),
+});
+const type = {
+  body: { fontFamily: "DMSans_400Regular", fontSize: 16, lineHeight: 24 },
+  small: { fontFamily: "DMSans_400Regular", fontSize: 13, lineHeight: 19 },
+  strong: { fontFamily: "DMSans_600SemiBold", fontSize: 15 },
+} as const;
 
 function ActionButton({ title, icon, onPress, disabled = false, secondary = false }: {
   title: string; icon?: string; onPress: () => void; disabled?: boolean; secondary?: boolean;
 }) {
+  const color = secondary ? themeForeground(PURPLE) : "#FFFFFF";
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={title}
       accessibilityState={{ disabled }} disabled={disabled}
       onPress={onPress} style={({ pressed }) => ({
-        minHeight: 47, borderRadius: 21, paddingHorizontal: 16,
-        flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7,
-        backgroundColor: secondary ? themeBackground("#F5E9FB") : themeAction(PURPLE),
-        borderWidth: secondary ? 1 : 0, borderColor: themeBorder("#E7D7EF"),
+        minHeight: 50, borderRadius: 25, paddingHorizontal: 18, paddingVertical: 8,
+        flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
+        backgroundColor: secondary ? softer() : themeAction(PURPLE),
         opacity: disabled ? 0.45 : pressed ? 0.76 : 1,
       })}>
-      {icon && <Icon name={icon} color={secondary ? themeForeground(PURPLE) : themeForeground("#FFFFFF")} size={18}/>}
-      <Text style={{
-        fontFamily: "DMSans_600SemiBold", fontSize: 13.5, flexShrink: 1, textAlign: "center",
-        color: secondary ? themeForeground(PURPLE) : themeForeground("#FFFFFF"),
-      }}>{title}</Text>
+      {icon && <Icon name={icon} color={color} size={18}/>}
+      <Text style={[type.strong, { flexShrink: 1, textAlign: "center", color }]}>{title}</Text>
     </Pressable>
   );
 }
 
-function Editable({ label, value, onChange, multiline = false }: {
-  label: string; value: string; onChange: (v: string) => void; multiline?: boolean;
+/** Tappable answers and next steps under the latest reply. */
+function Replies({ options, onPick }: { options: string[]; onPick: (option: string) => void }) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {options.map(option => (
+        <Pressable key={option} accessibilityRole="button" accessibilityLabel={option} onPress={() => onPick(option)}
+          style={({ pressed }) => ({
+            minHeight: 44, maxWidth: "100%", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 8,
+            borderRadius: 22, borderWidth: 1.5, borderColor: tone("#B98AD6", "#7C5A96"),
+            backgroundColor: themeBackground("#FFFFFF"), opacity: pressed ? 0.7 : 1,
+          })}>
+          <Text style={[type.strong, { fontSize: 14.5, color: themeForeground(PURPLE) }]}>{option}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function Editable({ label, value, onChange, multiline = false, minHeight = multiline ? 72 : 48 }: {
+  label: string; value: string; onChange: (v: string) => void; multiline?: boolean; minHeight?: number;
 }) {
   return (
     <View style={{ gap: 6 }}>
-      <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 12.5, color: themeForeground(INK) }}>{label}</Text>
+      <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 13, color: ink() }}>{label}</Text>
       <TextInput accessibilityLabel={label} value={value} onChangeText={onChange}
         multiline={multiline} maxLength={multiline ? 1400 : 180}
-        placeholderTextColor={themeForeground("#A19AAF")}
+        placeholderTextColor={quiet()}
         style={{
-          borderWidth: 1, borderColor: themeBorder("#DDCEE9"), borderRadius: 14,
-          paddingHorizontal: 13, paddingVertical: 12,
-          minHeight: multiline ? 100 : 46, color: themeForeground(INK),
+          borderWidth: 1, borderColor: tone("#CDB5DC", "#5E4C70"), borderRadius: 14,
+          paddingHorizontal: 14, paddingVertical: 12,
+          minHeight, color: ink(),
           textAlignVertical: multiline ? "top" : "center",
           fontFamily: "DMSans_400Regular", fontSize: 16,
           backgroundColor: themeBackground("#FFFFFF"),
@@ -80,19 +111,76 @@ function Editable({ label, value, onChange, multiline = false }: {
   );
 }
 
-const starters = [
-  { icon: "book-outline", title: "Learn about a condition", prompt: "Browse condition guides" },
-  { icon: "heart-outline", title: "Check in with me", prompt: "Check in with me" },
-  { icon: "stats-chart-outline", title: "My care rhythm", prompt: "Show care trends" },
-  { icon: "calendar-outline", title: "Set a reminder", prompt: "Help me create a reminder. Ask me for its date, time and description." },
-  { icon: "document-text-outline", title: "Write a care note", prompt: "Write a care note" },
+/** The switch, and exactly what it does and does not allow. */
+function PrivacySheet({ owner, selected, on, disabled, onChange, onClose }: {
+  owner: string; selected: boolean; on: boolean; disabled: boolean; onChange: (on: boolean) => void; onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const reducedMotion = useContext(ReducedMotion);
+  return (
+    <Modal transparent visible animationType={reducedMotion ? "none" : "fade"} onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: "flex-end", alignItems: "center" }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close privacy settings" onPress={onClose}
+          style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "#190C268C" }}/>
+        <View accessibilityViewIsModal style={{
+          width: "100%", maxWidth: 480, maxHeight: "92%", borderTopLeftRadius: 30, borderTopRightRadius: 30,
+          overflow: "hidden", backgroundColor: themeBackground("#FFFFFF"),
+        }}>
+          <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 26, paddingBottom: 24 + insets.bottom, gap: 18 }}>
+            <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", fontSize: 25, lineHeight: 32, color: ink() }}>
+              What EnVizion can see
+            </Text>
+            <Pressable accessibilityRole="switch" aria-checked={on} accessibilityState={{ checked: on, disabled }}
+              accessibilityLabel={`Use ${owner} care profile for this conversation`}
+              disabled={disabled} onPress={() => onChange(!on)}
+              style={({ pressed }) => ({
+                flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 20,
+                backgroundColor: softer(), opacity: disabled ? 0.6 : pressed ? 0.8 : 1,
+              })}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[type.strong, { fontSize: 16, color: ink() }]}>Use {owner} care profile</Text>
+                <Text style={[type.small, { color: tone("#5E5574", "#B9B1C6") }]}>
+                  {!selected ? "Select a care profile first" : on ? "On for this conversation" : "Off. General guidance only"}
+                </Text>
+              </View>
+              <View style={{ width: 54, height: 32, borderRadius: 16, padding: 3, alignItems: on ? "flex-end" : "flex-start",
+                backgroundColor: on ? themeAction(PURPLE) : tone("#81788F", "#6F667D") }}>
+                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: themeForeground("#FFFFFF") }}/>
+              </View>
+            </Pressable>
+            <View style={{ gap: 12 }}>
+              {[
+                "Your care-team access is checked before any record is read.",
+                "Nothing is saved to care records without your confirmation.",
+                "Answers come from EnVizion's built-in guidance. This chat isn't sent to an outside AI model.",
+                "Changing this setting clears the conversation.",
+              ].map(point => (
+                <Text key={point} style={{ fontFamily: "DMSans_400Regular", fontSize: 14.5, lineHeight: 21, color: tone("#443B5C", "#D3CBDD") }}>{point}</Text>
+              ))}
+            </View>
+            <ActionButton title="Done" onPress={onClose}/>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const mainStarters = [
+  { icon: "notifications-outline", title: "Set a reminder", prompt: "Set a reminder" },
+  { icon: "create-outline", title: "Write a care note", prompt: "Write a care note" },
 ] as const;
+const moreStarters = [
+  { icon: "book-outline", title: "Learn about a condition", prompt: "Browse condition guides" },
+  { icon: "stats-chart-outline", title: "See my care rhythm", prompt: "Show care trends" },
+  { icon: "heart-outline", title: "Check in with me", prompt: "Check in with me" },
+] as const;
+const nextSteps = ["Set a reminder", "Write a care note"];
 
 export function EnVizionAIScreen() {
   const n = useNav();
   const route = useRoute<RouteProp<RootStack, "Assistant">>();
   const learningPrompt = route.params?.learningPrompt;
-  const reducedMotion = useAIMotionPreference();
   const { state, dispatch } = useCare();
   const scroll = useRef<ScrollView>(null);
   const [keyboardInset, setKeyboardInset] = useState(0);
@@ -114,6 +202,18 @@ export function EnVizionAIScreen() {
   const canEdit = (state.accessRole === "owner" || state.accessRole === "caregiver") &&
     Boolean(state.careRecipientId);
   const messages = state.conversation.messages;
+  const last = messages.at(-1);
+  const isStart = !messages.length;
+  const owner = profileOwner(state.careRecipientName, state.accessRole === "patient");
+  // Keeps the greeting to two lines on the narrowest phones.
+  const greetingSize = useWindowDimensions().width < 375 ? 29 : 32;
+  const [typing, setTyping] = useState(false);
+  const [inputHeight, setInputHeight] = useState(46);
+  useStatusBarTint(header());
+
+  // The start screen stays at its top; only a conversation follows its latest message.
+  const hasMessages = useRef(false);
+  hasMessages.current = messages.length > 0;
 
   // Native iOS screens sometimes do not resize when the system keyboard opens,
   // leaving a fixed chat composer underneath it. Move the entire flex layout
@@ -125,7 +225,7 @@ export function EnVizionAIScreen() {
       const { height, screenY } = event.endCoordinates;
       const overlap = Dimensions.get("screen").height - screenY;
       setKeyboardInset(Math.max(0, Math.min(height, overlap)));
-      requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
+      if (hasMessages.current) requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
     };
     const frame = Keyboard.addListener("keyboardWillChangeFrame", updateFrame);
     const show = Keyboard.addListener("keyboardWillShow", updateFrame);
@@ -167,7 +267,7 @@ export function EnVizionAIScreen() {
       lastBlockedRequestRef.current = blockedKey;
       const reply = gate === "select-profile"
         ? "Choose a care profile first. I can only show records from a profile you are authorized to view."
-        : "Care profile access is off. Choose ‘Use profile and continue’ to answer from authorized saved records. EnVizion uses its own care-toolkit service, not an external AI model.";
+        : `I need ${owner} care profile for this, and that's turned off. Turn it on for this conversation?`;
       if (!retry) dispatch({ type: "conversation-turn", messages: [makeMessage("user", value)] });
       dispatch({ type: "conversation-turn", messages: [makeMessage("assistant", reply)] });
       setProfilePrompt(gate === "enable-profile" ? value : null);
@@ -211,7 +311,7 @@ export function EnVizionAIScreen() {
       sendingRef.current = false;
       if (id === requestId.current) setBusy(false);
     }
-  }, [busy, careDataAllowed, dispatch, messages, pending, profilePrompt, state.careRecipientId]);
+  }, [busy, careDataAllowed, dispatch, messages, owner, pending, profilePrompt, state.careRecipientId]);
 
   useEffect(() => {
     // Learn routes carry only an education shortcut. Never auto-send arbitrary
@@ -248,7 +348,7 @@ export function EnVizionAIScreen() {
           notifyScope: "creator",
         });
         dispatch({ type: "conversation-turn", messages: [
-          makeMessage("assistant", `Saved the reminder “${checked.title}” for ${checked.date} at ${checked.time} (${detectedTimezone()}). You can manage it in the app's reminders.`),
+          { ...makeMessage("assistant", `Saved: ${checked.title}, ${inSentence(friendlyDay(checked.date))} at ${doctorVisitTimeLabel(checked.time)}. You can change it in your reminders.`), suggestions: nextSteps },
         ]});
       } else {
         await createCareCommunication(state.careRecipientId, {
@@ -259,7 +359,7 @@ export function EnVizionAIScreen() {
           notes: checked.notes, priority: "routine", tag: "Caregiver note",
         });
         dispatch({ type: "conversation-turn", messages: [
-          makeMessage("assistant", "Your care communication note was saved. You can review it in Care notes & communication log."),
+          { ...makeMessage("assistant", `Saved to ${owner} care notes.`), suggestions: nextSteps, resource: { label: "Open care notes", destination: "CareCommunicationLog" } },
         ]});
       }
       setPending(null);
@@ -270,176 +370,132 @@ export function EnVizionAIScreen() {
     }
   };
 
+  const startOver = () => {
+    requestId.current += 1;
+    dispatch({ type: "conversation-clear" });
+    setPending(null); setProfilePrompt(null); lastBlockedRequestRef.current = null; setProblem("");
+  };
+
+  const changeProfileAccess = (allowed: boolean) => {
+    // The old chat can contain private record excerpts. Never carry it into
+    // a conversation with a different privacy setting.
+    startOver();
+    setBusy(false);
+    setCareDataAllowed(allowed);
+  };
+
+  const discard = () => {
+    setPending(null);
+    setProblem("");
+    dispatch({ type: "conversation-turn", messages: [
+      { ...makeMessage("assistant", "Discarded. Nothing was saved."), suggestions: nextSteps },
+    ]});
+  };
+
+  const answers = !last || last.role !== "assistant" || busy || pending || profilePrompt ? [] :
+    quickReplies(last.text, messages.at(-2)?.text);
+  const canSend = !busy && Boolean(draftText.trim());
+
+  const bar = (
+    <View style={{ paddingHorizontal: 10, paddingTop: 14, paddingBottom: 8, flexDirection: "row", alignItems: "center" }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Go back"
+        onPress={() => n.goBack()} style={{
+          width: 44, height: 44, alignItems: "center", justifyContent: "center",
+        }}>
+        <Icon name="arrow-back-outline" color="#FFFFFF" size={25}/>
+      </Pressable>
+      <Text accessibilityRole="header" style={{ flex: 1, textAlign: "center", fontFamily: "DMSans_600SemiBold", fontSize: 16, color: "#FFFFFF" }}>
+        EnVizion AI
+      </Text>
+      {isStart ? <View style={{ width: 44 }}/> :
+        <Pressable accessibilityRole="button" accessibilityLabel="Start a new AI conversation"
+          disabled={busy||saving} onPress={startOver} style={{
+            width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: busy||saving ? 0.5 : 1,
+          }}>
+          <Icon name="create-outline" color="#FFFFFF" size={23}/>
+        </Pressable>}
+    </View>
+  );
+
   return (
     <View style={{
       flex: 1,
-      backgroundColor: themeBackground("#FFFCFB"),
+      backgroundColor: page(),
       paddingBottom: Platform.OS === "ios" ? keyboardInset : 0,
     }}>
-      <AIAtmosphere/>
-      <View style={{ padding: 16, flexDirection: "row", alignItems: "center", gap: 10,
-        borderBottomWidth: 1, borderBottomColor: themeBorder("#ECE2F1") }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go back"
-          onPress={() => n.goBack()} style={{
-            width: 44, height: 44, alignItems: "center", justifyContent: "center",
-          }}>
-          <Icon name="arrow-back-outline" color={themeForeground(PURPLE)} size={25}/>
-        </Pressable>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 18, color: themeForeground(INK) }}>EnVizion AI</Text>
-          <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 11.5, color: themeForeground(MUTED) }}>
-            Your care toolkit companion
-          </Text>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Start a new AI conversation"
-          disabled={busy||saving} onPress={() => {
-            requestId.current += 1;
-            dispatch({ type: "conversation-clear" });
-            setPending(null); setProfilePrompt(null); lastBlockedRequestRef.current = null; setProblem("");
-          }} style={{
-            width: 44, height: 44, borderRadius: 22, backgroundColor: themeBackground("#F5EBFB"),
-            alignItems: "center", justifyContent: "center",
-          }}>
-          <Icon name="create-outline" color={themeForeground(PURPLE)} size={21}/>
-        </Pressable>
-      </View>
+      {!isStart && <View style={{ backgroundColor: header() }}>{bar}</View>}
 
       <ScrollView ref={scroll} style={{ flex: 1 }} automaticallyAdjustKeyboardInsets={Platform.OS !== "ios"}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
         onContentSizeChange={() => {
-          if (!busy && messages.at(-1)?.learning?.tutor) return;
+          if (isStart || (!busy && last?.learning?.tutor)) return;
           scroll.current?.scrollToEnd({ animated: false });
         }}
-        contentContainerStyle={{ paddingHorizontal: 17, paddingVertical: 16, gap: 13 }}>
-        {!messages.length && (
-          <View style={[glass(), { backgroundColor: themeBackground("#F8F0FCEC"), padding: 22, gap: 15 }]}>
-            <AIAtmosphere/>
-            <AIGlassOrb reducedMotion={reducedMotion}/>
-            <Text style={{ fontFamily: "Lora_500Medium", color: themeForeground(INK), fontSize: 29, lineHeight: 38 }}>
-              Hello, {firstName}.
-            </Text>
-            <Text style={{ fontFamily: "DMSans_400Regular", color: themeForeground(MUTED),
-              fontSize: 14, lineHeight: 22 }}>
-              Chat about your day, ask questions, explore the care toolkit, or prepare reminders and notes. What's on your mind?
-            </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 9 }}>
-              {starters.map(item => (
+        contentContainerStyle={isStart ? { paddingBottom: 8 } : { paddingHorizontal: 16, paddingVertical: 20, gap: 18 }}>
+        {isStart && <>
+          <View style={{ overflow: "hidden", borderBottomLeftRadius: 30, borderBottomRightRadius: 30,
+            // Pulling the page down shows more header color instead of a gap.
+            marginTop: -400, paddingTop: 400, backgroundColor: header() }}>
+            <View pointerEvents="none" style={{ position: "absolute", right: -46, bottom: -26 }}>
+              <EnVizionFigures width={292} left={tone("#6C338B", "#512A6B")} right={tone("#80459F", "#633884")}/>
+            </View>
+            {bar}
+            <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 30, gap: 10 }}>
+              <Text accessibilityRole="header" style={{ fontFamily: "Lora_500Medium", color: "#FFFFFF", fontSize: greetingSize, lineHeight: greetingSize + 8, letterSpacing: -0.3 }}>
+                Hello, {firstName}.{"\n"}What's on your mind?
+              </Text>
+              <Text style={{ fontFamily: "DMSans_400Regular", color: "#F0E4F7", fontSize: 15, lineHeight: 22 }}>
+                Ask a question, or start with one of these.
+              </Text>
+            </View>
+          </View>
+          <View style={{ paddingHorizontal: 16, paddingTop: 20, gap: 12 }}>
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              {mainStarters.map(item => (
                 <Pressable key={item.title} accessibilityRole="button" accessibilityLabel={item.title}
                   onPress={() => void send(item.prompt)}
                   style={({ pressed }) => ({
-                    flexBasis: "46%", flexGrow: 1, minHeight: 116, padding: 14, borderRadius: 20, overflow: "hidden",
-                    borderWidth: 1, borderColor: themeBorder("#E5D6ED"),
-                    backgroundColor: themeBackground("#FFFFFFD9"), gap: 8,
-                    opacity: pressed ? 0.82 : 1,
-                    transform: [{ scale: pressed && !reducedMotion ? 0.97 : 1 }],
-                    shadowColor: themeShadow("#653B82"), shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
+                    flex: 1, minHeight: 118, padding: 16, gap: 14, borderRadius: 22, justifyContent: "space-between",
+                    backgroundColor: soft(), opacity: pressed ? 0.75 : 1,
                   })}>
-                  <AIAtmosphere variant="corner"/>
-                  <AIIconBubble><Icon name={item.icon} color={themeForeground(PURPLE)} size={21}/></AIIconBubble>
-                  <Text style={{ fontFamily: "DMSans_600SemiBold", color: themeForeground(INK), fontSize: 12.3, lineHeight: 17 }}>
-                    {item.title}
-                  </Text>
+                  <Icon name={item.icon} color={themeForeground(PURPLE)} size={26}/>
+                  <Text style={[type.strong, { color: ink(), fontSize: 16, lineHeight: 21 }]}>{item.title}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <View>
+              {moreStarters.map((item, index) => (
+                <Pressable key={item.title} accessibilityRole="button" accessibilityLabel={item.title}
+                  onPress={() => void send(item.prompt)}
+                  style={({ pressed }) => ({
+                    minHeight: 60, paddingHorizontal: 6, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 14,
+                    borderTopWidth: index ? 1 : 0, borderTopColor: line(), opacity: pressed ? 0.6 : 1,
+                  })}>
+                  <Icon name={item.icon} color={themeForeground(PURPLE)} size={23}/>
+                  <Text style={{ flex: 1, fontFamily: "DMSans_500Medium", color: ink(), fontSize: 15.5, lineHeight: 21 }}>{item.title}</Text>
+                  <Icon name="chevron-forward" color={quiet()} size={18}/>
                 </Pressable>
               ))}
             </View>
           </View>
-        )}
+        </>}
 
-        <View style={[glass(), { padding: settingsOpen ? 17 : 12, gap: settingsOpen ? 12 : 0, backgroundColor: themeBackground("#FBF7FDEB") }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Privacy and AI settings"
-            accessibilityState={{ expanded: settingsOpen }}
-            onPress={() => setSettingsOpen(v => !v)}
-            style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}>
-            <Icon name="shield-checkmark-outline" color={themeForeground(PURPLE)} size={21}/>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 13, color: themeForeground(INK) }}>Privacy & AI settings</Text>
-              <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 11, color: themeForeground(MUTED) }}>
-                Care profile: {careDataAllowed ? "On" : "Off"} · Built-in assistant
-              </Text>
+        {messages.map(item => {
+          const latest = item.id === last?.id;
+          if (item.role === "user") return (
+            <View key={item.id} style={{ maxWidth: "80%", alignSelf: "flex-end", paddingHorizontal: 16, paddingVertical: 11,
+              borderRadius: 20, borderBottomRightRadius: 6, backgroundColor: themeAction(PURPLE) }}>
+              <Text selectable style={{ fontFamily: "DMSans_400Regular", fontSize: 15, lineHeight: 22, color: "#FFFFFF" }}>{item.text}</Text>
             </View>
-            <Icon name={settingsOpen ? "chevron-up-outline" : "chevron-down-outline"} color={themeForeground(PURPLE)} size={20}/>
-          </Pressable>
-          {settingsOpen && (<>
-          <Text style={{ color: themeForeground(MUTED), fontFamily: "DMSans_400Regular", fontSize: 11.5, lineHeight: 18 }}>
-            EnVizion answers supported questions using built-in guidance. No ChatGPT account or external AI model is connected to this chat.
-            You can separately allow it to read your authorized care profile below.
-          </Text>
-          <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-            <AIIconBubble><Icon name="shield-checkmark-outline" color={themeForeground(PURPLE)} size={22}/></AIIconBubble>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={{ color: themeForeground(INK), fontFamily: "DMSans_600SemiBold", fontSize: 13 }}>
-                Use this care profile's information
-              </Text>
-              <Text style={{ color: themeForeground(MUTED), fontFamily: "DMSans_400Regular",
-                fontSize: 11.5, lineHeight: 16.5 }}>
-                {state.careRecipientId
-                  ? `Selected: ${state.careRecipientName || "Your care profile"}`
-                  : "Select a care profile first"}
-              </Text>
-            </View>
-            <Text style={{ color: themeForeground(careDataAllowed ? "#70338F" : MUTED), fontFamily: "DMSans_600SemiBold", fontSize: 11 }}>{careDataAllowed ? "ON" : "OFF"}</Text>
-            <Switch value={careDataAllowed}
-              disabled={!state.careRecipientId || busy}
-              accessibilityLabel="Allow EnVizion to read selected authorized care profile records for this conversation"
-              onValueChange={(v) => {
-                // The old chat can contain private record excerpts. Do not send it
-                // to the provider under a different privacy preference.
-                requestId.current += 1;
-                setBusy(false);
-                dispatch({ type: "conversation-clear" });
-                setCareDataAllowed(v);
-                setProfilePrompt(null);
-                lastBlockedRequestRef.current = null;
-                setPending(null);
-                setProblem("");
-              }}
-              trackColor={{ false: "#D9D4DE", true: "#D2AAE5" }} thumbColor={PURPLE}/>
-          </View>
-          <Text style={{ fontFamily: "DMSans_400Regular", color: themeForeground(MUTED),
-            fontSize: 10.8, lineHeight: 16 }}>
-            Enable to use records for the selected authorized care profile. The toolkit service checks your care-team access before reading records. Switching this setting clears the conversation. Nothing is saved to care records without your confirmation.
-          </Text>
-          </>)}
-        </View>
-
-        {messages.map(item => (
-          <View key={item.id} onLayout={({nativeEvent}) => {
-            if (!item.learning?.tutor || item.id !== messages.at(-1)?.id || lastLesson.current === item.id) return;
-            const y = Math.max(0, nativeEvent.layout.y - 10);
-            lastLesson.current = item.id;
-            requestAnimationFrame(() => scroll.current?.scrollTo({ y, animated:false }));
-          }} style={[glass(), {
-            ...(item.learning?.tutor ? { width: "100%" as const } : {}),
-            maxWidth: item.learning?.tutor ? "100%" : "94%", alignSelf: item.role === "user" ? "flex-end" : "flex-start",
-            backgroundColor: item.role === "user" ? themeAction(PURPLE) : themeBackground("#FFFDFFF0"),
-            borderBottomRightRadius: item.role === "user" ? 7 : 22,
-            borderBottomLeftRadius: item.role === "user" ? 22 : 7,
-            padding: 16, gap: 9,
-          }]}>
-            <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 10,
-              letterSpacing: 1.2, color: item.role === "user" ? "#F0E3F8" : themeForeground(PURPLE) }}>
-              {item.role === "user" ? "YOU" : "ENVIZION AI"}
-            </Text>
-            {item.learning?.tutor ? <TutorLesson card={item.learning.tutor}
-              ask={item.id === messages.at(-1)?.id && !busy && !pending ? (s) => void send(s) : undefined}
-              onEmergency={() => n.navigate("Emergency")}
-              onTrack={item.learning.topicId || item.learning.guideId ? () => n.navigate("Guide", { id: item.learning!.guideId ?? item.learning!.topicId!, step: "Track" }) : undefined}
-              onSpecialist={() => n.navigate("Specialist", { index: specialistIndex(item.learning!.tutor!.context.id) })}/>
-            : <Text selectable style={{ fontFamily: "DMSans_400Regular", fontSize: 14,
-              lineHeight: 22, color: item.role === "user" ? "#FFFFFF" : themeForeground(INK) }}>
-              {item.text}
-            </Text>}
+          );
+          const tutor = item.learning?.tutor;
+          const extras = <>
             {item.trends && careDataAllowed && previousProfile.current === state.careRecipientId && state.careRecipientId &&
               item.id === [...messages].reverse().find(m => m.trends)?.id && (
               <AICareTrends key={state.careRecipientId + item.id} initial={item.trends} careRecipientId={state.careRecipientId}/>
             )}
-            {item.id === messages.at(-1)?.id && item.suggestions && !pending && !busy && (
-              <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
-                {item.suggestions.map(suggestion => <ActionButton key={suggestion} title={suggestion} secondary onPress={()=>void send(suggestion)}/>)}
-              </View>
-            )}
-            {item.role === "assistant" && item.id === messages.at(-1)?.id && profilePrompt && state.careRecipientId && (
-              <ActionButton title="Use profile and continue" icon="shield-checkmark-outline" secondary disabled={busy}
+            {latest && profilePrompt && state.careRecipientId && <>
+              <ActionButton title={`Use ${owner} care profile`} icon="shield-checkmark-outline" disabled={busy}
                 onPress={() => {
                   if (sendingRef.current || !state.careRecipientId || !profilePrompt) return;
                   const question = profilePrompt;
@@ -452,8 +508,15 @@ export function EnVizionAIScreen() {
                   setPending(null);
                   void send(question, false, true);
                 }}/>
-            )}
-            {item.role === "assistant" && item.learning && (!item.learning.tutor || (item.learning.guideId || item.learning.topicId) && item.id === messages.at(-1)?.id) && (
+              <ActionButton title="Not now" secondary disabled={busy} onPress={() => {
+                setProfilePrompt(null);
+                lastBlockedRequestRef.current = null;
+                dispatch({ type: "conversation-turn", messages: [
+                  makeMessage("assistant", "No problem. I'll keep to general guidance."),
+                ]});
+              }}/>
+            </>}
+            {item.learning && (!tutor || (item.learning.guideId || item.learning.topicId) && latest) && (
               <ActionButton title={item.learning.guideId ? "Open the full guide" : item.learning.topicId ? "Open this topic in Learn" : "Go to Learn"} icon="book-outline" secondary
                 onPress={() => {
                   const guideId = item.learning?.guideId ?? item.learning?.topicId;
@@ -461,83 +524,101 @@ export function EnVizionAIScreen() {
                   else n.navigate("Main", { screen: "Library" });
                 }} />
             )}
-            {item.role === "assistant" && item.resource && (
+            {item.resource && (
               <ActionButton title={item.resource.label} icon="arrow-forward-outline" secondary
                 onPress={() => n.navigate(item.resource!.destination)}/>
             )}
-            <Text style={{ fontSize: 10.5, color: item.role === "user" ? "#F0E3F8" : themeForeground(MUTED) }}>
-              {new Date(item.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-            </Text>
-          </View>
-        ))}
-        {busy && <View accessibilityLabel="Toolkit assistant is preparing a reply" style={{ flexDirection: "row",
-          alignItems: "center", gap: 10, padding: 15, borderRadius: 18, backgroundColor: themeBackground("#F6EDFB") }}>
+            {latest && answers.length > 0 && <Replies options={answers} onPick={(s) => void send(s)}/>}
+            {latest && !answers.length && item.suggestions && !pending && !busy && (
+              <Replies options={item.suggestions} onPick={(s) => void send(s)}/>
+            )}
+          </>;
+          return (
+            <View key={item.id} onLayout={({nativeEvent}) => {
+              if (!tutor || !latest || lastLesson.current === item.id) return;
+              const y = Math.max(0, nativeEvent.layout.y - 10);
+              lastLesson.current = item.id;
+              requestAnimationFrame(() => scroll.current?.scrollTo({ y, animated:false }));
+            }} style={tutor ? [card(), { padding: 16, gap: 12 }] : { gap: 12 }}>
+              {tutor ? <>
+                <TutorLesson card={tutor}
+                  ask={latest && !busy && !pending ? (s) => void send(s) : undefined}
+                  onEmergency={() => n.navigate("Emergency")}
+                  onTrack={item.learning!.topicId || item.learning!.guideId ? () => n.navigate("Guide", { id: item.learning!.guideId ?? item.learning!.topicId!, step: "Track" }) : undefined}
+                  onSpecialist={() => n.navigate("Specialist", { index: specialistIndex(tutor.context.id) })}/>
+                {extras}
+              </> : (
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+                  <View style={{ paddingTop: 1 }}>
+                    <EnVizionFigures width={28} left={tone("#ED1C24", "#FF6268")} right={tone("#80409A", "#B583D0")}/>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
+                    <Text selectable style={[type.body, { color: ink() }]}>{plainReply(item.text)}</Text>
+                    {!item.trends && extras}
+                  </View>
+                </View>
+              )}
+              {/* The chart needs the full width of the screen. */}
+              {!tutor && item.trends && extras}
+            </View>
+          );
+        })}
+        {busy && <View accessibilityLiveRegion="polite" accessibilityLabel="Toolkit assistant is preparing a reply" style={{ flexDirection: "row",
+          alignItems: "center", gap: 12, paddingLeft: 4 }}>
           <ActivityIndicator color={themeForeground(PURPLE)}/>
-          <Text style={{ fontFamily: "DMSans_400Regular", color: themeForeground(MUTED) }}>{"Checking your care toolkit…"}</Text>
+          <Text style={[type.small, { fontSize: 14, color: muted() }]}>{"Checking your care toolkit…"}</Text>
         </View>}
 
         {pending && (
-          <View style={[glass(), { padding: 20, gap: 16, backgroundColor: themeBackground("#FBF7FDEF"), borderColor: themeBorder("#D9C1EA") }]}>
-            <AIAtmosphere variant="corner"/>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: themeBorder("#E8DDED") }}>
-              <AIIconBubble><Icon name="create-outline" color={themeForeground(PURPLE)} size={22}/></AIIconBubble>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: "DMSans_700Bold", color: themeForeground(INK), fontSize: 16 }}>Review before saving</Text>
-                <Text style={{ fontFamily: "DMSans_400Regular", color: themeForeground(MUTED), fontSize: 12 }}>
-                  {pending.type === "create_reminder" ? "Reminder draft" : "Care communication note draft"}
-                </Text>
-              </View>
+          <View style={[card(), { padding: 18, gap: 14, shadowColor: themeShadow("#5C3877"), shadowOpacity: 0.06,
+            shadowRadius: 16, shadowOffset: { width: 0, height: 6 } }]}>
+            <View>
+              <Text accessibilityRole="header" style={{ fontFamily: "DMSans_700Bold", color: ink(), fontSize: 18, lineHeight: 24 }}>Check before saving</Text>
+              <Text style={[type.small, { color: muted() }]}>Nothing is saved until you confirm.</Text>
             </View>
             {pending.type === "create_reminder" ? (
               <>
-                <Editable label="Reminder title" value={pending.title} onChange={v => editPending({ title: v })}/>
-                <Editable label="Optional note" value={pending.note} onChange={v => editPending({ note: v })} multiline/>
-                <View style={{ flexDirection: "row", gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <Editable label="Date (YYYY-MM-DD)" value={pending.date} onChange={v => editPending({ date: v })}/>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Editable label="Time (HH:MM)" value={pending.time} onChange={v => editPending({ time: v })}/>
-                  </View>
+                <Editable label="Reminder" value={pending.title} onChange={v => editPending({ title: v })}/>
+                <Side>
+                  <DayField label="Date" value={pending.date} onChange={v => editPending({ date: v })}/>
+                  <TimeField label="Time" value={pending.time} onChange={v => editPending({ time: v })}/>
+                </Side>
+                <View accessibilityRole="radiogroup" accessibilityLabel="Repeat" style={{ flexDirection: "row", padding: 3, borderRadius: 16, backgroundColor: softer() }}>
+                  {(["none", "daily", "weekly"] as const).map(recurrence => {
+                    const selected = pending.recurrence === recurrence;
+                    const title = recurrence === "none" ? "Once" : recurrence === "daily" ? "Daily" : "Weekly";
+                    return (
+                      <Pressable key={recurrence} accessibilityRole="radio" accessibilityLabel={title}
+                        aria-checked={selected} accessibilityState={{ checked: selected }}
+                        onPress={() => editPending({ recurrence })}
+                        style={{ flex: 1, minHeight: 44, borderRadius: 13, alignItems: "center", justifyContent: "center",
+                          backgroundColor: selected ? themeAction(PURPLE) : "transparent" }}>
+                        <Text style={[type.strong, { fontSize: 14, color: selected ? "#FFFFFF" : themeForeground(PURPLE) }]}>{title}</Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
-                <Text style={{ color: themeForeground(MUTED), fontSize: 12 }}>Local timezone: {detectedTimezone()}</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                  {(["none", "daily", "weekly"] as const).map(recurrence => (
-                    <Pressable key={recurrence} accessibilityRole="button" accessibilityLabel={`Repeat ${recurrence}`}
-                      accessibilityState={{ selected: pending.recurrence === recurrence }}
-                      onPress={() => editPending({ recurrence })}
-                      style={{
-                        borderRadius: 17, minHeight: 44, paddingHorizontal: 14,
-                        justifyContent: "center",
-                        backgroundColor: pending.recurrence === recurrence ? themeAction(PURPLE) : themeBackground("#FFFFFF"),
-                        borderWidth: 1, borderColor: themeBorder("#E1D0EB"),
-                      }}>
-                      <Text style={{ fontSize: 12.5, color: pending.recurrence === recurrence ? "#FFFFFF" : themeForeground(PURPLE) }}>
-                        {recurrence === "none" ? "Once" : recurrence === "daily" ? "Daily" : "Weekly"}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
+                <Editable label="Note (optional)" value={pending.note} onChange={v => editPending({ note: v })} multiline/>
+                <Text style={[type.small, { color: muted() }]}>Your local time: {detectedTimezone()}</Text>
               </>
             ) : (
               <>
-                <Editable label="Note summary" value={pending.summary} onChange={v => editPending({ summary: v })}/>
-                <Editable label="Details" value={pending.notes} onChange={v => editPending({ notes: v })} multiline/>
-                <Text style={{ fontFamily: "DMSans_400Regular", color: themeForeground(MUTED), fontSize: 11.5, lineHeight: 17 }}>
-                  This note will be saved in the selected care profile’s communication log and may be seen by its authorized care team.
+                <Editable label="Short summary" value={pending.summary} onChange={v => editPending({ summary: v })}/>
+                <Editable label="Care note" value={pending.notes} onChange={v => editPending({ notes: v })} multiline minHeight={140}/>
+                <Text style={[type.small, { color: muted() }]}>
+                  This goes in {owner} care notes, where the authorized care team may see it.
                 </Text>
               </>
             )}
-            {!canEdit && <Text accessibilityRole="alert" style={{ color: themeForeground("#A84160"), fontSize: 12.5 }}>
+            {!canEdit && <Text accessibilityRole="alert" style={[type.small, { color: themeForeground("#A84160") }]}>
               Your account cannot edit this care profile. Ask an authorized caregiver to save it.
             </Text>}
             <View style={{ flexDirection: "row", gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <ActionButton title="Discard" icon="close-outline" secondary
-                  disabled={saving} onPress={() => setPending(null)}/>
+                <ActionButton title="Discard" secondary disabled={saving} onPress={discard}/>
               </View>
-              <View style={{ flex: 1.3 }}>
-                <ActionButton title={saving ? "Saving…" : "Confirm & save"} icon="checkmark-outline"
+              <View style={{ flex: 1.7 }}>
+                <ActionButton title={saving ? "Saving…" : "Confirm & save"}
                   disabled={saving || busy || !canEdit} onPress={() => void confirm()}/>
               </View>
             </View>
@@ -545,53 +626,78 @@ export function EnVizionAIScreen() {
         )}
 
         {Boolean(problem) && (
-          <View style={[glass(), { padding: 13, gap: 10, backgroundColor: themeBackground("#FFF3F5") }]}>
-            <Text accessibilityRole="alert" style={{ fontSize: 12.5, lineHeight: 18, color: themeForeground("#A73556") }}>
+          <View style={{ padding: 16, gap: 12, borderRadius: 20, backgroundColor: themeBackground("#FFF0F3") }}>
+            <Text accessibilityRole="alert" style={[type.small, { fontSize: 14, lineHeight: 20, color: themeForeground("#A73556") }]}>
               {problem}
             </Text>
             {!busy && <ActionButton title={pending ? "Retry saving draft" : "Retry AI reply"}
               secondary icon="refresh-outline" onPress={() => {
                 if (pending) { void confirm(); return; }
-                const last = [...messages].reverse().find(m => m.role === "user");
-                if (last) void send(last.text, true);
+                const lastUser = [...messages].reverse().find(m => m.role === "user");
+                if (lastUser) void send(lastUser.text, true);
                 else setProblem("");
               }}/>}
           </View>
         )}
       </ScrollView>
 
-      <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: themeBorder("#EDE3F2"),
-        gap: 7, backgroundColor: themeBackground("#FFFCFB") }}>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 9 }}>
-          <TextInput value={draftText} onChangeText={setDraftText} multiline
-            onFocus={() => requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }))}
+      <View style={{ paddingHorizontal: 16, paddingTop: 2, paddingBottom: 12, backgroundColor: page() }}>
+        <Pressable accessibilityRole="button"
+          accessibilityLabel={`Privacy settings. Care profile access is ${careDataAllowed ? "on" : "off"}. Change`}
+          onPress={() => { Keyboard.dismiss(); setSettingsOpen(true); }}
+          style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 6, flexDirection: "row", alignItems: "center", gap: 8, opacity: pressed ? 0.6 : 1 })}>
+          <Icon name={careDataAllowed ? "shield-checkmark" : "shield-checkmark-outline"} color={themeForeground(PURPLE)} size={17}/>
+          <Text numberOfLines={2} style={{ flex: 1, fontFamily: "DMSans_500Medium", fontSize: 13, lineHeight: 17, color: tone("#514866", "#C9C1D4") }}>
+            {careDataAllowed ? `Using ${owner} care profile` : "General guidance only. Records are off"}
+          </Text>
+          <Text style={[type.strong, { fontSize: 13, color: themeForeground(PURPLE) }]}>Change</Text>
+        </Pressable>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 5, paddingLeft: 6, borderRadius: 30,
+          borderWidth: 1.5, borderColor: typing ? tone("#8A4FB0", "#B583D0") : tone("#CDB5DC", "#5E4C70"),
+          backgroundColor: themeBackground("#FFFFFF") }}>
+          <TextInput value={draftText} multiline
+            onChangeText={(text) => {
+              setDraftText(text);
+              if (!text) setInputHeight(46);
+            }}
+            // Browsers do not grow a text box by themselves.
+            onContentSizeChange={({ nativeEvent }) => setInputHeight(Math.min(125, Math.max(46, nativeEvent.contentSize.height)))}
+            onFocus={() => {
+              setTyping(true);
+              if (!isStart) requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
+            }}
+            onBlur={() => setTyping(false)}
             accessibilityLabel="Message EnVizion AI"
-            placeholder={messages.at(-1)?.learning?.tutor ? "Ask a follow-up question…" : "Ask about your toolkit, or set a reminder…"}
-            placeholderTextColor={themeForeground("#958DA4")} maxLength={1800}
+            placeholder={isStart ? "Ask about care or your toolkit" : last?.learning?.tutor ? "Ask a follow-up question" : asksForNote(last?.text) ? "Write your note" : "Type a message"}
+            placeholderTextColor={quiet()} maxLength={1800}
             style={{
-              flex: 1, minHeight: 50, maxHeight: 125,
-              borderWidth: 1, borderColor: themeBorder("#E0D3EA"),
-              borderRadius: 22, paddingHorizontal: 15, paddingVertical: 13,
-              color: themeForeground(INK), fontFamily: "DMSans_400Regular",
-              fontSize: 16, lineHeight: 22, backgroundColor: themeBackground("#FFFFFF"),
+              flex: 1, minHeight: 46, maxHeight: 125,
+              paddingHorizontal: 12, paddingVertical: 12,
+              color: ink(), fontFamily: "DMSans_400Regular",
+              fontSize: 16, lineHeight: 22,
+              // The rounded frame around the field shows focus instead.
+              ...(Platform.OS === "web" ? { outlineStyle: "none" as "solid", height: draftText ? inputHeight : 46 } : {}),
             }}/>
           <Pressable accessibilityRole="button" accessibilityLabel="Send to EnVizion AI"
-            disabled={busy || !draftText.trim()}
+            accessibilityState={{ disabled: !canSend }} disabled={!canSend}
             onPress={() => void send(draftText)}
             style={({ pressed }) => ({
-              width: 51, height: 51, borderRadius: 25,
+              width: 46, height: 46, borderRadius: 23,
               alignItems: "center", justifyContent: "center",
-              backgroundColor: themeAction(PURPLE),
-              opacity: busy || !draftText.trim() ? 0.42 : pressed ? 0.7 : 1,
+              backgroundColor: canSend ? themeAction(PURPLE) : tone("#D9C3E6", "#44384F"),
+              opacity: pressed ? 0.7 : 1,
             })}>
-            <Icon name="send-outline" color="#FFFFFF" size={23}/>
+            <Icon name="arrow-up" color={canSend ? "#FFFFFF" : tone("#4A2063", "#CBA6E7")} size={23}/>
           </Pressable>
         </View>
-        {keyboardInset === 0 && <Text style={{ fontFamily: "DMSans_400Regular", color: themeForeground(MUTED), textAlign: "center",
-          fontSize: 10.3, lineHeight: 15 }}>
-          Toolkit guidance only. Not for emergencies, prescriptions or clinical decisions.
+        {keyboardInset === 0 && <Text style={{ marginTop: 8, fontFamily: "DMSans_400Regular", color: muted(), textAlign: "center",
+          fontSize: 12, lineHeight: 16 }}>
+          Toolkit guidance only. Not for emergencies,{"\n"}prescriptions or clinical decisions.
         </Text>}
       </View>
+
+      {settingsOpen && <PrivacySheet owner={owner} selected={Boolean(state.careRecipientId)} on={careDataAllowed}
+        disabled={!state.careRecipientId || busy} onChange={changeProfileAccess} onClose={() => setSettingsOpen(false)}/>}
     </View>
   );
 }

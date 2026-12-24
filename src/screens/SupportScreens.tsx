@@ -1,14 +1,13 @@
 import { TabPanel } from "../navigationMotion";
 import { themeBorder, artworkColor, themeSurface } from "../themeColors";
-import { themeBackground, themeForeground, themeShadow, themeAction } from "../themeColors";
+import { themeBackground, themeForeground, themeAction } from "../themeColors";
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, Switch, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Linking, Pressable, Switch, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import type { RootStack } from "../navigation";
 import { useCare } from "../store";
-import { specialistNames, specialists, trustedResources } from "../content";
-import { SpecialistArtwork, SPECIALIST_PALETTES, SPECIALIST_QUESTIONS, SPECIALIST_NOTES } from "../components/SpecialistArtwork";
+import { trustedResources } from "../content";
 import { loadPublishedGuide, type ClinicalContentRecord } from "../clinicalContent";
 import { ChoiceRow, EmergencyLink, MoreOptions, OrganPanel, StepHeader } from "../components/LearnSteps";
 import { ActionZoneCards, BeFastLearning } from "../components/LearnBlocks";
@@ -18,7 +17,7 @@ import { conditionTrackers, isQuestionSection } from "../conditionJourney";
 import { topicById, referencesForCondition, otherReferences, safeReference } from "../conditionReferences";
 import { TutorEntry } from "../components/TutorLesson";
 import { LessonCard, LessonProgress } from "../components/LessonCard";
-import { titleFor, specialtyIds } from "../assistant/tutorTopics";
+import { titleFor } from "../assistant/tutorTopics";
 import { learnStepSections } from "../lessons/builtInLessons";
 import { learningPromptForGuide } from "../assistant/conditionLearning";
 import {
@@ -817,217 +816,6 @@ function ReferenceRow({ label, onPress }: { label: string; onPress: () => void }
   );
 }
 
-/** These guides deliberately share navigation and accessibility, but not a generic hero illustration. */
-function SpecialtyGlass({children,accent,style}:{
-  children:React.ReactNode;accent:string;style?:any;
-}) {
-  return (
-    <View style={[{
-      overflow:"hidden",borderRadius:26,borderWidth:1,
-      borderColor:themeBorder("#E9E1F0"),backgroundColor:themeBackground("#FFFEFF"),
-      shadowColor:themeShadow(accent),shadowOpacity:0.075,
-      shadowRadius:17,shadowOffset:{width:0,height:6},elevation:2,
-    },style]}>{children}</View>
-  );
-}
-
-export function SpecialistsScreen() {
-  const n=useNav();
-  const {width}=useWindowDimensions();
-  const narrow=width<380;
-  return <Page>
-    <View style={{gap:11,marginBottom:7}}>
-      <Text style={[S.eyebrow,{color:themeForeground("#7639A5"),letterSpacing:2.7}]}>
-        WHO DOES WHAT
-      </Text>
-      <View style={{flexDirection:"row",alignItems:"center",gap:5,minHeight:166}}>
-        <View style={{flex:1,justifyContent:"center",gap:10,zIndex:1}}>
-          <Text accessibilityRole="header" style={{
-            fontFamily:"Lora_500Medium",fontSize:narrow?28:35,
-            lineHeight:narrow?38:44,letterSpacing:-.8,color:themeForeground("#17143D"),
-          }}>Understand your care team</Text>
-          <Text style={{fontFamily:"DMSans_400Regular",fontSize:14,lineHeight:21,
-            color:themeForeground("#777187")}}>
-            Many doctors, one shared goal: care for your loved one.
-          </Text>
-        </View>
-        <View style={{width:narrow?116:148,height:160,marginRight:-9}} pointerEvents="none">
-          <SpecialistArtwork index={0} height={160} motion/>
-        </View>
-      </View>
-      <Text style={[S.small,{color:themeForeground("#777187")}]}>
-        Pick a doctor to see what they do and what to ask.
-      </Text>
-    </View>
-    {specialists.map(([title,subtitle],i)=>{
-      const name=specialistNames[i];
-      const palette=SPECIALIST_PALETTES[i]??SPECIALIST_PALETTES[0];
-      return <Pressable key={title} accessibilityRole="button"
-        accessibilityLabel={`${name.plain}, ${title}`}
-        onPress={()=>n.navigate("Specialist",{index:i})}
-        style={({pressed})=>({opacity:pressed?.82:1,transform:[{scale:pressed?.994:1}]})}>
-        <SpecialtyGlass accent={palette.accent} style={{minHeight:112}}>
-          <View style={{flexDirection:"row",alignItems:"center",gap:14,
-            paddingHorizontal:17,paddingVertical:17,minHeight:112}}>
-            <View style={{width:58,height:58,borderRadius:20,
-              backgroundColor:themeBackground(palette.pale),
-              alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
-              <SpecialistArtwork index={i} height={54} compact/>
-            </View>
-            <View style={{flex:1,justifyContent:"center",gap:5}}>
-              <Text style={{fontFamily:"DMSans_700Bold",fontSize:17.5,lineHeight:23,
-                color:themeForeground("#17143D")}}>{name.plain}</Text>
-              <Text style={{fontFamily:"DMSans_400Regular",fontSize:13.5,lineHeight:19,
-                color:themeForeground("#6C6A80")}}>{name.role + " · " + subtitle.charAt(0).toLowerCase() + subtitle.slice(1)}</Text>
-            </View>
-            <View style={{width:35,height:35,borderRadius:19,alignItems:"center",
-              justifyContent:"center",backgroundColor:themeBackground(palette.pale)}}>
-              <Icon name="chevron-forward" size={22} color={themeForeground(palette.accent)}/>
-            </View>
-          </View>
-        </SpecialtyGlass>
-      </Pressable>;
-    })}
-    <Text style={[S.small,{lineHeight:19,marginTop:3}]}>
-      These specialist guides explain general care roles. Your clinical team can help with individual referrals.
-    </Text>
-  </Page>;
-}
-
-export function SpecialistScreen({route}:NativeStackScreenProps<RootStack,"Specialist">) {
-  const n=useNav();
-  const {width}=useWindowDimensions();
-  const item=specialists[route.params.index];
-  if(!item) return <Page><Heading title="Specialist not found" /></Page>;
-  const index=route.params.index;
-  const palette=SPECIALIST_PALETTES[index]??SPECIALIST_PALETTES[0];
-  const questions=SPECIALIST_QUESTIONS[index]??SPECIALIST_QUESTIONS[0];
-  const specialtyNote=SPECIALIST_NOTES[index]??SPECIALIST_NOTES[0];
-  const compact=width<380;
-  // Make room for long names rather than compressing them beside an image.
-  const name=specialistNames[index];
-  const stackedHero=compact && item[0].length>19;
-  const toAppointments=()=>n.navigate("Appointments");
-
-  return <Page>
-    <View style={{minHeight:stackedHero?310:226,position:"relative",
-      justifyContent:stackedHero?"flex-start":"center",
-      borderRadius:30,overflow:"hidden",marginHorizontal:-5,
-      backgroundColor:themeBackground("#FFFDFC")}}>
-      <View style={{width:stackedHero?"100%":compact?"63%":"61%",
-        paddingHorizontal:15,gap:9,zIndex:1,
-        paddingVertical:stackedHero?18:27}}>
-        <Text style={[S.eyebrow,{letterSpacing:2.6,fontSize:10,
-          color:themeForeground(palette.accent)}]}>MEET YOUR CARE TEAM</Text>
-        <Text accessibilityRole="header" style={{
-          fontFamily:"Lora_500Medium",fontSize:compact?30:37,
-          lineHeight:compact?39:46,letterSpacing:-1.05,
-          color:themeForeground("#17143D")}}>{name.plain}</Text>
-        <Text style={{fontFamily:"DMSans_400Regular",fontSize:14.5,
-          lineHeight:22,color:themeForeground("#777187")}}>{name.role}</Text>
-        <View style={{width:45,height:3,borderRadius:3,
-          backgroundColor:themeBackground(palette.accent),marginTop:5}}/>
-      </View>
-      <View pointerEvents="none" style={stackedHero?{
-        alignSelf:"flex-end",width:205,height:155,marginTop:-9,marginRight:-6,
-      }:{
-        position:"absolute",right:-30,bottom:-3,
-        width:compact?195:230,height:220,opacity:.96,
-      }}>
-        <SpecialistArtwork index={index} height={stackedHero?155:215} motion/>
-      </View>
-    </View>
-
-    <TutorEntry label={"What does a " + name.plain.toLowerCase() + " do?"} onPress={() => n.navigate("Assistant", { learningPrompt: "Teach me about " + titleFor(specialtyIds[index]) })} />
-    <Pressable accessibilityRole="button" accessibilityLabel={`Before your ${item[0]} visit`}
-      onPress={toAppointments} style={({pressed})=>({opacity:pressed?.82:1})}>
-      <SpecialtyGlass accent={palette.accent} style={{
-        backgroundColor:themeBackground(palette.pale)}}>
-        <View style={{flexDirection:"row",alignItems:"center",gap:15,padding:19,minHeight:137}}>
-          <View style={{width:64,height:64,borderRadius:21,
-            backgroundColor:themeBackground("#FFFFFF"),justifyContent:"center",
-            alignItems:"center",shadowColor:themeShadow(palette.accent),
-            shadowOpacity:.06,shadowRadius:9,shadowOffset:{width:0,height:3}}}>
-            <Icon name="clipboard-outline" size={33} color={themeForeground(palette.accent)}/>
-          </View>
-          <View style={{flex:1,gap:7}}>
-            <Text style={{fontFamily:"DMSans_700Bold",fontSize:19,lineHeight:24,
-              color:themeForeground("#17143D")}}>Before your visit</Text>
-            <Text style={{fontFamily:"DMSans_400Regular",fontSize:13.5,lineHeight:21,
-              color:themeForeground("#777187")}}>{item[2]}</Text>
-          </View>
-          <Icon name="chevron-forward" size={23} color={themeForeground(palette.accent)}/>
-        </View>
-      </SpecialtyGlass>
-    </Pressable>
-
-    <View style={{gap:12}}>
-      <Text style={{fontFamily:"Lora_500Medium",fontSize:25,lineHeight:34,
-        color:themeForeground("#17143D"),marginBottom:2}}>
-        A few questions to ask
-      </Text>
-      {questions.map((question,j)=><Pressable key={question.text}
-        accessibilityRole="button" accessibilityLabel={question.text}
-        onPress={toAppointments} style={({pressed})=>({opacity:pressed?.8:1})}>
-        <SpecialtyGlass accent={palette.accent} style={{minHeight:90}}>
-          <View style={{flexDirection:"row",gap:14,alignItems:"center",
-            paddingVertical:17,paddingHorizontal:15}}>
-            <View style={{width:54,height:54,borderRadius:19,backgroundColor:
-              themeBackground(j%2===0?palette.pale:"#F0E8F8"),
-              alignItems:"center",justifyContent:"center"}}>
-              <Icon name={question.icon} size={27} color={themeForeground(palette.accent)}/>
-            </View>
-            <Text style={{flex:1,fontFamily:"DMSans_500Medium",
-              fontSize:14.5,lineHeight:21,color:themeForeground("#17143D")}}>
-              {question.text}
-            </Text>
-            <View style={{height:35,width:35,borderRadius:18,
-              backgroundColor:themeBackground(palette.pale),alignItems:"center",
-              justifyContent:"center"}}>
-              <Icon name="chevron-forward" size={21} color={themeForeground(palette.accent)}/>
-            </View>
-          </View>
-        </SpecialtyGlass>
-      </Pressable>)}
-    </View>
-
-    <Pressable accessibilityRole="button" accessibilityLabel="Open my appointment questions"
-      onPress={toAppointments} style={({pressed})=>({
-        minHeight:61,borderRadius:31,paddingHorizontal:20,
-        flexDirection:"row",alignItems:"center",justifyContent:"center",gap:11,
-        backgroundColor:themeBackground("#70338F"),
-        shadowColor:themeShadow("#70338F"),shadowOpacity:.2,
-        shadowRadius:18,shadowOffset:{width:0,height:8},elevation:4,
-        opacity:pressed?.84:1})}>
-      <Icon name="document-text-outline" size={22} color={themeForeground("#FFFFFF")}/>
-      <Text style={{flex:1,textAlign:"center",fontFamily:"DMSans_600SemiBold",
-        fontSize:14.5,color:themeForeground("#FFFFFF")}}>
-        Open my appointment questions
-      </Text>
-      <Icon name="chevron-forward" size={22} color={themeForeground("#FFFFFF")}/>
-    </Pressable>
-
-    <SpecialtyGlass accent={palette.accent}>
-      <View style={{flexDirection:"row",alignItems:"flex-start",gap:12,padding:16}}>
-        <View style={{height:40,width:40,borderRadius:20,
-          alignItems:"center",justifyContent:"center",
-          backgroundColor:themeBackground(palette.pale)}}>
-          <Icon name="information-circle-outline" size={23} color={themeForeground(palette.accent)}/>
-        </View>
-        <View style={{flex:1,gap:4}}>
-          <Text style={{fontFamily:"DMSans_700Bold",fontSize:14.5,color:themeForeground("#17143D")}}>
-            About this guide
-          </Text>
-          <Text style={{fontFamily:"DMSans_400Regular",fontSize:12.5,
-            lineHeight:19,color:themeForeground("#777187")}}>
-            {specialtyNote} This is general information, not an individual treatment plan.
-            Your primary care team can help with referral questions.
-          </Text>
-        </View>
-      </View>
-    </SpecialtyGlass>
-  </Page>;
-}
 export function CoachingScreen() {
   const { state, dispatch } = useCare();
   const [topic, setTopic] = useState("Navigating care");

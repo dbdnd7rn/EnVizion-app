@@ -39,7 +39,8 @@ test("AI interface respects care consent and never writes without a review step"
   assert.match(screen,/const includeCareData = explicitlyApprovedProfile \|\| careDataAllowed/);
   assert.match(screen,/requestId\.current \+= 1/);
   assert.match(screen,/type: "conversation-clear"/);
-  assert.match(screen,/Review before saving/);
+  assert.match(screen,/Check before saving/);
+  assert.match(screen,/Nothing is saved until you confirm/);
   assert.match(screen,/Confirm & save/);
   assert.match(screen,/createCareReminder\(/);
   assert.match(screen,/createCareCommunication\(/);

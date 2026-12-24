@@ -85,7 +85,7 @@ export function LearnMoreScreen({ route }: NativeStackScreenProps<RootStack, "Le
       <Text accessibilityRole="header" style={[S.h3, { fontSize: 17 }]}>Help and support</Text>
       <Card style={{ paddingVertical: 6, paddingHorizontal: 16, gap: 0 }}>
         {caregiverGuides > 0 && <ChoiceRow title="Caregiver guides" hint={caregiverGuides + (caregiverGuides === 1 ? " guide" : " guides")} onPress={() => n.push("LearnMore", { topic: "caregiver-guides" })} />}
-        <ChoiceRow title="Your care team" hint="What each doctor does" divider={caregiverGuides > 0} onPress={() => n.navigate("Specialists")} />
+        <ChoiceRow title="Who’s who: doctors" hint="What each doctor does" divider={caregiverGuides > 0} onPress={() => n.navigate("Specialists")} />
         <ChoiceRow title="Get ready for a visit" hint="Doctor Visit Companion" divider onPress={() => n.navigate("DoctorVisitCompanion")} />
         <ChoiceRow title="Trusted websites" hint="Printable sheets and health websites" divider onPress={() => n.navigate("Resources")} />
       </Card>

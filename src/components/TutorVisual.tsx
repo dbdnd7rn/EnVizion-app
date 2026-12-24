@@ -102,7 +102,7 @@ function Model({ id, second }: { id: string; second: boolean }) {
 export function TutorVisual({ id, interactive, startSecond = false }: { id: string; interactive: boolean; startSecond?: boolean }) {
   const [view,setView] = useState(startSecond ? 1 : 0);
   const labels = visuals[id];
-  if (specialistIndex(id) >= 0) return <SpecialistArtwork index={specialistIndex(id)} height={114} compact/>;
+  if (specialistIndex(id) >= 0) return <SpecialistArtwork index={specialistIndex(id)} height={114}/>;
   if (!interactive || !labels) return <ConditionArtwork id={id} title={titleFor(id)} size={68} bare/>;
   return <View style={{ backgroundColor: themeSurface("#F5F1FB"), padding: 12, gap: 9, borderRadius: 18 }}>
     <View accessible accessibilityRole="image" accessibilityLabel={labels[view] + ". " + labels[view+2]}
