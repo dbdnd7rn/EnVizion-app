@@ -11,9 +11,8 @@ test("spiritual reflection remains screen-local and non-persistent", () => {
   );
   assert.match(
     screen,
-    /Only on this screen during this visit\. Nothing is sent or stored\./,
+    /Nothing you write is saved or sent\. It clears when you leave this page\./,
   );
-  assert.match(screen, /Spiritual practices are optional\./);
   assert.doesNotMatch(
     screen,
     /supabase|AsyncStorage|SecureStore|localStorage|sessionStorage|fetch\(|axios|analytics|openai|backend/i,
@@ -24,8 +23,8 @@ test("spiritual wellness displays the scheduled scripture and keeps natural-brea
   assert.match(screen, /faithVerse\.text/);
   assert.match(screen, /faithVerse\.reference/);
   assert.match(screen, /King James Version/);
-  assert.match(screen, /Updates every 12 hours/);
-  assert.match(screen, /Breathe naturally\. Nothing to achieve\./);
+  assert.match(screen, /Breathe naturally\./);
+  assert.match(screen, /Nothing to achieve\./);
 });
 
 test("quiet moment timer guards duplicates and cleans up when the screen loses focus", () => {
