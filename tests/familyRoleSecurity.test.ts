@@ -86,5 +86,6 @@ test("family privacy settings do not offer unavailable care-team administration"
   const privacy=read("../src/screens/PrivacyDataScreen.tsx");
   assert.match(privacy,/state\.accessRole === "owner" \|\| state\.accessRole === "caregiver"/);
   assert.match(privacy,/n\.navigate\("CareTeam"\)/);
-  assert.match(privacy,/Family Members can view approved information/);
+  assert.match(privacy,/\{canReviewTeam && \(\s*<Button\s+title="Review care team & sharing"/);
+  assert.match(privacy,/Your Primary Advocate manages who has access/);
 });

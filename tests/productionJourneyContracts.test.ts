@@ -44,7 +44,7 @@ test("care provider exposes reconnect-aware sync state", () => {
 test("privacy center exposes session revocation and minimized diagnostics", () => {
   const privacy = source("src/screens/PrivacyDataScreen.tsx");
   assert.match(privacy, /Sign out other devices/);
-  assert.match(privacy, /Send technical diagnostics/);
+  assert.match(privacy, /Send technical report/);
   assert.match(privacy, /does not include medication names/i);
 });
 

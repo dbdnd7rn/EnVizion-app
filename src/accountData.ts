@@ -12,7 +12,11 @@ async function invokeAccountData<T>(
     body,
   });
 
-  if (error) throw error;
+  if (error) {
+    // The server explains a refusal in the response body, such as a care profile that must go first.
+    const detail = await error.context?.clone?.().json().catch(() => null);
+    throw new Error(detail?.error || error.message);
+  }
   if (data?.error) throw new Error(String(data.error));
   return data as T;
 }
