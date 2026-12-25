@@ -1,5 +1,4 @@
-import { themeBackground, themeBorder, themeShadow, artworkColor, artworkBackdrop } from "../themeColors";
-import { themeForeground } from "../themeColors";
+import { artworkBackdrop, artworkColor, themeAction, themeBackground, themeBorder, themeForeground } from "../themeColors";
 import React, {
   useCallback,
   useEffect,
@@ -20,9 +19,9 @@ import {
 } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
+import Svg, { Circle } from "react-native-svg";
 import type { RootStack } from "../navigation";
-import { SpiritualLandscapeArt } from "../components/SpiritualLandscapeArt";
+import { QuietHillsArt } from "../components/QuietHillsArt";
 import {
   QUIET_MOMENT_MS,
   faithVerseAt,
@@ -32,10 +31,21 @@ import {
   quietMomentProgress,
   quietMomentRemainingSeconds,
 } from "../spiritualWellnessHelpers";
-import { Icon, Page, S } from "../ui";
+import { Icon, Page } from "../ui";
 
 type WellnessNavigation = NativeStackNavigationProp<RootStack>;
 type TimerState = "idle" | "running" | "complete";
+
+const PAPER = "#FFFDFC";
+const INK = "#12113C";
+const MUTED = "#6C6580";
+const PURPLE = "#713198";
+
+const MESSAGES: Record<TimerState, { title: string; body: string }> = {
+  idle: { title: "A quiet moment,\njust for you.", body: "One minute. Nothing to achieve." },
+  running: { title: "Breathe naturally.", body: "Nothing to achieve." },
+  complete: { title: "Your minute is complete.", body: "Stay as long as you like." },
+};
 
 function useReducedMotionPreference() {
   const [reduced, setReduced] = useState(true);
@@ -58,67 +68,16 @@ function useReducedMotionPreference() {
   return reduced;
 }
 
-function Entrance({
-  children,
-  delay = 0,
-  reducedMotion,
-}: {
-  children: React.ReactNode;
-  delay?: number;
-  reducedMotion: boolean;
-}) {
-  const progress = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      progress.setValue(1);
-      return;
-    }
-    Animated.timing(progress, {
-      toValue: 1,
-      duration: 420,
-      delay,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== "web",
-    }).start();
-  }, [delay, progress, reducedMotion]);
-
-  return (
-    <Animated.View
-      style={{
-        opacity: progress,
-        transform: [
-          {
-            translateY: progress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [12, 0],
-            }),
-          },
-        ],
-      }}
-    >
-      {children}
-    </Animated.View>
-  );
-}
-
-function QuietTimerRing({
-  elapsedMs,
-  timerState,
-  size,
-}: {
+/** The timer is the sun over the hills: the ring fills once in the quiet minute. */
+function SunTimer({ elapsedMs, timerState, size }: {
   elapsedMs: number;
   timerState: TimerState;
   size: number;
 }) {
   const progress = quietMomentProgress(elapsedMs);
-  const remainingSeconds = quietMomentRemainingSeconds(elapsedMs);
-  const radius = 67;
-  const strokeWidth = 8;
+  const clock = formatQuietMomentClock(quietMomentRemainingSeconds(elapsedMs));
+  const radius = 74;
   const circumference = 2 * Math.PI * radius;
-  const angle = -Math.PI / 2 + progress * Math.PI * 2;
-  const dotX = 80 + radius * Math.cos(angle);
-  const dotY = 80 + radius * Math.sin(angle);
 
   return (
     <View
@@ -126,151 +85,32 @@ function QuietTimerRing({
       accessibilityLabel={
         timerState === "complete"
           ? "Quiet moment complete"
-          : `${formatQuietMomentClock(remainingSeconds)} remaining in quiet moment`
+          : `${clock} remaining in quiet moment`
       }
       style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}
     >
-      <Svg
-        width={size}
-        height={size}
-        viewBox="0 0 160 160"
-        style={{ position: "absolute" }}
-        accessibilityElementsHidden
-      >
-        <Defs>
-          <LinearGradient id="quietRing" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={artworkColor("#DCC5EB")} />
-            <Stop offset="1" stopColor={artworkColor("#B986D7")} />
-          </LinearGradient>
-        </Defs>
-        <Circle
-          cx="80"
-          cy="80"
-          r={radius}
-          fill={artworkBackdrop("#FFFFFF", "#302640")}
-          fillOpacity="0.45"
-          stroke={artworkColor("#E4D5EE")}
-          strokeWidth={strokeWidth}
-        />
-        <Circle
-          cx="80"
-          cy="80"
-          r={radius}
-          fill="none"
-          stroke="url(#quietRing)"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          strokeDasharray={`${circumference} ${circumference}`}
-          strokeDashoffset={circumference * (1 - progress)}
-          transform="rotate(-90 80 80)"
-        />
-        <Circle
-          cx={dotX}
-          cy={dotY}
-          r="5.5"
-          fill={artworkColor("#8D43B6")}
-        />
+      <Svg width={size} height={size} viewBox="0 0 160 160" style={{ position: "absolute" }} accessibilityElementsHidden>
+        <Circle cx="80" cy="80" r="77" fill={artworkBackdrop("#FFEFC9", "#362B47")} />
+        <Circle cx="80" cy="80" r={radius} fill="none" strokeWidth="5"
+          stroke={artworkBackdrop("#FFFFFF", "#574570")} />
+        {progress > 0 && (
+          <Circle cx="80" cy="80" r={radius} fill="none" strokeWidth="5" strokeLinecap="round"
+            stroke={artworkColor(artworkBackdrop("#8D43B6", "#D5B1ED"))}
+            strokeDasharray={`${circumference} ${circumference}`}
+            strokeDashoffset={circumference * (1 - progress)}
+            transform="rotate(-90 80 80)" />
+        )}
       </Svg>
-
-      <Text
-        style={{
-          fontFamily: "Lora_500Medium",
-          fontSize: 31,
-          lineHeight: 38,
-          color: themeForeground("#12113C"),
-        }}
-      >
-        {formatQuietMomentClock(remainingSeconds)}
-      </Text>
-      <Text
-        style={{
-          marginTop: 2,
-          fontFamily: "DMSans_600SemiBold",
-          fontSize: 9.5,
-          lineHeight: 14,
-          letterSpacing: 1.7,
-          textAlign: "center",
-          color: themeForeground("#76708C"),
-          textTransform: "uppercase",
-        }}
-      >
-        A quiet minute
-      </Text>
+      {timerState === "complete" ? (
+        <Icon name="checkmark" size={size * 0.3} color={themeForeground(PURPLE)} />
+      ) : (
+        <Text maxFontSizeMultiplier={1.25} style={{
+          fontFamily: "Lora_500Medium", fontSize: 46, lineHeight: 56, color: themeForeground(INK),
+        }}>
+          {clock}
+        </Text>
+      )}
     </View>
-  );
-}
-
-function GradientButton({
-  title,
-  icon,
-  disabled = false,
-  onPress,
-}: {
-  title: string;
-  icon: string;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 48,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 24,
-        overflow: "hidden",
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 10,
-        opacity: disabled ? 0.43 : pressed ? 0.82 : 1,
-        transform: [{ scale: pressed && !disabled ? 0.988 : 1 }],
-        shadowColor: themeShadow("#6E2E96"),
-        shadowOpacity: disabled ? 0 : 0.15,
-        shadowRadius: 14,
-        shadowOffset: { width: 0, height: 7 },
-        elevation: disabled ? 0 : 3,
-      })}
-    >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 440 60"
-        preserveAspectRatio="none"
-        style={{ position: "absolute", inset: 0 }}
-        accessibilityElementsHidden
-      >
-        <Defs>
-          <LinearGradient id="quietButton" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={disabled ? "#E8DFF0" : "#8F46BA"} />
-            <Stop offset="0.5" stopColor={disabled ? "#E8DFF0" : "#A04CCB"} />
-            <Stop offset="1" stopColor={disabled ? "#E8DFF0" : "#7E38A8"} />
-          </LinearGradient>
-        </Defs>
-        <Circle cx="220" cy="30" r="270" fill="url(#quietButton)" />
-      </Svg>
-      <Icon
-        name={icon}
-        size={21}
-        color={disabled ? themeForeground("#9978AE") : "#FFFFFF"}
-      />
-      <Text
-        style={{
-          fontFamily: "DMSans_600SemiBold",
-          fontSize: 15,
-          color: disabled ? themeForeground("#9978AE") : "#FFFFFF",
-          flexShrink: 1,
-          textAlign: "center",
-        }}
-      >
-        {title}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -278,14 +118,20 @@ export function WellnessScreen() {
   const navigation = useNavigation<WellnessNavigation>();
   const reducedMotion = useReducedMotionPreference();
   const { width, fontScale } = useWindowDimensions();
-  const compact = width < 420;
-  const landscapeHeight = compact ? 148 : 180;
+  // Page keeps its content column at 440 or less; the hills fill that column.
+  const heroWidth = Math.min(width, 480);
+  const sunSize = Math.round(184 * Math.max(1, Math.min(1.2, fontScale)));
+  const sunTop = 26;
+  const heroHeight = sunTop + sunSize + 112;
+  // The sky reaches up behind the words so the glow fades out instead of being cut.
+  const skyRise = 72;
+  const fade = useRef(new Animated.Value(1)).current;
 
   const [timerState, setTimerState] = useState<TimerState>("idle");
   const [elapsedMs, setElapsedMs] = useState(0);
   // Privacy boundary: reflection text intentionally remains component state only.
   const [reflection, setReflection] = useState("");
-  const [keptForVisit, setKeptForVisit] = useState(false);
+  const [reflectionOpen, setReflectionOpen] = useState(false);
   const [faithVerse, setFaithVerse] = useState(() => faithVerseAt());
 
   useFocusEffect(
@@ -385,403 +231,167 @@ export function WellnessScreen() {
         setElapsedMs(0);
         setTimerState("idle");
         setReflection("");
-        setKeptForVisit(false);
+        setReflectionOpen(false);
       };
     }, [clearTimerResources]),
   );
 
-  const timerButtonTitle =
-    timerState === "running"
-      ? "End quiet moment"
-      : timerState === "complete"
-        ? "Begin another quiet moment"
-        : "Begin quiet moment";
+  // Words soften in when the moment begins or ends.
+  useEffect(() => {
+    if (reducedMotion) {
+      fade.setValue(1);
+      return;
+    }
+    fade.setValue(0);
+    const animation = Animated.timing(fade, {
+      toValue: 1,
+      duration: 500,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== "web",
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [fade, reducedMotion, timerState]);
+
+  const running = timerState === "running";
+  const message = MESSAGES[timerState];
+  const buttonTitle = running ? "End" : timerState === "complete" ? "Begin again" : "Begin";
 
   return (
-    <Page>
-      <View
-        style={{
-          marginHorizontal: -20,
-          marginTop: -18,
-          marginBottom: -42,
-          paddingHorizontal: 20,
-          paddingTop: 12,
-          paddingBottom: 28,
-          gap: 12,
-          overflow: "hidden",
-          backgroundColor: themeBackground("#FFFDFC"),
-        }}
-      >
-        <Entrance reducedMotion={reducedMotion}>
-          <View
-            style={{
-              minHeight: 48,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 10,
-            }}
+    <Page layout={{ side: 0, top: 10, bottom: 32, gap: 0, background: themeBackground(PAPER) }}>
+      <View style={{ minHeight: 48, flexDirection: "row", alignItems: "center", paddingHorizontal: 14, gap: 6 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => navigation.goBack()}
+          style={({ pressed }) => ({
+            width: 48, height: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <Icon name="chevron-back" size={26} color={themeForeground(PURPLE)} />
+        </Pressable>
+        <Text accessibilityRole="header" style={{
+          flex: 1, fontFamily: "DMSans_600SemiBold", fontSize: 17, color: themeForeground(PURPLE),
+        }}>
+          Spiritual wellness
+        </Text>
+      </View>
+
+      <Animated.View accessibilityLiveRegion="polite" style={{
+        opacity: fade, zIndex: 1, minHeight: 132, paddingHorizontal: 24, paddingTop: 10,
+        alignItems: "center", justifyContent: "center", gap: 8,
+      }}>
+        <Text accessibilityRole="header" style={{
+          fontFamily: "Lora_500Medium", fontSize: 31, lineHeight: 39, letterSpacing: -0.6,
+          color: themeForeground(INK), textAlign: "center",
+        }}>
+          {message.title}
+        </Text>
+        <Text style={{
+          fontFamily: "DMSans_400Regular", fontSize: 16, lineHeight: 23,
+          color: themeForeground(MUTED), textAlign: "center",
+        }}>
+          {message.body}
+        </Text>
+      </Animated.View>
+
+      <View style={{ height: heroHeight, alignItems: "center", paddingTop: sunTop }}>
+        <View style={{ position: "absolute", top: -skyRise, width: heroWidth, height: heroHeight + skyRise }}>
+          <QuietHillsArt width={heroWidth} height={heroHeight + skyRise} page={PAPER}
+            sunY={skyRise + sunTop + sunSize / 2} sunRadius={sunSize / 2} />
+        </View>
+        <SunTimer elapsedMs={elapsedMs} timerState={timerState} size={sunSize} />
+      </View>
+
+      <View style={{ paddingHorizontal: 24, paddingTop: 8, alignItems: "center" }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={running ? "End quiet moment" : "Begin quiet moment"}
+          onPress={() => (runningRef.current ? endQuietMoment() : startQuietMoment())}
+          style={({ pressed }) => ({
+            minHeight: 54, minWidth: 220, paddingHorizontal: 32, paddingVertical: 12, borderRadius: 27,
+            alignItems: "center", justifyContent: "center",
+            borderWidth: 1.5,
+            borderColor: running ? artworkBackdrop("#CDB6DC", "#6F5A88") : "transparent",
+            backgroundColor: running ? "transparent" : themeAction("#7B37A6"),
+            opacity: pressed ? 0.8 : 1,
+          })}
+        >
+          <Text style={{
+            fontFamily: "DMSans_600SemiBold", fontSize: 17,
+            color: running ? themeForeground(PURPLE) : "#FFFFFF",
+          }}>
+            {buttonTitle}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Everything else steps aside while the minute is running. */}
+      {!running && (
+        <View style={{ paddingHorizontal: 28, paddingTop: 30, alignItems: "center", gap: 6 }}>
+          <Text style={{
+            fontFamily: "Lora_500Medium", fontSize: 18, lineHeight: 27,
+            color: themeForeground(INK), textAlign: "center",
+          }}>
+            {`“${faithVerse.text}”`}
+          </Text>
+          <Text accessibilityLabel={`${faithVerse.reference}, King James Version`} style={{
+            fontFamily: "DMSans_500Medium", fontSize: 13.5, lineHeight: 20, color: themeForeground(MUTED),
+          }}>
+            {faithVerse.reference} (KJV)
+          </Text>
+        </View>
+      )}
+
+      {!running && (
+        <View style={{ paddingHorizontal: 24, paddingTop: 12 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: reflectionOpen }}
+            onPress={() => setReflectionOpen((open) => !open)}
+            style={({ pressed }) => ({
+              minHeight: 48, paddingHorizontal: 16, flexDirection: "row", alignItems: "center",
+              justifyContent: "center", alignSelf: "center", gap: 8, opacity: pressed ? 0.6 : 1,
+            })}
           >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-              onPress={() => navigation.goBack()}
-              style={({ pressed }) => ({
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                backgroundColor: themeBackground("#F8F2FA"),
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: pressed ? 0.68 : 1,
-                transform: [{ scale: pressed ? 0.96 : 1 }],
-              })}
-            >
-              <Icon name="chevron-back" size={27} color={themeForeground("#713198")} />
-            </Pressable>
-            <Text
-              accessibilityRole="header"
-              style={{
-                fontFamily: "DMSans_700Bold",
-                fontSize: 19,
-                flex: 1,
-                minWidth: 0,
-                color: themeForeground("#713198"),
-              }}
-            >
-              Spiritual wellness
+            <Icon name={reflectionOpen ? "chevron-up" : "create-outline"} size={19} color={themeForeground(PURPLE)} />
+            <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 15.5, color: themeForeground(PURPLE) }}>
+              {reflectionOpen ? "Close reflection" : "Write a reflection"}
             </Text>
-          </View>
-        </Entrance>
+          </Pressable>
 
-        <Entrance delay={45} reducedMotion={reducedMotion}>
-          <View style={{ gap: 4, paddingHorizontal: 4 }}>
-            <Text
-              accessibilityRole="header"
-              style={{
-                maxWidth: 385,
-                fontFamily: "Lora_500Medium",
-                fontSize: compact ? 30 : 35,
-                letterSpacing: -0.9,
-                color: themeForeground("#12113C"),
-              }}
-            >
-              A quiet moment, just for you.
-            </Text>
-            <Text
-              style={{
-                fontFamily: "DMSans_400Regular",
-                fontSize: 15,
-                lineHeight: 21,
-                color: themeForeground("#77718A"),
-              }}
-            >
-              Space to pause. Permission to rest.
-            </Text>
-          </View>
-        </Entrance>
-
-        <Entrance delay={80} reducedMotion={reducedMotion}>
-          <View
-            style={{
-              marginHorizontal: -20,
-              height: landscapeHeight,
-              overflow: "hidden",
-            }}
-          >
-            <SpiritualLandscapeArt height={landscapeHeight} />
-          </View>
-        </Entrance>
-
-        <Entrance delay={115} reducedMotion={reducedMotion}>
-          <View
-            style={{
-              marginTop: -38,
-              marginHorizontal: 4,
-              borderRadius: 32,
-              borderWidth: 1.5,
-              borderColor: themeBorder("#FFFFFF"),
-              backgroundColor: themeBackground("#FFFFFFE8"),
-              paddingHorizontal: 14,
-              paddingTop: 14,
-              paddingBottom: 14,
-              alignItems: "center",
-              gap: 7,
-              shadowColor: themeShadow("#4B335A"),
-              shadowOpacity: 0.09,
-              shadowRadius: 24,
-              shadowOffset: { width: 0, height: 12 },
-              elevation: 5,
-            }}
-          >
-            <Icon name="sparkles-outline" size={23} color={themeForeground("#7A329F")} />
-            <Text
-              style={{
-                fontFamily: "Lora_500Medium",
-                fontSize: 22,
-                color: themeForeground("#15123F"),
-                textAlign: "center",
-              }}
-            >
-              {timerState === "complete"
-                ? "A quiet minute, complete."
-                : "You can pause here."}
-            </Text>
-            <Text
-              style={{
-                fontFamily: "DMSans_400Regular",
-                fontSize: 14,
-                lineHeight: 20,
-                color: themeForeground("#817A92"),
-                textAlign: "center",
-              }}
-            >
-              Breathe naturally. Nothing to achieve.
-            </Text>
-
-            <QuietTimerRing elapsedMs={elapsedMs} timerState={timerState} size={Math.max(124, Math.min(160, 124 * fontScale))} />
-
-            <View style={{ width: "100%" }}>
-              <GradientButton
-                title={timerButtonTitle}
-                icon={timerState === "running" ? "stop" : "play"}
-                onPress={() => {
-                  if (runningRef.current) {
-                    endQuietMoment();
-                  } else {
-                    startQuietMoment();
-                  }
+          {reflectionOpen && (
+            <View style={{ gap: 10, paddingTop: 8 }}>
+              <Text style={{
+                fontFamily: "Lora_500Medium", fontSize: 18, lineHeight: 26, color: themeForeground(INK),
+              }}>
+                What is one thing you can set down today?
+              </Text>
+              <TextInput
+                accessibilityLabel="Your reflection"
+                accessibilityHint="Nothing you write is saved or sent. It clears when you leave this page."
+                value={reflection}
+                onChangeText={setReflection}
+                multiline
+                placeholder="Write here..."
+                placeholderTextColor={themeForeground("#7F788E")}
+                textAlignVertical="top"
+                style={{
+                  minHeight: 112, borderRadius: 18, borderWidth: 1,
+                  borderColor: themeBorder("#D9CEE1"), backgroundColor: themeBackground("#FFFFFF"),
+                  paddingHorizontal: 16, paddingVertical: 14,
+                  fontFamily: "DMSans_400Regular", fontSize: 16, lineHeight: 23, color: themeForeground(INK),
                 }}
               />
-            </View>
-
-            {timerState === "complete" && (
-              <Text
-                accessibilityLiveRegion="polite"
-                style={{
-                  fontFamily: "DMSans_500Medium",
-                  fontSize: 12.5,
-                  lineHeight: 18,
-                  color: themeForeground("#6F4B83"),
-                  textAlign: "center",
-                }}
-              >
-                Your minute is complete. Stay here as long as you like.
-              </Text>
-            )}
-          </View>
-        </Entrance>
-
-        <Entrance delay={150} reducedMotion={reducedMotion}>
-          <View
-            style={{
-              alignItems: "center",
-              gap: 5,
-              paddingHorizontal: 8,
-              paddingTop: 2,
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: "DMSans_700Bold",
-                fontSize: 10,
-                lineHeight: 15,
-                letterSpacing: 3.1,
-                color: themeForeground("#7A329F"),
-                textTransform: "uppercase",
-              }}
-            >
-              A moment of faith
-            </Text>
-            <Text
-              style={{
-                fontFamily: "Lora_500Medium",
-                fontSize: 22,
-                lineHeight: 29,
-                color: themeForeground("#12113C"),
-                textAlign: "center",
-              }}
-            >
-              {`“${faithVerse.text}”`}
-            </Text>
-            <Text
-              style={{
-                fontFamily: "DMSans_600SemiBold",
-                fontSize: 10,
-                lineHeight: 16,
-                letterSpacing: 1.6,
-                color: themeForeground("#77718A"),
-                textTransform: "uppercase",
-                textAlign: "center",
-              }}
-            >
-              {faithVerse.reference} · King James Version
-            </Text>
-            <Text
-              style={{
-                fontFamily: "DMSans_400Regular",
-                fontSize: 11,
-                lineHeight: 17,
-                color: themeForeground("#77718A"),
-                textAlign: "center",
-              }}
-            >
-              Updates every 12 hours
-            </Text>
-          </View>
-        </Entrance>
-
-        <Entrance delay={185} reducedMotion={reducedMotion}>
-          <View style={{ gap: 8, paddingHorizontal: 3 }}>
-            <Text
-              accessibilityRole="header"
-              style={{
-                fontFamily: "Lora_500Medium",
-                fontSize: 24,
-                lineHeight: 30,
-                color: themeForeground("#12113C"),
-              }}
-            >
-              Your reflection
-            </Text>
-            <Text
-              style={{
-                fontFamily: "DMSans_500Medium",
-                fontSize: 15.5,
-                lineHeight: 22,
-                color: themeForeground("#252047"),
-              }}
-            >
-              What is one thing you can set down today?
-            </Text>
-
-            <TextInput
-              accessibilityLabel="Reflection for this visit"
-              accessibilityHint="This reflection stays only on this screen during this visit."
-              value={reflection}
-              onChangeText={(value) => {
-                setReflection(value);
-                setKeptForVisit(false);
-              }}
-              multiline
-              placeholder="Write here..."
-              placeholderTextColor={themeForeground("#9A93A8")}
-              textAlignVertical="top"
-              style={{
-                minHeight: 100,
-                borderRadius: 20,
-                borderWidth: 1,
-                borderColor: themeBorder("#D9CEE1"),
-                backgroundColor: themeBackground("#FFFFFF"),
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-                fontFamily: "DMSans_400Regular",
-                fontSize: 16,
-                lineHeight: 23,
-                color: themeForeground("#211D48"),
-                shadowColor: themeShadow("#4A3155"),
-                shadowOpacity: 0.035,
-                shadowRadius: 10,
-                shadowOffset: { width: 0, height: 5 },
-                elevation: 1,
-              }}
-            />
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Keep reflection for this visit"
-              accessibilityState={{ disabled: !reflection.trim() }}
-              disabled={!reflection.trim()}
-              onPress={() => setKeptForVisit(true)}
-              style={({ pressed }) => ({
-                minHeight: 48,
-                borderRadius: 24,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: themeBackground(reflection.trim() ? "#F0E8F6" : "#F5F0F7"),
-                borderWidth: 1,
-                borderColor: themeBorder("#F3ECF6"),
-                opacity: !reflection.trim() ? 0.5 : pressed ? 0.74 : 1,
-                transform: [{ scale: pressed && reflection.trim() ? 0.99 : 1 }],
-              })}
-            >
-              <Text
-                style={{
-                  fontFamily: "DMSans_600SemiBold",
-                  fontSize: 15,
-                  color: themeForeground("#8750A7"),
-                }}
-              >
-                Keep for this visit
-              </Text>
-            </Pressable>
-
-            {keptForVisit && (
-              <View
-                accessibilityLiveRegion="polite"
-                style={{
-                  minHeight: 44,
-                  borderRadius: 18,
-                  backgroundColor: themeBackground("#F8F2FA"),
-                  paddingHorizontal: 13,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 8,
-                }}
-              >
-                <Icon name="checkmark-circle-outline" size={18} color={themeForeground("#775090")} />
-                <Text
-                  style={{
-                    fontFamily: "DMSans_500Medium",
-                    fontSize: 12.5,
-                    color: themeForeground("#6E627B"),
-                  }}
-                >
-                  Kept on this screen for this visit only.
-                </Text>
-              </View>
-            )}
-          </View>
-        </Entrance>
-
-        <Entrance delay={215} reducedMotion={reducedMotion}>
-          <View
-            style={{
-              paddingHorizontal: 18,
-              flexDirection: "row",
-              alignItems: "flex-start",
-              justifyContent: "center",
-              gap: 10,
-            }}
-          >
-            <Icon name="lock-closed-outline" size={22} color={themeForeground("#777486")} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text
-                style={{
-                  fontFamily: "DMSans_400Regular",
-                  fontSize: 11.5,
-                  lineHeight: 17,
-                  color: themeForeground("#777486"),
-                  textAlign: "center",
-                }}
-              >
-                Only on this screen during this visit. Nothing is sent or stored.
-              </Text>
-              <Text
-                style={{
-                  fontFamily: "DMSans_400Regular",
-                  fontSize: 11.5,
-                  lineHeight: 17,
-                  color: themeForeground("#777486"),
-                  textAlign: "center",
-                }}
-              >
-                Spiritual practices are optional.
+              <Text style={{
+                fontFamily: "DMSans_400Regular", fontSize: 13.5, lineHeight: 20, color: themeForeground(MUTED),
+              }}>
+                Nothing you write is saved or sent. It clears when you leave this page.
               </Text>
             </View>
-          </View>
-        </Entrance>
-      </View>
+          )}
+        </View>
+      )}
     </Page>
   );
 }
