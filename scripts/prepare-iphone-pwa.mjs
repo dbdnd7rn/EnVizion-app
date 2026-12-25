@@ -47,6 +47,24 @@ const manifest = {
 };
 fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 
+// One icon and manifest per season. src/seasonalIconSwitcher.web.ts points the
+// page at the current one; the official icon above stays as the fallback.
+const seasonalDir = path.join(root, "assets", "seasonal");
+const seasonalOut = path.join(dist, "icons", "seasonal");
+fs.mkdirSync(seasonalOut, { recursive: true });
+for (const file of fs.readdirSync(seasonalDir).filter((name) => /^[A-Za-z]+\.png$/.test(name))) {
+  const season = path.basename(file, ".png");
+  fs.copyFileSync(path.join(seasonalDir, file), path.join(seasonalOut, file));
+  const icon = { src: `/icons/seasonal/${file}`, sizes: "1024x1024", type: "image/png" };
+  fs.writeFileSync(
+    path.join(seasonalOut, `${season}.webmanifest`),
+    JSON.stringify({
+      ...manifest,
+      icons: [{ ...icon, purpose: "any" }, { ...icon, purpose: "maskable" }]
+    }, null, 2) + "\n"
+  );
+}
+
 // Render runs serve with dist as its root. Keep the app shell fresh and
 // cache only the immutable, content-addressed files in the Expo export.
 fs.copyFileSync(path.join(root, "serve.json"), path.join(dist, "serve.json"));

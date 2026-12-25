@@ -32,6 +32,107 @@
     },
     "plugins": [
       "./plugins/withAndroidIconInsets",
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Winter",
+            "ios": "./assets/seasonal/Winter.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/Winter-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          },
+          {
+            "name": "NewYear",
+            "ios": "./assets/seasonal/NewYear.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/NewYear-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          },
+          {
+            "name": "Valentines",
+            "ios": "./assets/seasonal/Valentines.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/Valentines-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          },
+          {
+            "name": "StPatricks",
+            "ios": "./assets/seasonal/StPatricks.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/StPatricks-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          },
+          {
+            "name": "Easter",
+            "ios": "./assets/seasonal/Easter.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/Easter-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          },
+          {
+            "name": "Spring",
+            "ios": "./assets/seasonal/Spring.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/Spring-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          },
+          {
+            "name": "Summer",
+            "ios": "./assets/seasonal/Summer.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/Summer-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          },
+          {
+            "name": "IndependenceDay",
+            "ios": "./assets/seasonal/IndependenceDay.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/IndependenceDay-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          },
+          {
+            "name": "Fall",
+            "ios": "./assets/seasonal/Fall.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/Fall-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          },
+          {
+            "name": "Halloween",
+            "ios": "./assets/seasonal/Halloween.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/Halloween-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          },
+          {
+            "name": "Thanksgiving",
+            "ios": "./assets/seasonal/Thanksgiving.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/Thanksgiving-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          },
+          {
+            "name": "Christmas",
+            "ios": "./assets/seasonal/Christmas.png",
+            "android": {
+              "foregroundImage": "./assets/seasonal/Christmas-android.png",
+              "backgroundColor": "#FCF9F6"
+            }
+          }
+        ]
+      ],
       "expo-font",
       [
         "expo-notifications",
