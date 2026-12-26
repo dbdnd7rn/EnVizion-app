@@ -70,7 +70,7 @@ import {
   TeamConversationScreen,
 } from "./src/screens/ConversationScreens";
 import { EnVizionAIScreen } from "./src/screens/EnVizionAIScreen";
-import type { RootStack, Tabs } from "./src/navigation";
+import type { RootStack, StaffTabs, Tabs } from "./src/navigation";
 import { C, Icon } from "./src/ui";
 import { ConfirmHost } from "./src/confirmAction";
 import { NotificationsProvider } from "./src/notifications";
@@ -92,15 +92,20 @@ import { LaunchValidationScreen } from "./src/screens/LaunchValidationScreen";
 import { PilotFeedbackScreen } from "./src/screens/PilotFeedbackScreen";
 import { LaunchCenterScreen } from "./src/screens/LaunchCenterScreen";
 import { PilotConsentGate } from "./src/PilotConsentGate";
-import { PilotAdminScreen } from "./src/screens/PilotAdminScreen";
+import {
+  AdminActivityScreen, AppHealthScreen, PilotAdminScreen, PilotFeedbackAdminScreen,
+  PilotInviteScreen, PilotParticipantScreen, ProgramDocumentsScreen,
+} from "./src/screens/PilotAdminScreen";
 import { PilotIntelligenceScreen } from "./src/screens/PilotIntelligenceScreen";
 import { AccessGovernanceAdminScreen } from "./src/screens/AccessGovernanceAdminScreen";
 import { getStaffMembership, type StaffMembership } from "./src/staff";
 import {
+  StaffInboxScreen,
+  StaffMoreScreen,
   StaffSupportThreadScreen,
   StaffWorkspaceScreen,
 } from "./src/screens/StaffScreens";
-import { StaffManagementScreen } from "./src/screens/StaffManagementScreen";
+import { StaffInviteScreen } from "./src/screens/StaffManagementScreen";
 import {
   ClinicalContentEditorScreen,
   StaffClinicalContentScreen,
@@ -122,6 +127,7 @@ import {
   ResourcesScreen,
 } from "./src/screens/SupportScreens";
 import { WellnessScreen } from "./src/screens/WellnessScreen";
+import { StaffTabBar } from "./src/components/StaffTabBar";
 import { LearnCategoryScreen } from "./src/screens/LearnCategoryScreen";
 import { mainTabBarStyle, mainTabIcon, mainTabInactiveColor, mainTabLabelStyle } from "./src/components/MainTabBar";
 import { SpecialistScreen, SpecialistsScreen } from "./src/screens/DoctorScreens";
@@ -130,6 +136,8 @@ import { LearnMoreScreen } from "./src/screens/LearnMoreScreen";
 const Stack = createNativeStackNavigator<RootStack>();
 const StaffStack = createNativeStackNavigator<RootStack>();
 const Tab = createBottomTabNavigator<Tabs>();
+const StaffTab = createBottomTabNavigator<StaffTabs>();
+const StaffAccess = React.createContext<StaffMembership["role"]>("support");
 
 function PatientTabs() {
   const motion = useTabMotion();
@@ -597,11 +605,6 @@ function SignedInNavigation() {
             options={{ title: "Pilot feedback" }}
           />
           <Stack.Screen
-            name="LaunchCenter"
-            component={themedScreen(LaunchCenterScreen)}
-            options={{ title: "Launch Center" }}
-          />
-          <Stack.Screen
             name="CareTeamChat"
             component={themedScreen(CareTeamChatScreen)}
             options={{ headerShown: false }}
@@ -754,12 +757,28 @@ class StaffWorkspaceErrorBoundary extends React.Component<
   }
 }
 
-function StaffSignedInApp() {
+/** A floating bar of its own. Support sees three tabs, advocates four, admins five. */
+function StaffWorkspaceTabs() {
+  const motion = useTabMotion();
+  const role = React.useContext(StaffAccess);
+  return (
+    <StaffTab.Navigator tabBar={(props) => <StaffTabBar {...props} />} screenOptions={{ ...motion, headerShown: false }}>
+      <StaffTab.Screen name="StaffToday" component={themedScreen(StaffWorkspaceScreen)} />
+      <StaffTab.Screen name="StaffInbox" component={themedScreen(StaffInboxScreen)} />
+      {role === "admin" && <StaffTab.Screen name="StaffPeople" component={themedScreen(PilotAdminScreen)} />}
+      {role !== "support" && <StaffTab.Screen name="StaffGuides" component={themedScreen(StaffClinicalContentScreen)} />}
+      <StaffTab.Screen name="StaffMore" component={themedScreen(StaffMoreScreen)} />
+    </StaffTab.Navigator>
+  );
+}
+
+function StaffSignedInApp({ role }: { role: StaffMembership["role"] }) {
   const reducedMotion = React.useContext(ReducedMotion);
   const { dark } = useAppearance();
   const { signOut } = useAuth();
   return (
     <StaffWorkspaceErrorBoundary onSignOut={() => void signOut()}>
+      <StaffAccess.Provider value={role}>
       <ProfileAvatarProvider>
         <NotificationsProvider>
       <NavigationContainer
@@ -791,46 +810,19 @@ function StaffSignedInApp() {
           animation: reducedMotion ? "none" : "fade",
         }}
       >
-        <StaffStack.Screen
-          name="StaffWorkspace"
-          component={themedScreen(StaffWorkspaceScreen)}
-          options={{ headerShown: false }}
-        />
-        <StaffStack.Screen
-          name="StaffManagement"
-          component={themedScreen(StaffManagementScreen)}
-          options={{ title: "Manage staff" }}
-        />
-        <StaffStack.Screen
-          name="PilotAdmin"
-          component={themedScreen(PilotAdminScreen)}
-          options={{ title: "Pilot administration" }}
-        />
-        <StaffStack.Screen
-          name="PilotIntelligence"
-          component={themedScreen(PilotIntelligenceScreen)}
-          options={{ title: "Pilot intelligence" }}
-        />
-        <StaffStack.Screen
-          name="AccessGovernanceAdmin"
-          component={themedScreen(AccessGovernanceAdminScreen)}
-          options={{ title: "Access governance" }}
-        />
-        <StaffStack.Screen
-          name="ClinicalContent"
-          component={themedScreen(StaffClinicalContentScreen)}
-          options={{ title: "Clinical content" }}
-        />
-        <StaffStack.Screen
-          name="ClinicalContentEditor"
-          component={themedScreen(ClinicalContentEditorScreen)}
-          options={{ title: "Content review" }}
-        />
-        <StaffStack.Screen
-          name="StaffSupportThread"
-          component={themedScreen(StaffSupportThreadScreen)}
-          options={{ title: "Support conversation" }}
-        />
+        <StaffStack.Screen name="StaffWorkspace" component={themedScreen(StaffWorkspaceTabs)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="StaffSupportThread" component={themedScreen(StaffSupportThreadScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="StaffInvite" component={themedScreen(StaffInviteScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="PilotInvite" component={themedScreen(PilotInviteScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="PilotParticipant" component={themedScreen(PilotParticipantScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="PilotIntelligence" component={themedScreen(PilotIntelligenceScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="LaunchCenter" component={themedScreen(LaunchCenterScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="PilotFeedbackAdmin" component={themedScreen(PilotFeedbackAdminScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="ProgramDocuments" component={themedScreen(ProgramDocumentsScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="AppHealth" component={themedScreen(AppHealthScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="AccessGovernanceAdmin" component={themedScreen(AccessGovernanceAdminScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="AdminActivity" component={themedScreen(AdminActivityScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="ClinicalContentEditor" component={themedScreen(ClinicalContentEditorScreen)} options={{ headerShown: false }} />
         <StaffStack.Screen
           name="Notifications"
           component={themedScreen(NotificationsScreen)}
@@ -845,6 +837,7 @@ function StaffSignedInApp() {
     </NavigationContainer>
         </NotificationsProvider>
       </ProfileAvatarProvider>
+      </StaffAccess.Provider>
     </StaffWorkspaceErrorBoundary>
   );
 }
@@ -1004,7 +997,7 @@ function AuthGate() {
     );
   }
 
-  if (staff) return <StaffSignedInApp key={session.user.id} />;
+  if (staff) return <StaffSignedInApp key={session.user.id} role={staff.role} />;
 
   return (
     <ProfileAvatarProvider key={session.user.id}>

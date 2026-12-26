@@ -1,75 +1,214 @@
-import { TabIndicator, TabPanel } from "../navigationMotion";
-import { themeForeground, themeSurface } from "../themeColors";
-import { themeAction } from "../themeColors";
-import { useAppearance } from "../appearance";
-import { supabase } from "../supabase";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import { ProfileAvatar } from "../profileAvatar";
-import { StaffCareArtwork, StaffVolumeSparkline, requestVolumeByDay } from "../components/StaffWorkspaceVisuals";
-import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import type { RootStack } from "../navigation";
 import { useAuth } from "../auth";
+import { loadManagedClinicalContent } from "../clinicalContent";
+import {
+  AdminButton, AdminConfirm, AdminEmpty, AdminField, AdminGroup, AdminLink, AdminLoad, AdminNote,
+  AdminPage, AdminRow, AdminSegments, T, ago, plural, useAdminData,
+} from "../components/AdminCalm";
+import type { RootStack } from "../navigation";
+import { TabPanel } from "../navigationMotion";
 import { NotificationBell } from "../notifications";
+import { loadPilotOperations, loadPilotSummary } from "../pilot";
+import { ProfileAvatar } from "../profileAvatar";
 import {
-  getStaffMembership,
-  loadStaffDashboard,
-  loadStaffSupportThread,
-  sendStaffReply,
-  updateCoachingRequestStatus,
-  updateSupportRequestStatus,
-  type StaffCoachingRequest,
-  type StaffMembership,
-  type StaffSupportRequest,
-  type StaffSupportThread as StaffThread,
+  getStaffMembership, loadStaffDashboard, loadStaffSupportThread, sendStaffReply,
+  updateCoachingRequestStatus, updateSupportRequestStatus,
+  type StaffCoachingRequest, type StaffMembership, type StaffSupportRequest,
 } from "../staff";
-import {
-  Brand,
-  Button,
-  C,
-  Card,
-  Field,
-  Heading,
-  Icon,
-  Page,
-  S,
-  Section,
-  Txt,
-} from "../ui";
+import { supabase } from "../supabase";
+import { artworkBackdrop, themeAction, themeForeground, themeSurface } from "../themeColors";
+import { Brand, C, Icon } from "../ui";
 import { useNav } from "./MainScreens";
 
-function labelStatus(status: string) {
-  return status
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+const coachingOpen = (item: StaffCoachingRequest) => !["completed", "cancelled"].includes(item.status);
+const coachingWaiting = (item: StaffCoachingRequest) => item.status === "submitted" || item.status === "in_review";
+
+/** Refreshes when a request changes, without claiming to be live when it is not. */
+function useStaffUpdates(name: string, member: StaffMembership | null | undefined, refresh: () => Promise<void>) {
+  const userId = member?.userId;
+  const role = member?.role;
+  useFocusEffect(useCallback(() => {
+    if (!userId) return;
+    let alive = true;
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    const queueRefresh = () => {
+      if (debounce) clearTimeout(debounce);
+      debounce = setTimeout(() => { if (alive) void refresh(); }, 550);
+    };
+    let channel = supabase
+      .channel(`staff-${name}-${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "support_requests" }, queueRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "support_messages" }, queueRefresh);
+    if (role !== "support") {
+      channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "coaching_requests" }, queueRefresh);
+    }
+    channel.subscribe();
+    return () => {
+      alive = false;
+      if (debounce) clearTimeout(debounce);
+      void supabase.removeChannel(channel);
+    };
+  }, [name, userId, role, refresh]));
 }
 
-function StatusPill({ status }: { status: string }) {
-  const complete =
-    status === "closed" || status === "completed" || status === "cancelled";
+// Bold blocks keep their color in both themes; only the page and list behind them change.
+const block = { ink: "#1B1030", white: "#FFFFFF", purple: "#5B2482", red: "#D4283A", yellow: "#FFD25E", lilac: "#DFCBF0", coral: "#FFC4BB" };
+const faces = [block.yellow, "#E9D9F5", "#FF9C8F", "#CFE3FF"];
+const sheet = () => artworkBackdrop("#FFFFFF", "#21142D");
+const bold = (size: number, color: string) => ({ fontFamily: "DMSans_700Bold", fontSize: size, lineHeight: Math.round(size * 1.14), letterSpacing: -size * 0.03, color });
+
+type Waiting = { id: string; name: string; text: string; since: string; open: () => void };
+
+function waitWords(iso: string) {
+  const minutes = Math.max(1, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60 * 24) return Math.floor(minutes / 60) === 1 ? "1 hour" : `${Math.floor(minutes / 60)} hrs`;
+  return Math.floor(minutes / 1440) === 1 ? "1 day" : `${Math.floor(minutes / 1440)} days`;
+}
+
+function Face({ name, index, size, ring }: { name: string; index: number; size: number; ring?: string }) {
+  const letters = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "?";
   return (
-    <View
-      style={{
-        alignSelf: "flex-start",
-        borderRadius: 999,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        backgroundColor: themeSurface(complete ? "#E8F1ED" : C.lavender),
-      }}
-    >
-      <Text
-        style={[
-          S.small,
-          {
-            color: complete ? C.green : C.deep,
-            fontFamily: "DMSans_600SemiBold",
-          },
-        ]}
-      >
-        {labelStatus(status)}
-      </Text>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{
+      width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center", backgroundColor: faces[index % faces.length],
+      ...(ring ? { borderWidth: 3, borderColor: ring, marginLeft: index ? -10 : 0 } : null),
+    }}>
+      <Text maxFontSizeMultiplier={1.1} style={{ fontFamily: "DMSans_700Bold", fontSize: Math.round(size * 0.32), color: block.ink }}>{letters}</Text>
+    </View>
+  );
+}
+
+const pressed = (style: object) => ({ pressed: down }: { pressed: boolean }) => ({ ...style, opacity: down ? 0.85 : 1, transform: [{ scale: down ? 0.985 : 1 }] });
+
+/** The one block that matters most: how many people are waiting. */
+function WaitingBlock({ people, onPress }: { people: Waiting[]; onPress: () => void }) {
+  const count = people.length;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      accessibilityLabel={count ? `${count === 1 ? "1 person is" : `${count} people are`} waiting. Open inbox` : "Nobody is waiting. Open inbox"}
+      style={pressed({ minHeight: 232, borderRadius: 34, padding: 24, justifyContent: "space-between", backgroundColor: block.purple })}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+        {count ? <Text maxFontSizeMultiplier={1.1} style={{ fontFamily: "DMSans_700Bold", fontSize: 136, lineHeight: 136, letterSpacing: -7, marginTop: -10, marginLeft: -4, color: "#FFFFFF" }}>{count}</Text>
+          : <Icon name="checkmark-circle" size={92} color={block.yellow} />}
+        <View style={{ flexDirection: "row", paddingTop: 2 }}>
+          {people.slice(0, 3).map((person, index) => <Face key={person.id} name={person.name} index={index} size={50} ring={block.purple} />)}
+        </View>
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: 12 }}>
+        <Text style={[bold(24, "#FFFFFF"), { flex: 1, lineHeight: 29 }]}>{count ? (count === 1 ? "person is\nwaiting" : "people are\nwaiting") : "All caught up"}</Text>
+        <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: block.white, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ transform: [{ rotate: "-45deg" }] }}><Icon name="arrow-forward" size={27} color={block.purple} /></View>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+function QuickAction({ title, icon, main = false, disabled = false, onPress }: { title: string; icon: string; main?: boolean; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+      style={({ pressed: down }) => ({ flex: 1, alignItems: "center", gap: 7, opacity: disabled ? 0.4 : down ? 0.7 : 1 })}>
+      <View style={{ width: 62, height: 62, borderRadius: 31, alignItems: "center", justifyContent: "center", backgroundColor: main ? block.red : sheet() }}>
+        <Icon name={icon} size={25} color={main ? "#FFFFFF" : C.ink} />
+      </View>
+      <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ fontFamily: "DMSans_600SemiBold", fontSize: 14, color: C.ink }}>{title}</Text>
+    </Pressable>
+  );
+}
+
+type SmallTile = { key: string; count: number; label: string; color: string; onPress: () => void };
+function CountTile({ tile }: { tile: SmallTile }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${tile.count} ${tile.label.replace("\n", " ")}`} onPress={tile.onPress}
+      style={pressed({ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, minHeight: 92, borderRadius: 28, paddingHorizontal: 17, flexDirection: "row", alignItems: "center", gap: 11, backgroundColor: tile.color })}>
+      <Text maxFontSizeMultiplier={1.2} style={bold(36, block.ink)}>{tile.count}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={{ flex: 1, fontFamily: "DMSans_600SemiBold", fontSize: 14.5, lineHeight: 18.5, color: block.ink }}>{tile.label}</Text>
+    </Pressable>
+  );
+}
+
+/** Color blocks fill the width whatever is there: nothing is drawn for a zero. */
+function Blocks({ longest, tiles, children }: { longest?: Waiting; tiles: SmallTile[]; children?: React.ReactNode }) {
+  const beside = longest ? tiles.slice(0, 2) : [];
+  const rest = tiles.slice(beside.length);
+  const pairs = Array.from({ length: Math.ceil(rest.length / 2) }, (_, index) => rest.slice(index * 2, index * 2 + 2));
+  return (
+    <>
+      {longest && (
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Longest wait: ${longest.name}, ${waitWords(longest.since)}`} onPress={longest.open}
+            style={pressed({ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, minHeight: beside.length === 2 ? 194 : 132, borderRadius: 30, padding: 18, justifyContent: "space-between", backgroundColor: block.red })}>
+            <Text style={{ fontFamily: "DMSans_500Medium", fontSize: 15, lineHeight: 20, color: "#FFFFFF" }}>Longest wait</Text>
+            <View>
+              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit style={bold(40, "#FFFFFF")}>{waitWords(longest.since)}</Text>
+              <Text numberOfLines={1} style={{ marginTop: 3, fontFamily: "DMSans_600SemiBold", fontSize: 16.5, lineHeight: 22, color: "#FFFFFF" }}>{longest.name}</Text>
+            </View>
+          </Pressable>
+          {beside.length > 0 && <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, gap: 10 }}>{beside.map((tile) => <CountTile key={tile.key} tile={tile} />)}</View>}
+        </View>
+      )}
+      {children}
+      {pairs.length > 0 && (
+        <View style={{ gap: 10 }}>
+          {pairs.map((pair) => <View key={pair[0].key} style={{ flexDirection: "row", gap: 10 }}>{pair.map((tile) => <CountTile key={tile.key} tile={tile} />)}</View>)}
+        </View>
+      )}
+    </>
+  );
+}
+
+function NextUp({ people, onAll }: { people: Waiting[]; onAll: () => void }) {
+  if (!people.length) return null;
+  const line = artworkBackdrop("#F0E9F5", "#3A2B4A");
+  return (
+    <View style={{ borderRadius: 32, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 6, backgroundColor: sheet() }}>
+      <Text accessibilityRole="header" style={bold(21, C.ink)}>Next up</Text>
+      {people.slice(0, 4).map((person, index) => (
+        <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={`${person.name}, waiting ${waitWords(person.since)}. ${person.text}`} onPress={person.open}
+          style={({ pressed: down }) => ({ minHeight: 74, flexDirection: "row", alignItems: "center", gap: 14, borderTopWidth: index ? 1 : 0, borderTopColor: line, opacity: down ? 0.65 : 1 })}>
+          <Face name={person.name} index={index} size={48} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ fontFamily: "DMSans_600SemiBold", fontSize: 16.5, lineHeight: 22, color: C.ink }}>{person.name}</Text>
+            <Text numberOfLines={1} style={T.small()}>{person.text}</Text>
+          </View>
+          <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 14.5, color: Date.now() - Date.parse(person.since) > 3600e3 ? artworkBackdrop("#B81F33", "#FF9C8F") : themeForeground("#6C6580") }}>{ago(person.since)}</Text>
+        </Pressable>
+      ))}
+      {people.length > 4 && <AdminLink title={`See all ${people.length}`} onPress={onAll} />}
+    </View>
+  );
+}
+
+/** New requests per day for the last seven days, today in red. */
+function ThisWeek({ dates }: { dates: string[] }) {
+  const today = new Date();
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + index);
+    return { name: day.toLocaleDateString(undefined, { weekday: "narrow" }), count: dates.filter((iso) => new Date(iso).toDateString() === day.toDateString()).length };
+  });
+  const total = days.reduce((sum, day) => sum + day.count, 0);
+  const most = Math.max(1, ...days.map((day) => day.count));
+  return (
+    <View accessible accessibilityLabel={`${plural(total, "new request")} in the last 7 days`}
+      style={{ borderRadius: 30, paddingHorizontal: 22, paddingVertical: 18, flexDirection: "row", justifyContent: "space-between", backgroundColor: sheet() }}>
+      <View style={{ justifyContent: "space-between" }}>
+        <Text style={T.small()}>This week</Text>
+        <View>
+          <Text maxFontSizeMultiplier={1.2} style={bold(34, C.ink)}>{total}</Text>
+          <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 14.5, color: C.ink }}>{total === 1 ? "new request" : "new requests"}</Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 7 }}>
+        {days.map((day, index) => (
+          <View key={index} style={{ alignItems: "center", gap: 6 }}>
+            <View style={{ width: 18, height: 18 + Math.round((day.count / most) * 50), borderRadius: 9, backgroundColor: index === 6 ? block.red : artworkBackdrop("#D9C8E6", "#5A4370") }} />
+            <Text maxFontSizeMultiplier={1.1} style={{ fontFamily: "DMSans_400Regular", fontSize: 13, color: themeForeground("#6C6580") }}>{day.name}</Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -77,962 +216,254 @@ function StatusPill({ status }: { status: string }) {
 function AccessRestricted() {
   const { signOut } = useAuth();
   return (
-    <Page>
-      <Brand />
-      <Heading
-        eyebrow="ENVIZION LIFE STAFF"
-        title="Staff access required."
-        body="This workspace is only available to accounts activated as EnVizion Life staff."
-      />
-      <Card>
-        <Icon name="shield-checkmark-outline" size={30} />
-        <Text style={S.h3}>Your account is signed in, but it is not an active staff account.</Text>
-        <Txt>
-          Staff access is controlled in the secure EnVizion Life database and
-          cannot be enabled from this screen.
-        </Txt>
-      </Card>
-      <Button title="Sign out" secondary onPress={() => void signOut()} />
-    </Page>
+    <AdminPage back={false} title="Staff access required." body="Your account is signed in, but it is not an active EnVizion Life staff account. An administrator can turn staff access on.">
+      <AdminButton title="Sign out" quiet onPress={() => void signOut()} />
+    </AdminPage>
   );
 }
 
-function StaffMetricCard({
-  label,
-  count,
-  active,
-  all,
-  icon,
-  series,
-  id,
-  dark,
-}: {
-  label: string;
-  count: number;
-  active: number;
-  all: number;
-  icon: "chatbubbles-outline" | "people-outline";
-  series: number[];
-  id: "support" | "coaching";
-  dark: boolean;
-}) {
-  const ink = dark ? "#F5EEFF" : "#17143D";
-  const muted = dark ? "#C7B7D5" : "#77718F";
-  const recent = series.reduce((sum, value) => sum + value, 0);
-  const { width } = useWindowDimensions();
-  const compact = width < 690;
-  const chartWidth = compact ? Math.max(74, Math.min(120, (width - 132) / 2)) : 148;
-  return (
-    <View
-      style={{
-        flex: 1,
-        minWidth: 0,
-        minHeight: compact ? 235 : 188,
-        borderRadius: 23,
-        borderWidth: 1,
-        borderColor: dark ? "#59476C" : "#EDE6F3",
-        backgroundColor: dark ? "#282039" : "#FFFEFF",
-        padding: 14,
-        overflow: "hidden",
-        justifyContent: "space-between",
-        shadowColor: dark ? "#000000" : "#654181",
-        shadowOpacity: dark ? 0 : 0.065,
-        shadowRadius: 10,
-        shadowOffset: { width: 0, height: 5 },
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 9 }}>
-        <View style={{
-          width: 38, height: 38, borderRadius: 13,
-          backgroundColor: dark ? "#49335F" : "#F2EAFB",
-          alignItems: "center", justifyContent: "center",
-        }}>
-          <Icon name={icon} size={20} color={dark ? "#D4A8FF" : "#8438AC"} />
-        </View>
-        <Text
-          numberOfLines={3}
-          style={{
-            flex: 1, fontFamily: "DMSans_600SemiBold",
-            fontSize: 12.5, lineHeight: 17, color: ink,
-          }}
-        >
-          {label}
-        </Text>
-      </View>
-      <View style={{
-        flexDirection: compact ? "column" : "row",
-        alignItems: compact ? "flex-start" : "flex-end",
-        justifyContent: "space-between",
-      }}>
-        <View style={{ minWidth: 55, paddingBottom: 5 }}>
-          <Text style={{
-            fontFamily: "DMSans_700Bold", fontSize: 37, lineHeight: 44, color: ink,
-          }}>
-            {count}
-          </Text>
-          <Text style={{
-            fontFamily: "DMSans_500Medium", fontSize: 11.2, color: muted, lineHeight: 16,
-          }}>
-            {active} of {all} active
-          </Text>
-        </View>
-        <View style={{ alignSelf: "flex-end" }}>
-          <StaffVolumeSparkline values={series} id={id} dark={dark} width={chartWidth} />
-        </View>
-      </View>
-      <Text style={{
-        fontFamily: "DMSans_400Regular", fontSize: 11, color: muted,
-      }}>
-        {recent} new in the last 7 days
-      </Text>
-    </View>
-  );
-}
-
-function StaffQuickTile({
-  title, body, icon, onPress, width, dark,
-}: {
-  title: string;
-  body: string;
-  icon: "notifications-outline" | "people-circle-outline" | "analytics-outline" | "document-text-outline";
-  onPress: () => void;
-  width: "48.4%" | "23.3%";
-  dark: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityHint={body}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        width,
-        minHeight: 160,
-        padding: 14,
-        borderRadius: 23,
-        borderWidth: 1,
-        borderColor: dark ? "#4E3E5F" : "#EEE9F3",
-        backgroundColor: dark ? "#282137" : "#FFFEFF",
-        opacity: pressed ? 0.75 : 1,
-        transform: [{ scale: pressed ? 0.982 : 1 }],
-        shadowColor: dark ? "#000000" : "#66507F",
-        shadowOpacity: dark ? 0 : 0.06,
-        shadowRadius: 9,
-        shadowOffset: { width: 0, height: 5 },
-        gap: 9,
-      })}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{
-          width: 39, height: 39, borderRadius: 13,
-          alignItems: "center", justifyContent: "center",
-          backgroundColor: dark ? "#49345E" : "#F1E7FC",
-        }}>
-          <Icon name={icon} size={23} color={dark ? "#D7B3F8" : "#8339AE"} />
-        </View>
-        <Icon name="chevron-forward" size={15} color={dark ? "#B7A0CA" : "#9688AB"} />
-      </View>
-      <Text style={{
-        fontFamily: "DMSans_700Bold", fontSize: 14.3, lineHeight: 19,
-        color: dark ? "#F5EEFF" : "#19153E",
-      }}>
-        {title}
-      </Text>
-      <Text style={{
-        fontFamily: "DMSans_400Regular", fontSize: 11.7, lineHeight: 17,
-        color: dark ? "#C7B9D5" : "#79708D",
-      }}>
-        {body}
-      </Text>
-    </Pressable>
-  );
-}
-
-function RequestAvatar({ name, dark }: { name: string; dark: boolean }) {
-  const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "?";
-  return (
-    <View style={{
-      width: 43, height: 43, borderRadius: 22,
-      backgroundColor: dark ? "#49325B" : "#F2E9FA",
-      alignItems: "center", justifyContent: "center",
-    }}>
-      <Text style={{
-        fontFamily: "DMSans_700Bold", fontSize: 15,
-        color: dark ? "#DCC1FB" : "#883BAD",
-      }}>
-        {initials}
-      </Text>
-    </View>
-  );
-}
-
-function StaffRequestCard({
-  name, recipient, topic, status, detail, channel, createdAt, dark, onPress, children,
-}: {
-  name: string;
-  recipient: string;
-  topic: string;
-  status: string;
-  detail: string;
-  channel: string;
-  createdAt: string;
-  dark: boolean;
-  onPress?: () => void;
-  children?: React.ReactNode;
-}) {
-  const content = (
-    <>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <Text
-          numberOfLines={1}
-          style={{
-            flex: 1, fontFamily: "DMSans_700Bold", letterSpacing: 1.9,
-            fontSize: 10.5, color: dark ? "#D3A4ED" : "#73378D",
-          }}
-        >
-          {topic.toUpperCase()}
-        </Text>
-        <StatusPill status={status} />
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 11 }}>
-        <RequestAvatar name={name} dark={dark} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text numberOfLines={1} style={{
-            fontFamily: "DMSans_700Bold", fontSize: 16.5,
-            color: dark ? "#F5EEFF" : "#19143D",
-          }}>
-            {name}
-          </Text>
-          <Text numberOfLines={2} style={{
-            fontFamily: "DMSans_400Regular", fontSize: 12.5,
-            color: dark ? "#C6B8D5" : "#7D748C",
-          }}>
-            Care recipient: {recipient}
-          </Text>
-        </View>
-        {onPress && <Icon name="chevron-forward" size={18} color={dark ? "#BBA6CB" : "#9786A7"} />}
-      </View>
-      {Boolean(detail.trim()) && (
-        <Text numberOfLines={2} style={{
-          fontFamily: "DMSans_400Regular", fontSize: 13.3, lineHeight: 19,
-          color: dark ? "#EDE5F7" : "#2B254A",
-        }}>
-          {detail}
-        </Text>
-      )}
-      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-        <Text style={{
-          flex: 1, fontFamily: "DMSans_400Regular", fontSize: 11.5,
-          color: dark ? "#B9A8CA" : "#81788F",
-        }}>
-          {channel}
-        </Text>
-        <Text style={{
-          fontFamily: "DMSans_400Regular", fontSize: 11,
-          color: dark ? "#B9A8CA" : "#81788F",
-        }}>
-          {new Date(createdAt).toLocaleString()}
-        </Text>
-      </View>
-      {children}
-    </>
-  );
-  const cardStyle = {
-    backgroundColor: dark ? "#262037" : "#FFFEFF",
-    borderColor: dark ? "#4D3C60" : "#EDE6F1",
-    borderWidth: 1,
-    borderRadius: 23,
-    padding: 16,
-    gap: 13,
-    shadowColor: dark ? "#000000" : "#61447C",
-    shadowOpacity: dark ? 0 : 0.055,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-  } as const;
-  if (onPress) return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Open support request from ${name}, ${labelStatus(status)}`}
-      onPress={onPress}
-      style={({ pressed }) => ({ ...cardStyle, opacity: pressed ? 0.77 : 1 })}
-    >
-      {content}
-    </Pressable>
-  );
-  return <View style={cardStyle}>{content}</View>;
-}
-
+/** Today: color blocks for what needs a decision, longest wait first. */
 export function StaffWorkspaceScreen() {
   const n = useNav();
-  const { signOut } = useAuth();
-  const { dark } = useAppearance();
-  const { width: windowWidth } = useWindowDimensions();
-  const narrow = windowWidth < 690;
-  const [member, setMember] = useState<StaffMembership | null>(null);
-  const [support, setSupport] = useState<StaffSupportRequest[]>([]);
-  const [coaching, setCoaching] = useState<StaffCoachingRequest[]>([]);
-  const [section, setSection] = useState<"support" | "coaching">("support");
-  const [sortNewest, setSortNewest] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [message, setMessage] = useState("");
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [liveConnected, setLiveConnected] = useState(false);
-
-  const refresh = useCallback(async (silent = false) => {
-    if (!silent) setRefreshing(true);
-    setMessage("");
-    try {
-      const [membership, dashboard] = await Promise.all([
-        getStaffMembership(),
-        loadStaffDashboard(),
-      ]);
-      setMember(membership);
-      setSupport(dashboard.support);
-      setCoaching(dashboard.coaching);
-      setLastUpdated(new Date());
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "We could not load the staff workspace.");
-    } finally {
-      setLoading(false);
-      if (!silent) setRefreshing(false);
-    }
-  }, []);
-
-  useFocusEffect(useCallback(() => {
-    void refresh(true);
-  }, [refresh]));
-
-  useFocusEffect(useCallback(() => {
-    if (!member) return;
-    let alive = true;
-    let debounce: ReturnType<typeof setTimeout> | undefined;
-    setLiveConnected(false);
-    const queueRefresh = () => {
-      if (debounce) clearTimeout(debounce);
-      debounce = setTimeout(() => { if (alive) void refresh(true); }, 550);
+  const { data, loading, failed, refresh } = useAdminData(async () => {
+    const member = await getStaffMembership();
+    if (!member) return { member, support: [], coaching: [], also: null, partial: false };
+    const admin = member.role === "admin";
+    const [dashboard, pilot, operations, content] = await Promise.all([
+      loadStaffDashboard(),
+      // The rest of the day still opens if one of these cannot be checked.
+      admin ? loadPilotSummary().catch(() => undefined) : null,
+      admin ? loadPilotOperations().catch(() => undefined) : null,
+      admin ? loadManagedClinicalContent().catch(() => undefined) : null,
+    ]);
+    return {
+      member, ...dashboard,
+      also: { pilot, operations, content },
+      partial: [pilot, operations, content].includes(undefined),
     };
-    let channel = supabase
-      .channel(`staff-operations-${member.userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "support_requests" }, queueRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "support_messages" }, queueRefresh);
-    if (member.role !== "support") {
-      channel = channel.on("postgres_changes", {
-        event: "*", schema: "public", table: "coaching_requests",
-      }, queueRefresh);
-    }
-    channel.subscribe((status) => {
-      if (alive) setLiveConnected(status === "SUBSCRIBED");
-    });
-    return () => {
-      alive = false;
-      if (debounce) clearTimeout(debounce);
-      setLiveConnected(false);
-      void supabase.removeChannel(channel);
-    };
-  }, [member?.userId, member?.role, refresh]));
+  });
+  useStaffUpdates("today", data?.member, refresh);
 
-  const paper = dark ? "#171320" : "#FFFDFE";
-  const ink = dark ? "#F5EFFF" : "#17143C";
-  const muted = dark ? "#C6B8D5" : "#7A728F";
-  const card = dark ? "#261F36" : "#FFFFFFD9";
-  const border = dark ? "#514164" : "#EEE6F2";
-  const openSupport = support.filter((item) => item.status !== "closed").length;
-  const openCoaching = coaching.filter((item) => !["completed", "cancelled"].includes(item.status)).length;
-  const supportVolumes = requestVolumeByDay(support.map((item) => item.createdAt));
-  const coachingVolumes = requestVolumeByDay(coaching.map((item) => item.createdAt));
-  const sortedSupport = [...support].sort((a, b) => (sortNewest ? -1 : 1) * (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
-  const sortedCoaching = [...coaching].sort((a, b) => (sortNewest ? -1 : 1) * (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
-  const quickLinks: Array<{
-    title: string; body: string;
-    icon: "notifications-outline" | "people-circle-outline" | "analytics-outline" | "document-text-outline";
-    onPress: () => void;
-  }> = member ? [
-    {
-      title: "Notification preferences",
-      body: "Push updates, quiet hours and staff alerts.",
-      icon: "notifications-outline",
-      onPress: () => n.navigate("NotificationSettings"),
-    },
-    ...(member.role === "admin" ? [
-      {
-        title: "Manage staff access", body: "Invitations, roles and admin activity.",
-        icon: "people-circle-outline" as const, onPress: () => n.navigate("StaffManagement"),
-      },
-      {
-        title: "Pilot administration", body: "Participants, consent and readiness.",
-        icon: "analytics-outline" as const, onPress: () => n.navigate("PilotAdmin"),
-      },
-    ] : []),
-    ...(member.role !== "support" ? [
-      {
-        title: "Clinical content", body: "Draft, review and publish learning content.",
-        icon: "document-text-outline" as const, onPress: () => n.navigate("ClinicalContent"),
-      },
-    ] : []),
-  ] : [];
+  if (!data) return <AdminPage back={false}><Brand height={52} /><AdminLoad loading={loading} failed={failed} onRetry={() => void refresh()} /></AdminPage>;
+  const member = data.member;
+  if (!member) return <AccessRestricted />;
 
-  if (loading) return (
-    <Page>
-      <Brand />
-      <View style={{ minHeight: 320, justifyContent: "center", alignItems: "center", gap: 14 }}>
-        <ActivityIndicator color={C.purple} />
-        <Txt>Loading staff workspace…</Txt>
-      </View>
-    </Page>
-  );
-
-  if (!member && !message) return <AccessRestricted />;
-
-  if (!member) return (
-    <Page>
-      <Brand />
-      <Heading title="Could not load staff access" body={message} />
-      <Button title="Try again" onPress={() => void refresh()} />
-      <Button title="Sign out" secondary onPress={() => void signOut()} />
-    </Page>
-  );
-
-  const showSupport = section === "support" || member.role === "support";
-
-  const statusAction = async (
-    requestId: string, status: StaffCoachingRequest["status"],
-  ) => {
-    try {
-      await updateCoachingRequestStatus(requestId, status);
-      await refresh(true);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not update coaching status.");
-    }
-  };
+  const inbox = (section: InboxSection) => n.navigate("StaffWorkspace", { screen: "StaffInbox", params: { section } });
+  const people = () => n.navigate("StaffWorkspace", { screen: "StaffPeople" });
+  const messages = data.support.filter((item) => item.needsReply);
+  const waiting: Waiting[] = [
+    ...messages.map((item) => ({
+      id: item.id, name: item.caregiverName, text: item.lastMessage?.trim() || item.topic, since: item.waitingSince ?? item.createdAt,
+      open: () => n.navigate("StaffSupportThread", { requestId: item.id }),
+    })),
+    ...data.coaching.filter(coachingWaiting).map((item) => ({
+      id: item.id, name: item.caregiverName, text: `Coaching: ${item.topic}`, since: item.createdAt, open: () => inbox("coaching"),
+    })),
+  ].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
+  const guides = data.also?.content?.items ?? [];
+  const guidesIn = (filter: "clinical_review" | "approved") => () => n.navigate("StaffWorkspace", { screen: "StaffGuides", params: { filter } });
+  const tiles: SmallTile[] = [
+    { key: "ready", count: data.also?.pilot?.readyForActivation ?? 0, label: "ready to\nstart", color: block.yellow, onPress: people },
+    { key: "review", count: guides.filter((item) => item.status === "clinical_review").length, label: "to review", color: block.lilac, onPress: guidesIn("clinical_review") },
+    { key: "stuck", count: data.also?.pilot?.stalledParticipants ?? 0, label: "stuck for\n3 days", color: block.coral, onPress: people },
+    { key: "publish", count: guides.filter((item) => item.status === "approved").length, label: "to publish", color: block.lilac, onPress: guidesIn("approved") },
+    { key: "problems", count: data.also?.operations?.openDiagnostics ?? 0, label: "app\nproblem", color: block.coral, onPress: () => n.navigate("AppHealth") },
+  ].filter((tile) => tile.count > 0)
+    .map((tile) => ({ ...tile, label: tile.key === "review" || tile.key === "publish" ? `${tile.count === 1 ? "guide" : "guides"}\n${tile.label}` : tile.key === "problems" && tile.count > 1 ? "app\nproblems" : tile.label }));
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: paper }}
-      contentContainerStyle={{ paddingHorizontal: narrow ? 18 : 24, paddingTop: 18, paddingBottom: 46 }}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={{ width: "100%", maxWidth: 1000, alignSelf: "center", gap: 21 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <Brand />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <NotificationBell onPress={() => n.navigate("Notifications")} />
-            <View style={{
-              width: 43, height: 43, borderRadius: 23, borderWidth: 2,
-              borderColor: dark ? "#735693" : "#EBDDFA",
-              alignItems: "center", justifyContent: "center",
-              backgroundColor: dark ? "#49365B" : "#F3E9FC",
-            }}>
-              <ProfileAvatar name={member.displayName} size={37} />
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Sign out"
-              onPress={() => void signOut()}
-              style={{ paddingHorizontal: 3, paddingVertical: 12, minHeight: 44, justifyContent: "center" }}
-            >
-              <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 13, color: dark ? "#D3A7FB" : "#753298" }}>
-                Sign out
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={{
-          position: "relative", borderRadius: 30, overflow: "hidden",
-          paddingVertical: 22, paddingHorizontal: narrow ? 10 : 24,
-          minHeight: narrow ? 235 : 224,
-          backgroundColor: dark ? "#211A30" : "#FEF9FF",
-        }}>
-          <View pointerEvents="none" style={{
-            position: "absolute", top: -52, right: -38,
-            width: narrow ? 185 : 295, height: 235,
-            borderRadius: 180, backgroundColor: dark ? "#453256" : "#EAD8FB",
-            opacity: 0.41,
-          }} />
-          <View pointerEvents="none" style={{
-            position: "absolute", right: narrow ? -49 : 3, top: narrow ? 16 : 14,
-            opacity: narrow ? 0.34 : 0.82,
-          }}>
-            <StaffCareArtwork dark={dark} />
-          </View>
-          <View style={{ maxWidth: narrow ? 340 : 660, gap: 13 }}>
-            <Text style={{
-              fontFamily: "DMSans_700Bold", letterSpacing: 2.8, fontSize: 10.5,
-              color: dark ? "#D4B0F6" : "#8237A6",
-            }}>
-              ENVIZION LIFE STAFF
-            </Text>
-            <Text accessibilityRole="header" style={{
-              fontFamily: "DMSans_700Bold",
-              fontSize: narrow ? 34 : 44,
-              lineHeight: narrow ? 40 : 51, letterSpacing: -1.25,
-              color: ink, maxWidth: narrow ? 320 : 630,
-            }}>
-              Caregiver Support{"\n"}Workspace
-            </Text>
-            <Text style={{
-              fontFamily: "DMSans_400Regular", fontSize: narrow ? 14.5 : 16.5,
-              lineHeight: narrow ? 21 : 24, maxWidth: narrow ? 290 : 590, color: muted,
-            }}>
-              Welcome, {member.displayName}. Review caregiver requests and keep each conversation moving.
-            </Text>
-          </View>
-          <View style={{ marginTop: 17, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 9 }}>
-            <View style={{
-              flexDirection: "row", alignItems: "center", gap: 7,
-              borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8,
-              backgroundColor: dark ? "#1C4238" : "#EAF8F1",
-            }}>
-              <View style={{
-                width: 7, height: 7, borderRadius: 4,
-                backgroundColor: liveConnected ? "#199F68" : "#988D9C",
-              }} />
-              <Text style={{
-                fontFamily: "DMSans_700Bold", fontSize: 11.3,
-                color: dark ? "#A6E1BF" : "#187651",
-              }}>
-                {liveConnected ? "Live updates connected" : "Manual refresh available"}
-              </Text>
-            </View>
-            <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 11.5, color: muted }}>
-              {lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Not updated yet"}
-            </Text>
-          </View>
-        </View>
-
-        <View style={{
-          padding: 15, borderRadius: 29, borderWidth: 1,
-          backgroundColor: card, borderColor: border,
-          shadowColor: dark ? "#000000" : "#846199",
-          shadowOpacity: dark ? 0 : 0.075,
-          shadowRadius: 13, shadowOffset: { width: 0, height: 5 },
-          gap: 14,
-        }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
-              <View style={{
-                width: 4, height: 25, borderRadius: 3,
-                backgroundColor: dark ? "#C69AFA" : "#B962ED",
-              }} />
-              <Text style={{ fontFamily: "DMSans_700Bold", fontSize: narrow ? 19 : 22, color: ink }}>
-                Live operations
-              </Text>
-            </View>
-            <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 11.5, color: muted }}>
-              {member.role === "admin" ? "Admin access" : member.role === "advocate" ? "Advocate access" : "Support access"}
-            </Text>
-          </View>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <StaffMetricCard
-              label="Open support requests"
-              count={openSupport} active={openSupport} all={support.length}
-              series={supportVolumes} id="support" dark={dark}
-              icon="chatbubbles-outline"
-            />
-            {member.role !== "support" && (
-              <StaffMetricCard
-                label="Active coaching requests"
-                count={openCoaching} active={openCoaching} all={coaching.length}
-                series={coachingVolumes} id="coaching" dark={dark}
-                icon="people-outline"
-              />
-            )}
-          </View>
-        </View>
-
-        <View style={{
-          padding: 15, borderRadius: 27, borderWidth: 1,
-          backgroundColor: dark ? "#241D32" : "#FCF9FE",
-          borderColor: border, gap: 15,
-        }}>
-          <View style={{ gap: 4 }}>
-            <Text style={{ fontFamily: "DMSans_700Bold", fontSize: narrow ? 20 : 22, color: ink }}>
-              Quick access
-            </Text>
-            <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 12.5, color: muted }}>
-              Everything you need to manage and support.
-            </Text>
-          </View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "space-between" }}>
-            {quickLinks.map((link) => (
-              <StaffQuickTile
-                key={link.title}
-                {...link}
-                width={narrow ? "48.4%" : "23.3%"}
-                dark={dark}
-              />
-            ))}
-          </View>
-        </View>
-
-        <View accessibilityRole="tablist" style={{
-          flexDirection: "row", padding: 4, borderRadius: 999, gap: 4,
-          backgroundColor: dark ? "#30233E" : "#F0E7F8",
-        }}>
-          <TabIndicator index={showSupport ? 0 : 1} count={member.role === "support" ? 1 : 2} gap={4} inset={4}
-            style={{ top: 4, bottom: 4, borderRadius: 999, backgroundColor: dark ? "#8651A4" : "#71318D" }} />
-          {([
-            { key: "support" as const, label: `Support inbox (${support.length})`, icon: "chatbubble-outline" as const },
-            ...(member.role !== "support" ? [{ key: "coaching" as const, label: `Coaching (${coaching.length})`, icon: "people-outline" as const }] : []),
-          ]).map((option) => (
-            <Pressable
-              key={option.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: section === option.key }}
-              onPress={() => setSection(option.key)}
-              style={({ pressed }) => ({
-                flex: 1, minHeight: 49, borderRadius: 999,
-                alignItems: "center", justifyContent: "center",
-                flexDirection: "row", gap: 8, paddingHorizontal: 5,
-                opacity: pressed ? 0.79 : 1,
-              })}
-            >
-              <Icon name={option.icon} size={17} color={section === option.key ? "#FFFFFF" : (dark ? "#E4CEEF" : "#793A99")} />
-              <Text style={{
-                fontFamily: "DMSans_700Bold", fontSize: narrow ? 11.5 : 13.5,
-                color: section === option.key ? "#FFFFFF" : (dark ? "#E4CEEF" : "#693082"),
-              }}>
-                {option.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <TabPanel value={section} style={{ gap: 14 }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 11 }}>
-            <Text style={{ fontFamily: "DMSans_700Bold", fontSize: narrow ? 23 : 26, color: ink }}>
-              {showSupport ? "Support requests" : "Coaching requests"}
-            </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={sortNewest ? "Sorted newest first. Switch to oldest first" : "Sorted oldest first. Switch to newest first"}
-                onPress={() => setSortNewest((current) => !current)}
-                style={{ minHeight: 38, flexDirection: "row", alignItems: "center", gap: 3 }}
-              >
-                <Text style={{ fontFamily: "DMSans_500Medium", fontSize: 11.4, color: muted }}>
-                  {sortNewest ? "Latest first" : "Oldest first"}
-                </Text>
-                <Icon name="chevron-down" size={14} color={dark ? "#D0B5E4" : "#753B91"} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Refresh staff requests"
-                disabled={refreshing}
-                onPress={() => void refresh()}
-                style={({ pressed }) => ({
-                  borderWidth: 1, borderColor: dark ? "#8655A5" : "#C78AE0",
-                  borderRadius: 999, paddingHorizontal: 13, minHeight: 39,
-                  flexDirection: "row", alignItems: "center", gap: 5,
-                  justifyContent: "center", opacity: refreshing || pressed ? 0.6 : 1,
-                })}
-              >
-                {refreshing ? (
-                  <ActivityIndicator size="small" color={dark ? "#DAB7F6" : "#803B9B"} />
-                ) : (
-                  <Icon name="refresh" size={17} color={dark ? "#DAB7F6" : "#803B9B"} />
-                )}
-                <Text style={{
-                  fontFamily: "DMSans_600SemiBold", fontSize: 12,
-                  color: dark ? "#DAB7F6" : "#803B9B",
-                }}>
-                  Refresh
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {Boolean(message) && (
-            <View style={{
-              borderWidth: 1, borderColor: dark ? "#8E5C70" : "#EDC5D0",
-              backgroundColor: dark ? "#3D293C" : "#FFF2F5",
-              borderRadius: 17, padding: 14, gap: 9,
-            }}>
-              <Text accessibilityRole="alert" style={{
-                fontFamily: "DMSans_600SemiBold", fontSize: 13,
-                color: dark ? "#FFC1CF" : "#993B5C",
-              }}>
-                {message}
-              </Text>
-              <Button title="Try again" secondary onPress={() => void refresh()} />
-            </View>
-          )}
-
-          {showSupport ? (
-            sortedSupport.length === 0 ? (
-              <View style={{
-                borderRadius: 21, backgroundColor: card, borderWidth: 1,
-                borderColor: border, padding: 22, gap: 9, alignItems: "center",
-              }}>
-                <Icon name="checkmark-circle-outline" color={C.green} size={29} />
-                <Text style={{ fontFamily: "DMSans_700Bold", color: ink, fontSize: 15 }}>
-                  No support requests yet
-                </Text>
-                <Text style={{ fontFamily: "DMSans_400Regular", color: muted, fontSize: 12.5 }}>
-                  New caregiver requests will appear here.
-                </Text>
-              </View>
-            ) : sortedSupport.map((item) => (
-              <StaffRequestCard
-                key={item.id}
-                name={item.caregiverName} recipient={item.careRecipientName}
-                topic={item.topic} status={item.status} detail={item.context}
-                channel={item.preferredChannel} createdAt={item.createdAt}
-                dark={dark}
-                onPress={() => n.navigate("StaffSupportThread", { requestId: item.id })}
-              />
-            ))
-          ) : (
-            sortedCoaching.length === 0 ? (
-              <View style={{
-                borderRadius: 21, backgroundColor: card, borderWidth: 1,
-                borderColor: border, padding: 22, gap: 9, alignItems: "center",
-              }}>
-                <Icon name="checkmark-circle-outline" color={C.green} size={29} />
-                <Text style={{ fontFamily: "DMSans_700Bold", color: ink, fontSize: 15 }}>
-                  No coaching requests yet
-                </Text>
-                <Text style={{ fontFamily: "DMSans_400Regular", color: muted, fontSize: 12.5 }}>
-                  New coaching requests will appear here.
-                </Text>
-              </View>
-            ) : sortedCoaching.map((item) => (
-              <StaffRequestCard
-                key={item.id}
-                name={item.caregiverName} recipient={item.careRecipientName}
-                topic={item.topic} status={item.status} detail={item.message}
-                channel="Coaching request" createdAt={item.createdAt}
-                dark={dark}
-              >
-                {item.status === "submitted" && (
-                  <Button title="Mark in review" secondary onPress={() => void statusAction(item.id, "in_review")} />
-                )}
-                {item.status === "in_review" && (
-                  <Button title="Mark scheduled" onPress={() => void statusAction(item.id, "scheduled")} />
-                )}
-                {item.status === "scheduled" && (
-                  <Button title="Mark completed" onPress={() => void statusAction(item.id, "completed")} />
-                )}
-                {!["completed", "cancelled"].includes(item.status) && (
-                  <Button title="Cancel request" secondary onPress={() => void statusAction(item.id, "cancelled")} />
-                )}
-              </StaffRequestCard>
-            ))
-          )}
-        </TabPanel>
-
-        <Text style={{
-          fontFamily: "DMSans_400Regular", fontSize: 11.5,
-          lineHeight: 18, color: muted, paddingHorizontal: 4,
-        }}>
-          Staff access is enforced by Supabase Row Level Security. Caregiver medical decisions remain with the appropriate licensed healthcare team.
-        </Text>
+    <AdminPage back={false} background={artworkBackdrop("#EFE8F4", "#120A1A")}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 10, marginBottom: -4 }}>
+        <Text accessibilityRole="header" numberOfLines={1} style={[bold(31, C.ink), { flex: 1 }]}>Hi {member.displayName.split(" ")[0]}</Text>
+        <NotificationBell background={sheet()} onPress={() => n.navigate("Notifications")} />
+        <ProfileAvatar name={member.displayName} size={43} />
       </View>
-    </ScrollView>
+      <WaitingBlock people={waiting} onPress={() => inbox(messages.length || !waiting.length ? "messages" : "coaching")} />
+      {member.role === "admin" && (
+        <View style={{ flexDirection: "row" }}>
+          <QuickAction main title="Answer" icon="arrow-undo" disabled={!waiting.length} onPress={() => waiting[0]?.open()} />
+          <QuickAction title="Invite" icon="add" onPress={() => n.navigate("PilotInvite")} />
+          <QuickAction title="Coaching" icon="call-outline" onPress={() => inbox("coaching")} />
+          <QuickAction title="Results" icon="stats-chart" onPress={() => n.navigate("PilotIntelligence")} />
+        </View>
+      )}
+      <Blocks longest={waiting[0]} tiles={tiles}>
+        <NextUp people={waiting} onAll={() => inbox("messages")} />
+      </Blocks>
+      {data.partial && <AdminNote>Some of today’s blocks could not be checked. Come back in a moment.</AdminNote>}
+      <ThisWeek dates={[...data.support, ...data.coaching].map((item) => item.createdAt)} />
+    </AdminPage>
   );
 }
 
-export function StaffSupportThreadScreen({
-  route,
-}: NativeStackScreenProps<RootStack, "StaffSupportThread">) {
-  const [thread, setThread] = useState<StaffThread | null>(null);
-  const [reply, setReply] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+const nextCoaching: Partial<Record<StaffCoachingRequest["status"], { title: string; to: StaffCoachingRequest["status"] }>> = {
+  submitted: { title: "Start arranging", to: "in_review" },
+  in_review: { title: "Mark as scheduled", to: "scheduled" },
+  scheduled: { title: "Mark as done", to: "completed" },
+};
+const coachingLabel: Record<StaffCoachingRequest["status"], string> = {
+  submitted: "New", in_review: "Arranging", scheduled: "Scheduled", completed: "Done", cancelled: "Cancelled",
+};
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setMessage("");
-    try {
-      setThread(await loadStaffSupportThread(route.params.requestId));
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not load this request.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [route.params.requestId]);
+type InboxSection = "messages" | "coaching";
+export function StaffInboxScreen({ route }: { route?: { params?: { section?: InboxSection } } }) {
+  const n = useNav();
+  const asked = route?.params?.section;
+  const [section, setSection] = useState<InboxSection>(asked ?? "messages");
+  const [showClosed, setShowClosed] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  useEffect(() => { if (asked) setSection(asked); }, [asked, route?.params]);
+  const { data, loading, failed, message, setMessage, busy, refresh, run } = useAdminData(async () => {
+    const [member, dashboard] = await Promise.all([getStaffMembership(), loadStaffDashboard()]);
+    return { member, ...dashboard };
+  });
+  useStaffUpdates("inbox", data?.member, refresh);
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  if (loading) {
-    return (
-      <Page>
-        <ActivityIndicator color={C.purple} />
-        <Txt>Loading support conversation…</Txt>
-      </Page>
-    );
-  }
-
-  if (!thread) {
-    return (
-      <Page>
-        <Heading title="Support request unavailable" />
-        {Boolean(message) && <Txt>{message}</Txt>}
-        <Button title="Try again" onPress={() => void refresh()} />
-      </Page>
-    );
-  }
-
-  const request = thread.request;
-
-  async function changeStatus(status: StaffSupportRequest["status"]) {
-    setBusy(true);
-    setMessage("");
-    try {
-      await updateSupportRequestStatus(request.id, status);
-      await refresh();
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not update the request.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function send() {
-    if (!reply.trim()) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      await sendStaffReply(request.id, reply);
-      setReply("");
-      await refresh();
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not send the reply.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
+  const canCoach = Boolean(data?.member && data.member.role !== "support");
+  const showMessages = section === "messages" || !canCoach;
+  const newest = (a: string, b: string) => Date.parse(b) - Date.parse(a);
+  const support = (data?.support ?? [])
+    .filter((item) => (item.status === "closed") === showClosed)
+    .sort((a, b) => Number(Boolean(b.needsReply)) - Number(Boolean(a.needsReply)) || newest(a.lastAt ?? a.createdAt, b.lastAt ?? b.createdAt));
+  const coaching = (data?.coaching ?? [])
+    .filter((item) => coachingOpen(item) !== showClosed)
+    .sort((a, b) => Number(coachingWaiting(b)) - Number(coachingWaiting(a)) || newest(a.createdAt, b.createdAt));
 
   return (
-    <Page>
-      <Heading
-        eyebrow={request.topic}
-        title={request.caregiverName}
-        body={`Care recipient: ${request.careRecipientName}`}
-      />
-
-      <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-        <View style={S.between}>
-          <StatusPill status={request.status} />
-          <Text style={S.small}>{request.preferredChannel}</Text>
-        </View>
-        <Text style={S.h3}>Original request</Text>
-        <Txt style={{ color: C.ink }}>{request.context}</Txt>
-        <Text style={S.small}>
-          Submitted {new Date(request.createdAt).toLocaleString()}
-        </Text>
-      </Card>
-
-      <Section title="Conversation" />
-      {!thread.messages.length ? (
-        <Card>
-          <Txt>No follow-up messages yet.</Txt>
-        </Card>
-      ) : (
-        thread.messages.map((item) => {
-          const staff = item.senderType === "staff";
-          return (
-            <View
-              key={item.id}
-              style={[
-                S.card,
-                {
-                  alignSelf: staff ? "flex-end" : "flex-start",
-                  maxWidth: "94%",
-                  backgroundColor: staff ? themeAction(C.deep) : themeSurface(C.white),
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  S.eyebrow,
-                  { color: staff ? themeForeground("#E5C8ED") : C.purple },
-                ]}
-              >
-                {staff ? "ENVIZION STAFF" : request.caregiverName}
-              </Text>
-              <Text style={[S.body, { color: staff ? C.white : C.ink }]}>
-                {item.body}
-              </Text>
-              <Text
-                style={[
-                  S.small,
-                  { color: staff ? themeForeground("#DDCAE5") : C.muted },
-                ]}
-              >
-                {new Date(item.createdAt).toLocaleString()}
-              </Text>
-            </View>
-          );
-        })
-      )}
-
-      {request.status !== "closed" && (
+    <AdminPage back={false} title="Inbox" message={message} onDismiss={() => setMessage("")}>
+      {!data ? <AdminLoad loading={loading} failed={failed} onRetry={() => void refresh()} /> : (
         <>
-          <Field
-            label="Reply to caregiver"
-            value={reply}
-            onChange={setReply}
-            multiline
-          />
-          <Button
-            title={busy ? "Sending…" : "Send reply"}
-            disabled={busy || !reply.trim()}
-            icon="send-outline"
-            onPress={() => void send()}
-          />
+          {canCoach && (
+            <AdminSegments value={section} onChange={setSection}
+              options={[{ key: "messages", label: "Messages" }, { key: "coaching", label: "Coaching" }]} />
+          )}
+          <TabPanel value={section + showClosed} style={{ gap: 12 }}>
+            {showMessages ? (support.length ? (
+              <AdminGroup>
+                {support.map((item) => (
+                  <AdminRow key={item.id} person={item.caregiverName} title={item.caregiverName} dot={item.needsReply}
+                    detail={item.lastMessage?.trim() || item.topic} note={ago(item.lastAt ?? item.createdAt)}
+                    onPress={() => n.navigate("StaffSupportThread", { requestId: item.id })} />
+                ))}
+              </AdminGroup>
+            ) : <AdminEmpty title={showClosed ? "No closed messages" : "All caught up"} body={showClosed ? undefined : "New messages from caregivers appear here."} />)
+              : (coaching.length ? (
+                <AdminGroup>
+                  {coaching.map((item) => {
+                    const next = nextCoaching[item.status];
+                    return (
+                      <AdminRow key={item.id} person={item.caregiverName} title={item.caregiverName} dot={item.status === "submitted"}
+                        detail={item.topic} note={coachingLabel[item.status]} open={open === item.id}
+                        onPress={() => { setCancelling(null); setOpen(open === item.id ? null : item.id); }}>
+                        {Boolean(item.message.trim()) && <Text style={[T.body(), { color: C.ink }]}>{item.message}</Text>}
+                        <AdminNote>Caring for {item.careRecipientName}. Sent {new Date(item.createdAt).toLocaleDateString()}.</AdminNote>
+                        {next && <AdminButton title={next.title} disabled={busy !== null}
+                          onPress={() => void run(item.id, () => updateCoachingRequestStatus(item.id, next.to), `Moved to ${coachingLabel[next.to].toLowerCase()}.`)} />}
+                        {coachingOpen(item) && (cancelling === item.id ? (
+                          <AdminConfirm danger question={`Cancel ${item.caregiverName}’s coaching request?`} confirm="Cancel it" disabled={busy !== null}
+                            onCancel={() => setCancelling(null)}
+                            onConfirm={() => { setCancelling(null); void run(item.id, () => updateCoachingRequestStatus(item.id, "cancelled"), "Request cancelled."); }} />
+                        ) : <AdminLink title="Cancel request" danger disabled={busy !== null} onPress={() => setCancelling(item.id)} />)}
+                      </AdminRow>
+                    );
+                  })}
+                </AdminGroup>
+              ) : <AdminEmpty title={showClosed ? "No past requests" : "No coaching requests"} body={showClosed ? undefined : "New requests appear here."} />)}
+          </TabPanel>
+          <AdminLink title={showClosed ? "Back to open" : showMessages ? "See closed messages" : "See past requests"} onPress={() => { setOpen(null); setShowClosed(!showClosed); }} />
         </>
       )}
+    </AdminPage>
+  );
+}
 
-      <Section title="Request status" />
-      <View style={{ gap: 10 }}>
-        {request.status === "submitted" && (
-          <Button
-            title="Mark in review"
-            secondary
-            disabled={busy}
-            onPress={() => void changeStatus("in_review")}
-          />
-        )}
-        {request.status !== "closed" && (
-          <Button
-            title="Close request"
-            secondary
-            disabled={busy}
-            onPress={() => void changeStatus("closed")}
-          />
-        )}
-        {request.status === "closed" && (
-          <Button
-            title="Reopen for review"
-            secondary
-            disabled={busy}
-            onPress={() => void changeStatus("in_review")}
-          />
-        )}
+export function StaffSupportThreadScreen({ route }: NativeStackScreenProps<RootStack, "StaffSupportThread">) {
+  const [reply, setReply] = useState("");
+  const { data: thread, loading, failed, message, setMessage, busy, refresh, run } =
+    useAdminData(() => loadStaffSupportThread(route.params.requestId));
+  // Keep a half-written reply when the same screen shows another request.
+  const requestId = useRef(route.params.requestId);
+  useEffect(() => {
+    if (requestId.current === route.params.requestId) return;
+    requestId.current = route.params.requestId;
+    setReply("");
+    void refresh();
+  }, [refresh, route.params.requestId]);
+
+  if (!thread) return <AdminPage><AdminLoad loading={loading} failed={failed} onRetry={() => void refresh()} /></AdminPage>;
+  const request = thread.request;
+  const closed = request.status === "closed";
+  const setStatus = (status: StaffSupportRequest["status"], done: string) =>
+    void run("status", () => updateSupportRequestStatus(request.id, status), done);
+  const bubbles = [
+    { id: "request", staff: false, body: request.context, createdAt: request.createdAt },
+    ...thread.messages.map((item) => ({ id: item.id, staff: item.senderType === "staff", body: item.body, createdAt: item.createdAt })),
+  ];
+
+  return (
+    <AdminPage title={request.caregiverName} body={`${request.topic}. Caring for ${request.careRecipientName}.`}
+      right={<AdminLink title={closed ? "Reopen" : "Close"} disabled={busy !== null}
+        onPress={() => setStatus(closed ? "in_review" : "closed", closed ? "Conversation reopened." : "Conversation closed.")} />}
+      message={message} onDismiss={() => setMessage("")}>
+      <View style={{ gap: 14 }}>
+        {bubbles.map((item) => (
+          <View key={item.id} style={{ maxWidth: "86%", gap: 4, alignSelf: item.staff ? "flex-end" : "flex-start" }}>
+            <View style={{
+              paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20,
+              borderBottomRightRadius: item.staff ? 6 : 20, borderBottomLeftRadius: item.staff ? 20 : 6,
+              backgroundColor: item.staff ? themeAction("#7B37A6") : themeSurface("#F3ECF9"),
+            }}>
+              <Text accessibilityLabel={`${item.staff ? "Staff" : request.caregiverName}: ${item.body}`}
+                style={{ fontFamily: "DMSans_400Regular", fontSize: 16, lineHeight: 23, color: item.staff ? "#FFFFFF" : C.ink }}>{item.body}</Text>
+            </View>
+            <Text style={[T.small(), { fontSize: 12.5, textAlign: item.staff ? "right" : "left" }]}>{item.staff ? "EnVizion team, " : ""}{ago(item.createdAt)}</Text>
+          </View>
+        ))}
       </View>
-
-      {Boolean(message) && (
-        <Text accessibilityRole="alert" style={[S.body, { color: C.rose }]}>
-          {message}
-        </Text>
+      {closed ? <AdminNote>This conversation is closed. Reopen it to reply.</AdminNote> : (
+        <View style={{ gap: 12 }}>
+          {request.preferredChannel !== "In-app inbox" && <AdminNote>{request.caregiverName.split(" ")[0]} asked for an answer on {request.preferredChannel}.</AdminNote>}
+          <AdminField label="Your reply" value={reply} onChange={setReply} multiline />
+          <AdminButton title={busy === "reply" ? "Sending…" : "Send"} disabled={busy !== null || !reply.trim()}
+            onPress={() => void run("reply", () => sendStaffReply(request.id, reply), "Reply sent.").then((sent) => { if (sent) setReply(""); })} />
+          <AdminNote>Replies are support, not medical care or emergency help.</AdminNote>
+        </View>
       )}
+    </AdminPage>
+  );
+}
 
-      <Txt style={S.small}>
-        Replies are support communications, not emergency monitoring or a
-        substitute for professional medical care.
-      </Txt>
-    </Page>
+/** Everything that is not needed every day, in plain groups. */
+export function StaffMoreScreen() {
+  const n = useNav();
+  const { signOut } = useAuth();
+  const [leaving, setLeaving] = useState(false);
+  const { data: member, loading, failed, refresh } = useAdminData(getStaffMembership);
+  if (!member) return <AdminPage back={false} title="More"><AdminLoad loading={loading} failed={failed} onRetry={() => void refresh()} /></AdminPage>;
+  const admin = member.role === "admin";
+  return (
+    <AdminPage back={false} title="More">
+      {admin && (
+        <AdminGroup title="Pilot">
+          <AdminRow title="Results" detail="How far people have come" onPress={() => n.navigate("PilotIntelligence")} />
+          <AdminRow title="Launch" detail="Checks and sign-off before going live" onPress={() => n.navigate("LaunchCenter")} />
+          <AdminRow title="Feedback" detail="What testers tell us" onPress={() => n.navigate("PilotFeedbackAdmin")} />
+          <AdminRow title="Documents" detail="Privacy, consent and terms" onPress={() => n.navigate("ProgramDocuments")} />
+        </AdminGroup>
+      )}
+      {admin && (
+        <AdminGroup title="Safety">
+          <AdminRow title="App health" detail="Errors and failed deliveries" onPress={() => n.navigate("AppHealth")} />
+          <AdminRow title="Access reviews" detail="Who can see each care profile" onPress={() => n.navigate("AccessGovernanceAdmin")} />
+          <AdminRow title="Admin activity" detail="What administrators changed" onPress={() => n.navigate("AdminActivity")} />
+        </AdminGroup>
+      )}
+      <AdminGroup title="You">
+        <AdminRow title="Notifications" detail="Alerts and quiet hours" onPress={() => n.navigate("NotificationSettings")} />
+        <AdminRow title="Sign out" detail={member.displayName} onPress={() => setLeaving(true)} />
+      </AdminGroup>
+      {leaving && <AdminConfirm question="Sign out of EnVizion Life staff?" confirm="Sign out" onCancel={() => setLeaving(false)} onConfirm={() => void signOut()} />}
+    </AdminPage>
   );
 }

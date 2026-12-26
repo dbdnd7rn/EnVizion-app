@@ -1,684 +1,153 @@
-import { themeAction, themeSurface } from "../themeColors";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import React, { useState } from "react";
+import { View } from "react-native";
 import {
-  loadLaunchAdminDashboard,
-  saveLaunchWave,
-  signLaunchWave,
-  type LaunchAdminDashboard,
-  type LaunchPlatform,
-  type LaunchWave,
-  type LaunchWaveStatus,
+  AdminButton, AdminCheck, AdminChoices, AdminConfirm, AdminField, AdminGroup, AdminLink, AdminLoad, AdminNote, AdminPage, AdminRow, plural, useAdminData, words,
+} from "../components/AdminCalm";
+import {
+  loadLaunchAdminDashboard, saveLaunchWave, signLaunchWave,
+  type LaunchGate, type LaunchPlatform, type LaunchRole, type LaunchWave, type LaunchWaveStatus, type RecoveryDrillType,
 } from "../launchValidation";
-import { gateHeadline } from "../launchValidationHelpers";
-import {
-  Button,
-  C,
-  Card,
-  Field,
-  Heading,
-  Icon,
-  Page,
-  S,
-  Section,
-  Txt,
-} from "../ui";
 import { useNav } from "./MainScreens";
 
-const statuses: LaunchWaveStatus[] = ["draft", "active", "cancelled"];
-
-const platforms: Array<{ id: LaunchPlatform; label: string }> = [
-  { id: "ios", label: "iOS" },
-  { id: "android", label: "Android" },
-  { id: "web", label: "Web" },
+const platforms: Array<{ key: LaunchPlatform; label: string }> = [
+  { key: "ios", label: "iPhone (iOS)" }, { key: "android", label: "Android" }, { key: "web", label: "Web" },
 ];
+const roles: Array<{ key: LaunchRole; label: string }> = [
+  { key: "owner", label: "Primary Advocate" }, { key: "caregiver", label: "Co-Caregiver" },
+  { key: "patient", label: "Care Recipient" }, { key: "viewer", label: "Family Member" },
+];
+const drills: Array<{ key: RecoveryDrillType; label: string }> = [
+  { key: "network_reconnect", label: "Reconnects after losing internet" }, { key: "session_revocation", label: "Signs out a lost device" },
+  { key: "packet_recovery", label: "Recovers a failed care packet" }, { key: "notification_recovery", label: "Recovers a failed notification" },
+];
+const documents = [["privacy_notice", "Privacy notice"], ["pilot_consent", "Pilot consent"], ["terms_of_use", "Terms of use"]] as const;
+const statusWords: Record<LaunchWaveStatus, string> = { draft: "Draft", active: "Running", completed: "Finished", cancelled: "Cancelled" };
 
-function Metric({ value, label }: { value: number; label: string }) {
-  return (
-    <View style={{ flex: 1, minWidth: 110 }}>
-      <Text style={[S.title, { fontSize: 26, color: C.deep }]}>{value}</Text>
-      <Txt style={S.small}>{label}</Txt>
-    </View>
-  );
+type WaveForm = { waveId: string | null; name: string; cohort: string; status: LaunchWaveStatus; requiredPlatforms: LaunchPlatform[]; notes: string };
+
+function waveNote(wave: LaunchWave, gate?: LaunchGate): { note: string; tone: "good" | "warn" | "plain" } {
+  if (gate?.signoff?.status === "approved") return { note: "Approved", tone: "good" };
+  if (wave.status === "cancelled") return { note: "Cancelled", tone: "plain" };
+  if (gate?.signoff?.status === "held") return { note: "On hold", tone: "warn" };
+  if (gate?.ready) return { note: "Ready", tone: "good" };
+  return { note: gate ? `${gate.blockers.length} to fix` : statusWords[wave.status], tone: gate?.blockers.length ? "warn" : "plain" };
 }
 
-function Choice({
-  selected,
-  label,
-  onPress,
-  disabled,
-}: {
-  selected: boolean;
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: selected, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[
-        S.pill,
-        {
-          minHeight: 44,
-          justifyContent: "center",
-          paddingHorizontal: 14,
-          opacity: disabled ? 0.55 : 1,
-          backgroundColor: selected ? themeAction(C.purple) : C.lavender,
-        },
-      ]}
-    >
-      <Text style={[S.small, { color: selected ? C.white : C.deep }]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
+/** Launch: is the foundation there, then each wave with its checks and one decision. */
 export function LaunchCenterScreen() {
   const n = useNav();
-  const [dashboard, setDashboard] = useState<LaunchAdminDashboard | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
+  const [form, setForm] = useState<WaveForm | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [confirming, setConfirming] = useState<"approved" | "held" | null>(null);
+  const { data: dashboard, loading, failed, message, setMessage, busy, refresh, run } = useAdminData(loadLaunchAdminDashboard);
+  if (!dashboard) return <AdminPage title="Launch"><AdminLoad loading={loading} failed={failed} onRetry={() => void refresh()} /></AdminPage>;
+  const { foundation } = dashboard;
 
-  const [waveId, setWaveId] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [cohort, setCohort] = useState("");
-  const [status, setStatus] = useState<LaunchWaveStatus>("draft");
-  const [requiredPlatforms, setRequiredPlatforms] = useState<LaunchPlatform[]>([
-    "ios",
-    "android",
-    "web",
-  ]);
-  const [notes, setNotes] = useState("");
-  const [signoffNote, setSignoffNote] = useState("");
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setMessage("");
-    try {
-      const data = await loadLaunchAdminDashboard();
-      setDashboard(data);
-      setCohort((current) =>
-        current &&
-        data.foundation.cohorts.some((item) => item.cohort === current)
-          ? current
-          : data.foundation.cohorts[0]?.cohort ?? "",
-      );
-    } catch (error) {
-      setDashboard(null);
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Launch Center could not be loaded.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  const gateMap = useMemo(
-    () =>
-      new Map(
-        (dashboard?.gates ?? []).map((gate) => [gate.waveId, gate]),
-      ),
-    [dashboard],
-  );
-
-  const selectedFoundationCohort = useMemo(
-    () =>
-      dashboard?.foundation.cohorts.find((item) => item.cohort === cohort) ??
-      null,
-    [cohort, dashboard],
-  );
-
-  function clearForm() {
-    setWaveId(null);
-    setName("");
-    setCohort(dashboard?.foundation.cohorts[0]?.cohort ?? "");
-    setStatus("draft");
-    setRequiredPlatforms(["ios", "android", "web"]);
-    setNotes("");
-  }
-
-  function editWave(wave: LaunchWave) {
-    setWaveId(wave.id);
-    setName(wave.name);
-    setCohort(wave.cohort);
-    setStatus(wave.status);
-    setRequiredPlatforms(wave.requiredPlatforms);
-    setNotes(wave.notes);
-    setMessage("Launch wave loaded into the editor.");
-  }
-
-  async function saveWave() {
-    if (busy || !name.trim() || !cohort.trim()) return;
-    setBusy("wave");
-    setMessage("");
-    try {
-      await saveLaunchWave({
-        waveId,
-        name,
-        cohort,
-        status,
-        requiredPlatforms,
-        notes,
-      });
-      clearForm();
-      await refresh();
-      setMessage(waveId ? "Launch wave updated." : "Launch wave created.");
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Launch wave could not be saved.",
-      );
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function signoff(
-    targetWaveId: string,
-    signoffStatus: "approved" | "held",
-  ) {
-    if (busy) return;
-    setBusy("signoff-" + targetWaveId);
-    setMessage("");
-    try {
-      await signLaunchWave({
-        waveId: targetWaveId,
-        status: signoffStatus,
-        notes: signoffNote,
-      });
-      setSignoffNote("");
-      await refresh();
-      setMessage(
-        signoffStatus === "approved"
-          ? "Launch sign-off approved and the wave was completed."
-          : "Launch placed on hold with a timestamped readiness snapshot.",
-      );
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Launch sign-off could not be recorded.",
-      );
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  if (loading && !dashboard) {
+  if (form) {
+    const cohort = foundation.cohorts.find((item) => item.cohort === form.cohort);
+    const cannotRun = !cohort?.activationReady;
     return (
-      <Page>
-        <ActivityIndicator color={C.purple} />
-        <Txt>Loading Launch Center…</Txt>
-      </Page>
+      <AdminPage back={false} title={form.waveId ? "Edit launch wave" : "New launch wave"} message={message} onDismiss={() => setMessage("")}
+        body="A wave is one group testing the app before you go live.">
+        <AdminField label="Name" value={form.name} onChange={(name) => setForm({ ...form, name })} />
+        <AdminGroup title="Pilot group">
+          <View style={{ padding: 14 }}>
+            <AdminChoices label="Pilot group" isOn={(key) => key === form.cohort} onPress={(value) => setForm({ ...form, cohort: value })}
+              options={foundation.cohorts.map((item) => ({ key: item.cohort, label: item.cohort }))} />
+          </View>
+        </AdminGroup>
+        <AdminGroup title="Test on">
+          <View style={{ padding: 14 }}>
+            <AdminChoices label="Test on" multiple options={platforms} isOn={(key) => form.requiredPlatforms.includes(key)}
+              onPress={(key) => setForm({ ...form, requiredPlatforms: form.requiredPlatforms.includes(key) ? form.requiredPlatforms.filter((item) => item !== key) : [...form.requiredPlatforms, key] })} />
+          </View>
+        </AdminGroup>
+        <AdminGroup title="Status">
+          <View style={{ padding: 14, gap: 10 }}>
+            <AdminChoices label="Status" isOn={(key) => key === form.status} onPress={(status) => setForm({ ...form, status })}
+              options={(["draft", "active", "cancelled"] as const).map((key) => ({ key, label: statusWords[key], disabled: key === "active" && cannotRun }))} />
+            {cannotRun && <AdminNote>It can run once the documents are live and everyone active has accepted them.</AdminNote>}
+          </View>
+        </AdminGroup>
+        <AdminField label="Notes for testers (optional)" value={form.notes} onChange={(notes) => setForm({ ...form, notes })} multiline />
+        <AdminButton title={busy ? "Saving…" : "Save"}
+          disabled={busy !== null || !form.name.trim() || !form.cohort.trim() || !form.requiredPlatforms.length || (form.status === "active" && cannotRun)}
+          onPress={() => void run("wave", async () => { await saveLaunchWave(form); }, "Launch wave saved.").then((saved) => { if (saved) setForm(null); })} />
+        <AdminLink title="Cancel" disabled={busy !== null} onPress={() => setForm(null)} />
+      </AdminPage>
     );
   }
 
+  const running = dashboard.waves.filter((wave) => dashboard.gates.some((gate) => gate.waveId === wave.id && gate.ready && gate.signoff?.status !== "approved"));
+  const sign = (wave: LaunchWave, status: "approved" | "held") => {
+    setConfirming(null);
+    void run("signoff", async () => { await signLaunchWave({ waveId: wave.id, status, notes: note }); }, status === "approved" ? "Launch approved." : "Launch is on hold.").then((signed) => { if (signed) setNote(""); });
+  };
+
   return (
-    <Page>
-      <Heading
-        eyebrow="ADMIN · LAUNCH CENTER"
-        title="Turn pilot evidence into a controlled launch decision."
-        body="Create real pilot waves, review Primary Advocate, Co-Caregiver, Care Recipient and Family Member acceptance, device coverage and recovery drills, then record an auditable hold or approval."
-      />
-
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
-
-      {dashboard && (
-        <>
-          <Section title="Pilot foundation" />
-          <Card
-            style={{
-              backgroundColor: themeSurface(dashboard.foundation.foundationReady ? "#E8F1ED" : "#FFF9F2"),
-            }}
-          >
-            <View style={S.between}>
-              <View style={{ flex: 1 }}>
-                <Text style={S.eyebrow}>REAL PILOT SETUP</Text>
-                <Text style={S.h2}>
-                  {dashboard.foundation.foundationReady
-                    ? "A real cohort is ready for launch validation"
-                    : "Pilot foundation still needs setup"}
-                </Text>
-              </View>
-              <Icon
-                name={
-                  dashboard.foundation.foundationReady
-                    ? "checkmark-circle-outline"
-                    : "construct-outline"
-                }
-                color={
-                  dashboard.foundation.foundationReady ? C.green : C.purple
-                }
-                size={30}
-              />
-            </View>
-
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-              <Metric
-                value={dashboard.foundation.publishedRequiredDocuments}
-                label="published required documents"
-              />
-              <Metric
-                value={dashboard.foundation.cohorts.length}
-                label="real pilot cohorts"
-              />
-              <Metric
-                value={dashboard.foundation.cohorts.reduce(
-                  (sum, item) => sum + item.activeParticipants,
-                  0,
-                )}
-                label="active pilot participants"
-              />
-              <Metric
-                value={dashboard.foundation.cohorts.reduce(
-                  (sum, item) => sum + item.consentCurrent,
-                  0,
-                )}
-                label="consent current"
-              />
-            </View>
-
-            <Card style={{ backgroundColor: C.paper }}>
-              <Text style={S.h3}>Required participation documents</Text>
-              {(
-                [
-                  ["privacy_notice", "Privacy notice"],
-                  ["pilot_consent", "Pilot consent"],
-                  ["terms_of_use", "Terms of use"],
-                ] as const
-              ).map(([id, label]) => {
-                const published =
-                  dashboard.foundation.publishedDocumentTypes.includes(id);
-                return (
-                  <View key={id} style={[S.row, { alignItems: "center" }]}>
-                    <Icon
-                      name={
-                        published
-                          ? "checkmark-circle-outline"
-                          : "ellipse-outline"
-                      }
-                      color={published ? C.green : C.muted}
-                      size={20}
-                    />
-                    <Txt style={S.small}>
-                      {label} · {published ? "published" : "missing"}
-                    </Txt>
-                  </View>
-                );
-              })}
-            </Card>
-
-            {!dashboard.foundation.cohorts.length ? (
-              <Card style={{ backgroundColor: C.paper }}>
-                <Text style={S.h3}>No real pilot cohort exists yet.</Text>
-                <Txt style={S.small}>
-                  Invite a real participant in Pilot Administration and assign
-                  that person to a cohort. Launch waves cannot be created from
-                  arbitrary cohort names.
-                </Txt>
-              </Card>
-            ) : (
-              dashboard.foundation.cohorts.map((item) => (
-                <Card key={item.cohort} style={{ backgroundColor: C.paper }}>
-                  <View style={S.between}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={S.h3}>{item.cohort}</Text>
-                      <Txt style={S.small}>
-                        {item.activeParticipants} active · {item.invitedParticipants} invited ·{" "}
-                        {item.consentCurrent} consent current
-                      </Txt>
-                      <Txt style={S.small}>
-                        Role coverage: Primary Advocate {item.roleCoverage.owner} ·
-                        Co-Caregiver {item.roleCoverage.caregiver} · Care Recipient{" "}
-                        {item.roleCoverage.patient} · Family Member{" "}
-                        {item.roleCoverage.viewer}
-                      </Txt>
-                    </View>
-                    <View
-                      style={[
-                        S.pill,
-                        {
-                          backgroundColor: themeSurface(item.activationReady ? "#E8F1ED" : "#FFF1E5"),
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          S.small,
-                          {
-                            color: item.activationReady ? C.green : C.rose,
-                          },
-                        ]}
-                      >
-                        {item.activationReady ? "Can activate" : "Setup needed"}
-                      </Text>
-                    </View>
-                  </View>
-                  {item.activationBlockers.map((blocker) => (
-                    <Txt key={blocker} style={S.small}>
-                      • {blocker}
-                    </Txt>
-                  ))}
-                </Card>
-              ))
-            )}
-
-            <Button
-              title="Open Pilot Administration"
-              secondary
-              icon="people-outline"
-              onPress={() => n.navigate("PilotAdmin")}
-            />
-          </Card>
-
-          <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-          <Text style={S.eyebrow}>CURRENT OPERATIONS</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-            <Metric
-              value={dashboard.operations.openDiagnostics}
-              label="open diagnostics"
-            />
-            <Metric
-              value={dashboard.operations.failedPacketExports24h}
-              label="failed packets · 24h"
-            />
-            <Metric
-              value={dashboard.operations.staleSupportRequests}
-              label="support >24h"
-            />
-            <Metric
-              value={dashboard.operations.pushDeliveryErrors24h}
-              label="push errors · 24h"
-            />
-          </View>
-        </Card>
-        </>
-      )}
-
-      <Section title={waveId ? "Edit launch wave" : "Create launch wave"} />
-      <Card>
-        <Field label="Wave name" value={name} onChange={setName} />
-        <Text style={S.h3}>Real pilot cohort</Text>
-        {!dashboard?.foundation.cohorts.length ? (
-          <Txt style={S.small}>
-            Create a real cohort from Pilot Administration first.
-          </Txt>
-        ) : (
-          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-            {dashboard.foundation.cohorts.map((item) => (
-              <Choice
-                key={item.cohort}
-                selected={cohort === item.cohort}
-                label={item.cohort}
-                onPress={() => setCohort(item.cohort)}
-              />
-            ))}
-          </View>
-        )}
-
-        <Text style={S.h3}>Wave status</Text>
-        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {statuses.map((value) => (
-            <Choice
-              key={value}
-              selected={status === value}
-              label={value.replaceAll("_", " ")}
-              disabled={
-                value === "active" &&
-                (!selectedFoundationCohort ||
-                  !selectedFoundationCohort.activationReady)
-              }
-              onPress={() => setStatus(value)}
-            />
-          ))}
+    <AdminPage message={message} onDismiss={() => setMessage("")}
+      title={!foundation.foundationReady ? "Not ready to launch yet." : running.length ? `${plural(running.length, "wave")} ready for sign-off.` : "Launch"}
+      body={foundation.foundationReady ? undefined : "Finish these first."}>
+      <AdminGroup>
+        <AdminRow title="Before any launch" note={foundation.foundationReady ? "Done" : undefined} tone="good" />
+        <View style={{ padding: 16, gap: 13 }}>
+          {documents.map(([id, label]) => <AdminCheck key={id} done={foundation.publishedDocumentTypes.includes(id)}>{label + " is live"}</AdminCheck>)}
+          <AdminCheck done={foundation.cohorts.some((item) => item.activationReady)}
+            detail={foundation.cohorts.some((item) => item.activationReady) ? undefined : foundation.cohorts.flatMap((item) => item.activationBlockers)[0] ?? "Invite real people from the People tab."}>
+            A pilot group is ready
+          </AdminCheck>
+          {!foundation.foundationReady && <AdminLink title="Open documents" onPress={() => n.navigate("ProgramDocuments")} />}
         </View>
+      </AdminGroup>
 
-        <Text style={S.h3}>Required device platforms</Text>
-        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {platforms.map((platform) => (
-            <Choice
-              key={platform.id}
-              selected={requiredPlatforms.includes(platform.id)}
-              label={platform.label}
-              onPress={() =>
-                setRequiredPlatforms((current) =>
-                  current.includes(platform.id)
-                    ? current.filter((item) => item !== platform.id)
-                    : [...current, platform.id],
-                )
-              }
-            />
-          ))}
-        </View>
-
-        <Field
-          label="Pilot instructions / notes (optional)"
-          value={notes}
-          onChange={setNotes}
-          multiline
-        />
-
-        <Button
-          title={busy === "wave" ? "Saving…" : waveId ? "Save wave changes" : "Create wave"}
-          icon="flag-outline"
-          disabled={
-            busy !== null ||
-            !name.trim() ||
-            !cohort.trim() ||
-            !requiredPlatforms.length ||
-            (status === "active" &&
-              !selectedFoundationCohort?.activationReady)
-          }
-          onPress={() => void saveWave()}
-        />
-        {waveId && (
-          <Button
-            title="Cancel editing"
-            secondary
-            disabled={busy !== null}
-            onPress={clearForm}
-          />
-        )}
-
-        <Txt style={S.small}>
-          No participant or care record is generated here. A wave can target
-          only a cohort that already exists in real pilot enrollment data.
-          Active status is blocked until required documents are published and
-          active participants are current on consent.
-        </Txt>
-      </Card>
-
-      <Section
-        title="Launch waves"
-        action="Refresh"
-        onPress={() => void refresh()}
-      />
-
-      {!dashboard?.waves.length ? (
-        <Card>
-          <Icon name="flag-outline" size={28} />
-          <Text style={S.h3}>No launch waves yet.</Text>
-          <Txt>Create the first wave above when the pilot is ready.</Txt>
-        </Card>
-      ) : (
-        dashboard.waves.map((wave) => {
-          const gate = gateMap.get(wave.id);
+      <AdminGroup title="Launch waves">
+        {dashboard.waves.map((wave) => {
+          const gate = dashboard.gates.find((item) => item.waveId === wave.id);
           const locked = gate?.signoff?.status === "approved";
-
+          const have = (count?: number) => (count ?? 0) > 0;
           return (
-            <Card key={wave.id}>
-              <View style={S.between}>
-                <View style={{ flex: 1 }}>
-                  <Text style={S.eyebrow}>
-                    {wave.cohort.toUpperCase()} · {wave.status.toUpperCase()}
-                  </Text>
-                  <Text style={S.h2}>{wave.name}</Text>
-                  <Txt style={S.small}>
-                    Required platforms: {wave.requiredPlatforms.join(", ")}
-                  </Txt>
-                </View>
-                {gate && (
-                  <View
-                    style={[
-                      S.pill,
-                      {
-                        backgroundColor: themeSurface(gate.ready ? "#E8F1ED" : "#FFF1E5"),
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        S.small,
-                        { color: gate.ready ? C.green : C.rose },
-                      ]}
-                    >
-                      {gate.ready ? "Ready" : "Blocked"}
-                    </Text>
-                  </View>
-                )}
-              </View>
-
+            <AdminRow key={wave.id} title={wave.name} detail={`${wave.cohort}, ${statusWords[wave.status].toLowerCase()}`} {...waveNote(wave, gate)}
+              open={open === wave.id} onPress={() => { setConfirming(null); setNote(""); setOpen(open === wave.id ? null : wave.id); }}>
               {gate && (
-                <>
-                  <Txt>{gateHeadline(gate.ready, gate.blockers)}</Txt>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-                    <Metric
-                      value={gate.participants.active}
-                      label="active pilot users"
-                    />
-                    <Metric
-                      value={gate.participants.consentCurrent}
-                      label="consent current"
-                    />
-                    <Metric
-                      value={gate.acceptance.passedRuns}
-                      label="passed journeys"
-                    />
-                    <Metric
-                      value={gate.drills.totalRuns}
-                      label="recovery drills"
-                    />
-                  </View>
-
-                  <Card style={{ backgroundColor: C.paper }}>
-                    <Text style={S.h3}>Role acceptance</Text>
-                    <Txt style={S.small}>
-                      Primary Advocate {gate.acceptance.rolePasses.owner ?? 0} · Co-Caregiver{" "}
-                      {gate.acceptance.rolePasses.caregiver ?? 0} · Care Recipient{" "}
-                      {gate.acceptance.rolePasses.patient ?? 0} · Family Member{" "}
-                      {gate.acceptance.rolePasses.viewer ?? 0}
-                    </Txt>
-                    <Text style={S.h3}>Device coverage</Text>
-                    <Txt style={S.small}>
-                      iOS {gate.acceptance.platformPasses.ios ?? 0} · Android{" "}
-                      {gate.acceptance.platformPasses.android ?? 0} · Web{" "}
-                      {gate.acceptance.platformPasses.web ?? 0}
-                    </Txt>
-                    <Text style={S.h3}>Recovery coverage</Text>
-                    <Txt style={S.small}>
-                      Network {gate.drills.passes.network_reconnect ?? 0} ·
-                      Session {gate.drills.passes.session_revocation ?? 0} ·
-                      Packet {gate.drills.passes.packet_recovery ?? 0} ·
-                      Notification{" "}
-                      {gate.drills.passes.notification_recovery ?? 0}
-                    </Txt>
-                  </Card>
-
-                  {gate.blockers.length > 0 && (
-                    <Card style={{ backgroundColor: themeSurface("#FFF9F2") }}>
-                      <Text style={S.h3}>Launch blockers</Text>
-                      {gate.blockers.map((blocker) => (
-                        <Txt key={blocker} style={S.small}>
-                          • {blocker}
-                        </Txt>
-                      ))}
-                    </Card>
-                  )}
-
-                  {gate.signoff && (
-                    <Card
-                      style={{
-                        backgroundColor: themeSurface(gate.signoff.status === "approved" ? "#E8F1ED" : "#FFF9F2"),
-                      }}
-                    >
-                      <Text style={S.h3}>
-                        Sign-off {gate.signoff.status}
-                      </Text>
-                      <Txt style={S.small}>
-                        {new Date(gate.signoff.signedAt).toLocaleString()}
-                      </Txt>
-                      {Boolean(gate.signoff.notes) && (
-                        <Txt>{gate.signoff.notes}</Txt>
-                      )}
-                    </Card>
-                  )}
-                </>
+                <View style={{ gap: 13 }}>
+                  <AdminCheck done={gate.participants.active > 0 && gate.participants.consentCurrent >= gate.participants.active}>
+                    {`${gate.participants.consentCurrent} of ${gate.participants.active} people accepted the documents`}
+                  </AdminCheck>
+                  {roles.map((role) => <AdminCheck key={role.key} done={have(gate.acceptance.rolePasses[role.key])}>{`Tested as ${role.label}`}</AdminCheck>)}
+                  {platforms.filter((item) => wave.requiredPlatforms.includes(item.key)).map((item) => (
+                    <AdminCheck key={item.key} done={have(gate.acceptance.platformPasses[item.key])}>{`Tested on ${item.label}`}</AdminCheck>
+                  ))}
+                  {drills.map((item) => <AdminCheck key={item.key} done={have(gate.drills.passes[item.key])}>{item.label}</AdminCheck>)}
+                </View>
               )}
-
-              <Button
-                title={locked ? "Approved wave is locked" : "Edit wave"}
-                secondary
-                icon={locked ? "lock-closed-outline" : "create-outline"}
-                disabled={busy !== null || locked}
-                onPress={() => editWave(wave)}
-              />
-
+              {gate && gate.blockers.length > 0 && <AdminNote>Still blocking: {gate.blockers.join("; ")}.</AdminNote>}
+              {gate?.signoff && <AdminNote>{words(gate.signoff.status)} on {new Date(gate.signoff.signedAt).toLocaleDateString()}.{gate.signoff.notes ? ` ${gate.signoff.notes}` : ""}</AdminNote>}
               {!locked && gate && (
                 <>
-                  <Field
-                    label="Sign-off / hold note (optional)"
-                    value={signoffNote}
-                    onChange={setSignoffNote}
-                    multiline
-                  />
-                  <Button
-                    title="Record launch hold"
-                    secondary
-                    icon="pause-circle-outline"
-                    disabled={busy !== null}
-                    onPress={() => void signoff(wave.id, "held")}
-                  />
-                  <Button
-                    title={
-                      gate.ready
-                        ? "Approve launch sign-off"
-                        : "Resolve blockers before approval"
-                    }
-                    icon="checkmark-done-outline"
-                    disabled={busy !== null || !gate.ready}
-                    onPress={() => void signoff(wave.id, "approved")}
-                  />
+                  <AdminField label="Sign-off note (optional)" value={note} onChange={setNote} multiline />
+                  {confirming ? (
+                    <AdminConfirm disabled={busy !== null} question={confirming === "approved" ? `Approve ${wave.name}? It cannot be edited afterwards.` : `Put ${wave.name} on hold?`}
+                      confirm={confirming === "approved" ? "Approve" : "Hold"} onCancel={() => setConfirming(null)} onConfirm={() => sign(wave, confirming)} />
+                  ) : (
+                    <>
+                      <AdminButton title={gate.ready ? "Approve launch" : "Resolve blockers before approval"} disabled={busy !== null || !gate.ready} onPress={() => setConfirming("approved")} />
+                      <AdminLink title="Put on hold" disabled={busy !== null} onPress={() => setConfirming("held")} />
+                    </>
+                  )}
                 </>
               )}
-            </Card>
+              {!locked && <AdminLink title="Edit wave" disabled={busy !== null}
+                onPress={() => setForm({ waveId: wave.id, name: wave.name, cohort: wave.cohort, status: wave.status, requiredPlatforms: wave.requiredPlatforms, notes: wave.notes })} />}
+            </AdminRow>
           );
-        })
-      )}
-
-      <Txt style={S.small}>
-        Approval is blocked server-side until required pilot roles, configured
-        platforms, all recovery drills, participant consent and production
-        operations satisfy the launch gate. The sign-off is an operational
-        release decision, not a clinical or regulatory certification.
-      </Txt>
-    </Page>
+        })}
+        {!dashboard.waves.length && <AdminRow title="No launch waves yet" />}
+      </AdminGroup>
+      {foundation.cohorts.length
+        ? <AdminButton title="New launch wave" quiet onPress={() => setForm({ waveId: null, name: "", cohort: foundation.cohorts[0].cohort, status: "draft", requiredPlatforms: ["ios", "android", "web"], notes: "" })} />
+        : <AdminNote>No real pilot group exists yet. Invite people first, then create a wave for their group.</AdminNote>}
+      <AdminNote>Approval is a release decision. It is not a clinical or legal certificate.</AdminNote>
+    </AdminPage>
   );
 }

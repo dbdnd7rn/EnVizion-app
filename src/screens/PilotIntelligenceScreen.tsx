@@ -1,307 +1,121 @@
-import { themeBackground, themeForeground, themeSurface } from "../themeColors";
-import { themeAction } from "../themeColors";
-import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Text, View } from "react-native";
 import {
-  loadPilotIntelligence,
-  pilotFunnelRate,
-  pilotOutcomeReportHtml,
-  type PilotIntelligence,
-} from "../pilotIntelligence";
+  AdminButton, AdminGroup, AdminLoad, AdminNote, AdminPage, AdminRow, T, plural, useAdminData, words,
+} from "../components/AdminCalm";
+import { loadPilotCohortProgress } from "../pilot";
+import { loadPilotIntelligence, pilotFunnelRate, pilotOutcomeReportHtml, type PilotIntelligence } from "../pilotIntelligence";
 import { printHtmlResource } from "../printing";
-import {
-  Button,
-  C,
-  Card,
-  Heading,
-  Icon,
-  Page,
-  S,
-  Section,
-  Txt,
-} from "../ui";
-
-function Metric({
-  value,
-  label,
-}: {
-  value: number | string;
-  label: string;
-}) {
-  return (
-    <View style={{ flex: 1, minWidth: 110 }}>
-      <Text style={[S.title, { fontSize: 28, color: C.deep }]}>{value}</Text>
-      <Txt style={S.small}>{label}</Txt>
-    </View>
-  );
-}
+import { artworkBackdrop } from "../themeColors";
+import { C } from "../ui";
 
 const funnelLabels: Array<[keyof PilotIntelligence["funnel"], string]> = [
-  ["enrolled", "Enrolled"],
-  ["accountConfirmed", "Account confirmed"],
-  ["firstSignIn", "First sign-in"],
-  ["documentsComplete", "Documents complete"],
-  ["roleReady", "Care role ready"],
-  ["activeLaunchReady", "Launch ready"],
-  ["passedValidation", "Passed validation"],
-  ["completed", "Completed"],
+  ["enrolled", "Invited"],
+  ["accountConfirmed", "Accepted"],
+  ["firstSignIn", "Signed in"],
+  ["documentsComplete", "Accepted documents"],
+  ["roleReady", "Has a care role"],
+  ["activeLaunchReady", "In the pilot"],
+  ["passedValidation", "Passed checks"],
+  ["completed", "Finished"],
 ];
 
+const platformName = { ios: "iPhone", android: "Android", web: "Web" };
+
+/** Results: the whole journey in one picture, then the details on request. */
 export function PilotIntelligenceScreen() {
-  const [data, setData] = useState<PilotIntelligence | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setMessage("");
-    try {
-      setData(await loadPilotIntelligence());
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Pilot intelligence could not be loaded.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  const [open, setOpen] = useState<string | null>(null);
+  const { data: loaded, loading, failed, message, setMessage, refresh } = useAdminData(async () => {
+    const [data, cohorts] = await Promise.all([loadPilotIntelligence(), loadPilotCohortProgress()]);
+    return { data, cohorts };
+  });
+  if (!loaded) return <AdminPage title="Results"><AdminLoad loading={loading} failed={failed} onRetry={() => void refresh()} /></AdminPage>;
+  const { data, cohorts } = loaded;
+  const { outcomes, contentReadiness, funnel } = data;
+  const toggle = (key: string) => ({ open: open === key, onPress: () => setOpen(open === key ? null : key) });
 
   async function exportReport() {
-    if (!data) return;
     try {
-      await printHtmlResource(
-        "EnVizion Life Pilot Outcome Report",
-        pilotOutcomeReportHtml(data),
-      );
+      await printHtmlResource("EnVizion Life Pilot Outcome Report", pilotOutcomeReportHtml(data));
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "The pilot report could not be opened.",
-      );
+      setMessage(error instanceof Error ? error.message : "The report could not be opened.");
     }
   }
 
   return (
-    <Page>
-      <Heading
-        eyebrow="PILOT METRICS & LAUNCH INTELLIGENCE"
-        title="One evidence view for the whole pilot."
-        body="Track the onboarding funnel, real device validation, feedback, launch waves and pilot outcomes without exposing clinical record contents."
-      />
-
-      {Boolean(message) && (
-        <Card>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
-
-      {loading && !data ? (
-        <Card>
-          <ActivityIndicator color={C.purple} />
-          <Txt>Building pilot intelligence…</Txt>
-        </Card>
-      ) : data ? (
-        <>
-          <Section
-            title="Pilot funnel"
-            action="Refresh"
-            onPress={() => void refresh()}
-          />
-          {funnelLabels.map(([key, label]) => {
-            const value = data.funnel[key];
-            const rate = pilotFunnelRate(value, data.funnel.enrolled);
-            return (
-              <Card key={key}>
-                <View style={S.between}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={S.h3}>{label}</Text>
-                    <Txt style={S.small}>
-                      {value} participant{value === 1 ? "" : "s"} · {rate}% of
-                      enrolled
-                    </Txt>
-                  </View>
-                  <Text style={[S.title, { fontSize: 27, color: C.purple }]}>
-                    {rate}%
-                  </Text>
-                </View>
-                <View
-                  style={{
-                    height: 8,
-                    borderRadius: 8,
-                    backgroundColor: themeSurface(C.lavender),
-                    overflow: "hidden",
-                  }}
-                >
-                  <View
-                    style={{
-                      height: 8,
-                      width: `${Math.min(100, rate)}%` as `${number}%`,
-                      maxWidth: "100%",
-                      backgroundColor: themeAction(C.purple),
-                    }}
-                  />
-                </View>
-              </Card>
-            );
-          })}
-
-          <Section title="Pilot outcomes" />
-          <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-              <Metric value={data.outcomes.completed} label="completed" />
-              <Metric value={data.outcomes.withdrawn} label="withdrawn" />
-              <Metric value={data.outcomes.active} label="active" />
-              <Metric value={data.outcomes.paused} label="paused" />
+    <AdminPage title="Results" message={message} onDismiss={() => setMessage("")}
+      body={`${plural(funnel.completed, "person", "people")} finished out of ${funnel.enrolled} invited.`}>
+      <View style={{ gap: 13 }}>
+        {funnelLabels.map(([key, label]) => {
+          const value = funnel[key];
+          const rate = Math.min(100, pilotFunnelRate(value, funnel.enrolled));
+          return (
+            <View key={key} accessible accessibilityLabel={`${label}: ${value}, ${rate}% of invited`} style={{ gap: 6 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                <Text style={[T.body(), { color: C.ink }]}>{label}</Text>
+                <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 15, lineHeight: 22, color: C.ink }}>{value}</Text>
+              </View>
+              <View style={{ height: 10, borderRadius: 5, backgroundColor: artworkBackdrop("#F1E7F7", "#3A2F49") }}>
+                <View style={{ width: `${rate}%`, height: 10, borderRadius: 5, backgroundColor: artworkBackdrop("#8D43B6", "#B98BDC") }} />
+              </View>
             </View>
-          </Card>
+          );
+        })}
+      </View>
 
-          <Section title="Device & platform validation matrix" />
-          {!data.deviceMatrix.length ? (
-            <Card>
-              <Txt>
-                No real device acceptance runs exist yet. This section will
-                populate from actual Owner/Caregiver/Viewer validation.
-              </Txt>
-            </Card>
-          ) : (
-            data.deviceMatrix.map((item) => (
-              <Card key={item.platform + "-" + item.deviceClass}>
-                <View style={S.between}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={S.h3}>
-                      {item.platform.toUpperCase()} · {item.deviceClass}
-                    </Text>
-                    <Txt style={S.small}>
-                      {item.total} runs · {item.passed} passed · {item.failed} failed ·{" "}
-                      {item.blocked} blocked · {item.inProgress} in progress
-                    </Txt>
-                  </View>
-                  <Text style={[S.title, { fontSize: 26 }]}>
-                    {item.passRate}%
-                  </Text>
-                </View>
-              </Card>
-            ))
-          )}
-
-          <Section title="Feedback trends" />
-          {!data.feedbackTrends.length ? (
-            <Card>
-              <Txt>No pilot feedback has been submitted yet.</Txt>
-            </Card>
-          ) : (
-            data.feedbackTrends.map((item) => (
-              <Card key={item.category}>
-                <View style={S.between}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={S.h3}>{item.category}</Text>
-                    <Txt style={S.small}>
-                      {item.open} open · {item.closed} closed · {item.last30Days} in
-                      the last 30 days
-                    </Txt>
-                  </View>
-                  <Text style={[S.title, { fontSize: 26 }]}>
-                    {item.total}
-                  </Text>
-                </View>
-              </Card>
-            ))
-          )}
-
-          <Section title="Launch-wave comparison" />
-          {!data.waveComparisons.length ? (
-            <Card>
-              <Txt>No launch waves exist yet.</Txt>
-            </Card>
-          ) : (
-            data.waveComparisons.map((wave) => (
-              <Card key={wave.id}>
-                <View style={S.between}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={S.h3}>{wave.name}</Text>
-                    <Txt style={S.small}>
-                      {wave.cohort} · {wave.status.replaceAll("_", " ")}
-                    </Txt>
-                  </View>
-                  <Text style={[S.title, { fontSize: 25 }]}>
-                    {wave.runPassRate}%
-                  </Text>
-                </View>
-                <Txt style={S.small}>
-                  {wave.testerCount} testers · {wave.runs} acceptance runs ·{" "}
-                  {wave.passedRuns} passed · {wave.failedRuns} failed ·{" "}
-                  {wave.blockedRuns} blocked
-                </Txt>
-                <Txt style={S.small}>
-                  Roles: {wave.rolesCovered.join(", ") || "none"} · Platforms:{" "}
-                  {wave.platformsCovered.join(", ") || "none"}
-                </Txt>
-                <Txt style={S.small}>
-                  Recovery drills: {wave.passedDrills}/{wave.drills} passed ·
-                  Sign-off: {wave.signoffStatus ?? "not recorded"}
-                </Txt>
-              </Card>
-            ))
-          )}
-
-          <Section title="Clinical content readiness" />
-          <Card>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-              <Metric value={data.contentReadiness.published} label="published" />
-              <Metric value={data.contentReadiness.draft} label="draft" />
-              <Metric value={data.contentReadiness.retired} label="retired" />
-              <Metric value={data.contentReadiness.total} label="total" />
+      <AdminGroup title="Details">
+        <AdminRow title="Groups" detail="Progress in each pilot group" {...toggle("groups")}>
+          {!cohorts.length && <AdminNote>No groups yet.</AdminNote>}
+          {cohorts.map((cohort) => (
+            <View key={cohort.cohort}>
+              <Text style={T.row()}>{cohort.cohort}</Text>
+              <AdminNote>{cohort.active} of {cohort.total} active, {cohort.completed} finished, {cohort.stalled ? `${cohort.stalled} stuck` : "nobody stuck"}.</AdminNote>
             </View>
-          </Card>
+          ))}
+        </AdminRow>
+        <AdminRow title="Active, paused and left" {...toggle("outcomes")}>
+          <AdminNote>{outcomes.active} active, {outcomes.paused} paused, {outcomes.completed} finished, {outcomes.withdrawn} left early.</AdminNote>
+        </AdminRow>
+        <AdminRow title="Phones and browsers" detail="How the app did on each device" {...toggle("devices")}>
+          {!data.deviceMatrix.length && <AdminNote>No device checks yet.</AdminNote>}
+          {data.deviceMatrix.map((item) => (
+            <View key={item.platform + item.deviceClass}>
+              <Text style={T.row()}>{platformName[item.platform]} {item.deviceClass}, {item.passRate}% passed</Text>
+              <AdminNote>{item.passed} passed, {item.failed} failed, {item.blocked} blocked, {item.inProgress} still running.</AdminNote>
+            </View>
+          ))}
+        </AdminRow>
+        <AdminRow title="Feedback trends" {...toggle("feedback")}>
+          {!data.feedbackTrends.length && <AdminNote>No feedback yet.</AdminNote>}
+          {data.feedbackTrends.map((item) => (
+            <View key={item.category}>
+              <Text style={T.row()}>{words(item.category)}, {item.total}</Text>
+              <AdminNote>{item.open} open, {item.closed} closed, {item.last30Days} in the last 30 days.</AdminNote>
+            </View>
+          ))}
+        </AdminRow>
+        <AdminRow title="Launch waves" {...toggle("waves")}>
+          {!data.waveComparisons.length && <AdminNote>No launch waves yet.</AdminNote>}
+          {data.waveComparisons.map((wave) => (
+            <View key={wave.id}>
+              <Text style={T.row()}>{wave.name}, {wave.runPassRate}% passed</Text>
+              <AdminNote>
+                {wave.cohort}, {words(wave.status).toLowerCase()}. {plural(wave.testerCount, "tester")}, {wave.passedRuns} of {wave.runs} checks passed ({wave.failedRuns} failed, {wave.blockedRuns} blocked), {wave.passedDrills} of {wave.drills} recovery drills passed.
+                {" "}Roles: {wave.rolesCovered.join(", ") || "none"}. Devices: {wave.platformsCovered.join(", ") || "none"}. Sign-off: {wave.signoffStatus ?? "not yet"}.
+              </AdminNote>
+            </View>
+          ))}
+        </AdminRow>
+        <AdminRow title="Learning guides" {...toggle("guides")}>
+          <AdminNote>{contentReadiness.published} published, {contentReadiness.draft} in draft, {contentReadiness.retired} retired, {contentReadiness.total} in total.</AdminNote>
+        </AdminRow>
+        <AdminRow title="Still to do before launch" note={data.launchGaps.length ? String(data.launchGaps.length) : "None"} tone={data.launchGaps.length ? "warn" : "good"} {...toggle("gaps")}>
+          {data.launchGaps.length ? data.launchGaps.map((gap) => <AdminNote key={gap}>{gap}</AdminNote>) : <AdminNote>Nothing is left on the list.</AdminNote>}
+        </AdminRow>
+      </AdminGroup>
 
-          <Section title="Unresolved launch dependencies" />
-          {!data.launchGaps.length ? (
-            <Card style={{ backgroundColor: themeBackground("#E8F1ED") }}>
-              <Icon name="checkmark-circle-outline" color={C.green} size={28} />
-              <Text style={S.h3}>
-                No system-reported pilot launch gaps remain.
-              </Text>
-            </Card>
-          ) : (
-            <Card style={{ backgroundColor: themeBackground("#FFF9F2") }}>
-              {data.launchGaps.map((gap) => (
-                <Txt key={gap}>• {gap}</Txt>
-              ))}
-            </Card>
-          )}
-
-          <Card style={{ backgroundColor: themeAction(C.deep) }}>
-            <Text style={[S.h2, { color: C.white }]}>
-              Final pilot outcome report
-            </Text>
-            <Txt style={{ color: themeForeground("#E3D5E9") }}>
-              Generate a printable/PDF operational report from the same live
-              evidence shown above. No medication names, observations, family
-              messages or document contents are included.
-            </Txt>
-            <Button
-              title="Generate pilot outcome report"
-              icon="document-text-outline"
-              onPress={() => void exportReport()}
-            />
-          </Card>
-
-          <Txt style={S.small}>
-            Generated from live pilot operations at{" "}
-            {new Date(data.generatedAt).toLocaleString()}. Metrics are
-            operational evidence, not a clinical or regulatory certification.
-          </Txt>
-        </>
-      ) : null}
-    </Page>
+      <AdminButton title="Print or save report" quiet onPress={() => void exportReport()} />
+      <AdminNote>Updated {new Date(data.generatedAt).toLocaleString()}. No medical details are included.</AdminNote>
+    </AdminPage>
   );
 }
