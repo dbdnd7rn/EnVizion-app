@@ -16,6 +16,10 @@ export type StaffSupportRequest = {
   preferredChannel: "In-app inbox" | "WhatsApp" | "Email";
   status: "submitted" | "in_review" | "responded" | "closed";
   createdAt: string;
+  /** Set on the staff dashboard: the caregiver wrote last and nobody has answered yet. */
+  needsReply?: boolean;
+  lastMessage?: string;
+  lastAt?: string;
 };
 
 export type StaffCoachingRequest = {
@@ -171,13 +175,31 @@ export async function loadStaffDashboard(): Promise<{
     ),
   );
 
-  const { caregiverNames, recipientNames } = await loadNames(
-    userIds,
-    recipientIds,
-  );
+  // A caregiver's follow-up does not change the request status, so the last
+  // message decides who is waiting.
+  const openIds = supportRows.filter((row) => row.status !== "closed").map((row) => row.id);
+  const [{ caregiverNames, recipientNames }, latestResult] = await Promise.all([
+    loadNames(userIds, recipientIds),
+    openIds.length
+      ? supabase
+          .from("support_messages")
+          .select("request_id, sender_type, body, created_at")
+          .in("request_id", openIds)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (latestResult.error) throw latestResult.error;
+  const latest = new Map<string, { sender_type: string; body: string; created_at: string }>();
+  for (const row of latestResult.data ?? []) {
+    if (!latest.has(row.request_id)) latest.set(row.request_id, row);
+  }
 
   return {
     support: supportRows.map((row) => ({
+      needsReply: row.status !== "closed" &&
+        (latest.has(row.id) ? latest.get(row.id)?.sender_type !== "staff" : row.status !== "responded"),
+      lastMessage: latest.get(row.id)?.body ?? row.context,
+      lastAt: latest.get(row.id)?.created_at ?? row.created_at,
       id: row.id,
       caregiverName: caregiverNames.get(row.user_id) ?? "Caregiver",
       careRecipientName: row.care_recipient_id

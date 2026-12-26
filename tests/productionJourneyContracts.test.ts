@@ -17,7 +17,10 @@ test("production-critical routes remain registered", () => {
     "FamilyCommunication",
     "PrivacyData",
     "Accessibility",
-    "PilotAdmin",
+    "StaffPeople",
+    "PilotParticipant",
+    "ProgramDocuments",
+    "AppHealth",
     "LaunchValidation",
     "LaunchCenter",
     "PilotFeedback",
@@ -50,8 +53,9 @@ test("privacy center exposes session revocation and minimized diagnostics", () =
 
 test("pilot admin exposes production operations without clinical record fields", () => {
   const admin = source("src/screens/PilotAdminScreen.tsx");
-  assert.match(admin, /Production operations/);
-  assert.match(admin, /failed packet exports/i);
+  assert.match(admin, /failedPacketExports24h/);
+  assert.match(admin, /pushDeliveryErrors24h/);
+  assert.match(admin, /staleSupportRequests/);
   assert.match(admin, /does not expose/i);
 });
 
@@ -82,26 +86,27 @@ test("launch center blocks synthetic pilot foundation setup", () => {
   const center = source("src/screens/LaunchCenterScreen.tsx");
   const client = source("src/launchValidation.ts");
 
-  assert.match(center, /Pilot foundation/);
-  assert.match(center, /No real pilot cohort exists yet/);
-  assert.match(center, /Real pilot cohort/);
-  assert.match(center, /Open Pilot Administration/);
-  assert.doesNotMatch(center, /label="Pilot cohort"/);
+  assert.match(center, /foundation\.foundationReady/);
+  assert.match(center, /No real pilot group exists yet/);
+  // A wave can only use a cohort that already exists, never typed text.
+  assert.match(center, /options=\{foundation\.cohorts\.map/);
+  assert.doesNotMatch(center, /<AdminField label="(Pilot )?(cohort|group)"/i);
+  assert.match(center, /form\.status === "active" && cannotRun/);
   assert.match(client, /PilotFoundationSnapshot/);
   assert.match(client, /activationReady/);
 });
 
-test("pilot admin exposes the five-stage activation command center", () => {
+test("pilot admin shows the five steps and only starts people who are ready", () => {
   const screen = source("src/screens/PilotAdminScreen.tsx");
   const client = source("src/pilot.ts");
   const helpers = source("src/pilotOnboardingHelpers.ts");
 
-  assert.match(screen, /Activation command center/);
-  assert.match(screen, /invitation acceptance/i);
-  assert.match(screen, /first sign-in/i);
-  assert.match(screen, /Outstanding documents/);
-  assert.match(screen, /Care-role access is intentionally not assigned/);
-  assert.match(screen, /Active · locked/);
+  assert.match(screen, /pilotOnboardingSteps\(participant\)/);
+  assert.match(screen, /Accepted the invitation/);
+  assert.match(screen, /Signed in/);
+  assert.match(screen, /Outstanding: /);
+  assert.match(screen, /It cannot be set from here/);
+  assert.match(screen, /disabled=\{busy !== null \|\| !participant\.readyForActivation\}/);
   assert.match(client, /readyForActivation/);
   assert.match(client, /launchTestingReady/);
   assert.match(helpers, /Invitation accepted/);
@@ -113,12 +118,12 @@ test("pilot operations automation stays visible and evidence based", () => {
   const client = source("src/pilot.ts");
   const feedback = source("src/screens/PilotFeedbackScreen.tsx");
 
-  assert.match(admin, /Stalled onboarding follow-up/);
-  assert.match(admin, /scheduled reminder sweep runs every 6 hours/i);
-  assert.match(admin, /Cohort progress/);
-  assert.match(admin, /Pilot feedback triage/);
-  assert.match(admin, /Completion locked · validation required/);
-  assert.match(admin, /Withdraw \/ exit pilot/);
+  assert.match(admin, /person\.stalled/);
+  assert.match(admin, /Automatic reminders are on/);
+  assert.match(source("src/screens/PilotIntelligenceScreen.tsx"), /loadPilotCohortProgress/);
+  assert.match(admin, /PilotFeedbackAdminScreen/);
+  assert.match(admin, /disabled=\{busy !== null \|\| !validation\.canCompletePilot\}/);
+  assert.match(admin, /Remove from the pilot/);
   assert.match(client, /loadPilotCohortProgress/);
   assert.match(client, /closeoutPilotParticipant/);
   assert.match(feedback, /PILOT FEEDBACK/);
@@ -130,16 +135,16 @@ test("pilot intelligence closes the operational reporting loop", () => {
   const screen = source("src/screens/PilotIntelligenceScreen.tsx");
   const client = source("src/pilotIntelligence.ts");
   const helpers = source("src/pilotIntelligenceHelpers.ts");
-  const admin = source("src/screens/PilotAdminScreen.tsx");
+  const more = source("src/screens/StaffScreens.tsx");
 
-  assert.match(screen, /PILOT METRICS & LAUNCH INTELLIGENCE/);
-  assert.match(screen, /Device & platform validation matrix/);
+  assert.match(screen, /data\.deviceMatrix/);
   assert.match(screen, /Feedback trends/);
-  assert.match(screen, /Launch-wave comparison/);
-  assert.match(screen, /Generate pilot outcome report/);
+  assert.match(screen, /data\.waveComparisons/);
+  assert.match(screen, /data\.launchGaps/);
+  assert.match(screen, /pilotOutcomeReportHtml\(data\)/);
   assert.match(client, /action: "intelligence"/);
   assert.match(helpers, /operational pilot evidence only/i);
-  assert.match(admin, /Open Pilot Intelligence/);
+  assert.match(more, /navigate\("PilotIntelligence"\)/);
 });
 
 
@@ -483,18 +488,17 @@ test("administrator access governance dashboard is read-only and privacy minimiz
   const app = source("App.tsx");
   const client = source("src/accessGovernanceAdmin.ts");
   const screen = source("src/screens/AccessGovernanceAdminScreen.tsx");
-  const pilotAdmin = source("src/screens/PilotAdminScreen.tsx");
+  const more = source("src/screens/StaffScreens.tsx");
   const launchAdmin = source("supabase/functions/launch-admin/index.ts");
 
   assert.match(navigation, /AccessGovernanceAdmin/);
   assert.match(app, /name=["']AccessGovernanceAdmin["']/);
-  assert.match(pilotAdmin, /Open Access Governance/);
+  assert.match(more, /navigate\("AccessGovernanceAdmin"\)/);
   assert.match(client, /action: "access_governance"/);
-  assert.match(screen, /ADMIN ACCESS GOVERNANCE/);
-  assert.match(screen, /Oversight only/);
+  assert.match(screen, /For oversight only/);
   assert.match(screen, /cannot keep, change or revoke/i);
-  assert.match(screen, /Coverage gaps/);
-  assert.match(screen, /Recent Primary Advocate sign-offs/);
+  assert.match(screen, /dashboard\.coverageGaps\.map/);
+  assert.match(screen, /dashboard\.recentCompleted/);
   assert.match(screen, /does not expose medications, diagnoses, visit notes, documents/i);
   assert.match(launchAdmin, /action === "access_governance"/);
   assert.match(launchAdmin, /Administrator access required/);
@@ -516,9 +520,8 @@ test("administrator access governance evidence report is privacy minimized and a
 
   assert.match(client, /recordAccessGovernanceReportGeneration/);
   assert.match(client, /record_access_governance_report/);
-  assert.match(screen, /Governance evidence export/);
-  assert.match(screen, /Open governance report & save PDF/);
-  assert.match(screen, /Create & share governance report PDF/);
+  assert.match(screen, /buildAccessGovernanceReportHtml\(dashboard\)/);
+  assert.match(screen, /Making a report is recorded/);
   assert.match(helper, /Access Governance Evidence Report/);
   assert.match(helper, /intentionally excludes medications, diagnoses, observations, visit notes, documents/i);
   assert.match(helper, /Recent Primary Advocate sign-offs/);

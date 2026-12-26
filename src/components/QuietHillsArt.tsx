@@ -7,10 +7,9 @@ import { artworkBackdrop, themeBackground } from "../themeColors";
  * Calm hills behind the quiet-moment timer. The sky starts, and the nearest hill
  * ends, in the page color, so the scene has no hard edges in either theme.
  */
-export function QuietHillsArt({ height, page, sunY, sunRadius, width }: {
-  height: number; width: number; page: string; sunY: number; sunRadius: number;
+export function QuietHillsArt({ height, page, paper = themeBackground(page), sunY, sunRadius, width }: {
+  height: number; width: number; page: string; /** Already themed page color, when it differs from the default. */ paper?: string; sunY: number; sunRadius: number;
 }) {
-  const paper = themeBackground(page);
   const x = width / 440;
   // Hills keep their shape and sit on the bottom edge whatever the hero height is.
   const hills = `translate(0 ${height - 150}) scale(${x} 1)`;

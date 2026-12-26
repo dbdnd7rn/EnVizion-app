@@ -15,6 +15,14 @@ export type Tabs = {
   PatientTeam: undefined;
   PatientProfile: undefined;
 };
+/** The staff side has its own five tabs. Roles see only the ones they can use. */
+export type StaffTabs = {
+  StaffToday: undefined;
+  StaffInbox: { section?: "messages" | "coaching" } | undefined;
+  StaffPeople: undefined;
+  StaffGuides: { filter?: "all" | "draft" | "clinical_review" | "approved" | "published" } | undefined;
+  StaffMore: undefined;
+};
 export type RootStack = {
   Onboarding: undefined;
   FamilyAppointments: undefined;
@@ -97,12 +105,16 @@ export type RootStack = {
   AdvocateHandover: undefined;
   Notifications: undefined;
   NotificationSettings: undefined;
-  StaffWorkspace: undefined;
-  StaffManagement: undefined;
-  PilotAdmin: undefined;
+  StaffWorkspace: NavigatorScreenParams<StaffTabs> | undefined;
+  StaffInvite: undefined;
+  PilotInvite: undefined;
+  PilotParticipant: { userId: string };
+  PilotFeedbackAdmin: undefined;
+  ProgramDocuments: undefined;
+  AppHealth: undefined;
+  AdminActivity: undefined;
   PilotIntelligence: undefined;
   AccessGovernanceAdmin: undefined;
-  ClinicalContent: undefined;
   ClinicalContentEditor: {
     contentId: string;
   };
