@@ -18,6 +18,9 @@ export const T = {
   small: () => ({ fontFamily: "DMSans_400Regular", fontSize: 13.5, lineHeight: 19, color: themeForeground("#6C6580") }),
 };
 
+/** Room for the floating tab bar on pages without a back button. */
+export const STAFF_BAR_SPACE = 98;
+
 export type Tone = "plain" | "good" | "warn" | "bad";
 export const toneColor = (tone: Tone) =>
   tone === "good" ? artworkBackdrop("#1C7B58", "#93DDBC")
@@ -91,17 +94,17 @@ export function useAdminData<D>(load: () => Promise<D>) {
   return { data, loading, failed, message, setMessage, busy, refresh, run };
 }
 
-export function AdminPage({ title, body, back = true, right, message, onDismiss, footer, children }: {
-  title?: string; body?: string; back?: boolean; right?: React.ReactNode;
+export function AdminPage({ title, body, back = true, background, right, message, onDismiss, footer, children }: {
+  title?: string; body?: string; back?: boolean; background?: string; right?: React.ReactNode;
   message?: string; onDismiss?: () => void; footer?: React.ReactNode; children?: React.ReactNode;
 }) {
   useAppearance();
   const navigation = useNavigation();
   return (
-    <View style={{ flex: 1, backgroundColor: C.paper }}>
+    <View style={{ flex: 1, backgroundColor: background ?? C.paper }}>
       <ScrollView style={{ flex: 1 }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: 10, paddingBottom: 40 }}>
+        contentContainerStyle={{ paddingTop: 10, paddingBottom: back ? 40 : 40 + STAFF_BAR_SPACE }}>
         <View style={{ width: "100%", maxWidth: 640, alignSelf: "center", gap: 20, paddingHorizontal: 20 }}>
           {(back || right) && (
             <View style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: -8 }}>
@@ -124,7 +127,7 @@ export function AdminPage({ title, body, back = true, right, message, onDismiss,
         </View>
       </ScrollView>
       {Boolean(message) && (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 12, paddingTop: 6, alignItems: "center" }}>
+        <View style={{ paddingHorizontal: 16, paddingBottom: back ? 12 : STAFF_BAR_SPACE, paddingTop: 6, alignItems: "center" }}>
           <View style={{
             width: "100%", maxWidth: 608, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 18,
             paddingLeft: 16, backgroundColor: artworkBackdrop("#2B1D3A", "#4A3A5C"),

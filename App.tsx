@@ -127,6 +127,7 @@ import {
   ResourcesScreen,
 } from "./src/screens/SupportScreens";
 import { WellnessScreen } from "./src/screens/WellnessScreen";
+import { StaffTabBar } from "./src/components/StaffTabBar";
 import { LearnCategoryScreen } from "./src/screens/LearnCategoryScreen";
 import { mainTabBarStyle, mainTabIcon, mainTabInactiveColor, mainTabLabelStyle } from "./src/components/MainTabBar";
 import { SpecialistScreen, SpecialistsScreen } from "./src/screens/DoctorScreens";
@@ -756,36 +757,17 @@ class StaffWorkspaceErrorBoundary extends React.Component<
   }
 }
 
-const staffTabIcons: Record<keyof StaffTabs, string> = {
-  StaffToday: "sunny", StaffInbox: "chatbubbles", StaffPeople: "people", StaffGuides: "book", StaffMore: "menu",
-};
-
-/** Same bar as the caregiver app. Support sees three tabs, advocates four, admins five. */
+/** A floating bar of its own. Support sees three tabs, advocates four, admins five. */
 function StaffWorkspaceTabs() {
   const motion = useTabMotion();
-  const { dark } = useAppearance();
   const role = React.useContext(StaffAccess);
   return (
-    <StaffTab.Navigator
-      screenOptions={({ route }) => ({
-        ...motion,
-        headerShown: false,
-        tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: C.purple,
-        tabBarInactiveTintColor: mainTabInactiveColor(dark),
-        tabBarStyle: mainTabBarStyle(dark),
-        tabBarItemStyle: { paddingVertical: 2 },
-        tabBarLabelStyle: { ...mainTabLabelStyle, fontSize: 11 },
-        tabBarIcon: ({ color, focused }) => (
-          <Icon name={staffTabIcons[route.name] + (focused ? "" : "-outline")} color={color} size={23} />
-        ),
-      })}
-    >
-      <StaffTab.Screen name="StaffToday" component={themedScreen(StaffWorkspaceScreen)} options={{ tabBarLabel: "Today" }} />
-      <StaffTab.Screen name="StaffInbox" component={themedScreen(StaffInboxScreen)} options={{ tabBarLabel: "Inbox" }} />
-      {role === "admin" && <StaffTab.Screen name="StaffPeople" component={themedScreen(PilotAdminScreen)} options={{ tabBarLabel: "People" }} />}
-      {role !== "support" && <StaffTab.Screen name="StaffGuides" component={themedScreen(StaffClinicalContentScreen)} options={{ tabBarLabel: "Guides" }} />}
-      <StaffTab.Screen name="StaffMore" component={themedScreen(StaffMoreScreen)} options={{ tabBarLabel: "More" }} />
+    <StaffTab.Navigator tabBar={(props) => <StaffTabBar {...props} />} screenOptions={{ ...motion, headerShown: false }}>
+      <StaffTab.Screen name="StaffToday" component={themedScreen(StaffWorkspaceScreen)} />
+      <StaffTab.Screen name="StaffInbox" component={themedScreen(StaffInboxScreen)} />
+      {role === "admin" && <StaffTab.Screen name="StaffPeople" component={themedScreen(PilotAdminScreen)} />}
+      {role !== "support" && <StaffTab.Screen name="StaffGuides" component={themedScreen(StaffClinicalContentScreen)} />}
+      <StaffTab.Screen name="StaffMore" component={themedScreen(StaffMoreScreen)} />
     </StaffTab.Navigator>
   );
 }

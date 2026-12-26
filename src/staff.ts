@@ -18,6 +18,8 @@ export type StaffSupportRequest = {
   createdAt: string;
   /** Set on the staff dashboard: the caregiver wrote last and nobody has answered yet. */
   needsReply?: boolean;
+  /** When the oldest unanswered caregiver message arrived. */
+  waitingSince?: string;
   lastMessage?: string;
   lastAt?: string;
 };
@@ -190,14 +192,21 @@ export async function loadStaffDashboard(): Promise<{
   ]);
   if (latestResult.error) throw latestResult.error;
   const latest = new Map<string, { sender_type: string; body: string; created_at: string }>();
+  const answered = new Set<string>();
+  const waitingSince = new Map<string, string>();
   for (const row of latestResult.data ?? []) {
     if (!latest.has(row.request_id)) latest.set(row.request_id, row);
+    // Newest first: keep walking back until the last staff reply.
+    if (row.sender_type === "staff") answered.add(row.request_id);
+    else if (!answered.has(row.request_id)) waitingSince.set(row.request_id, row.created_at);
   }
 
   return {
     support: supportRows.map((row) => ({
       needsReply: row.status !== "closed" &&
         (latest.has(row.id) ? latest.get(row.id)?.sender_type !== "staff" : row.status !== "responded"),
+      // Without any staff reply they have waited since they first asked.
+      waitingSince: answered.has(row.id) ? waitingSince.get(row.id) ?? row.created_at : row.created_at,
       lastMessage: latest.get(row.id)?.body ?? row.context,
       lastAt: latest.get(row.id)?.created_at ?? row.created_at,
       id: row.id,
