@@ -109,6 +109,14 @@ export function subscriptionSummary(sub: BillingSubscription): SubscriptionSumma
   return { label: "Active", detail: renews ? `Renews on ${renews}.` : "Your plan is active.", tone: "good" };
 }
 
+/** The Profile entry's subtitle, or null while there is nothing to show and the entry stays hidden. */
+export function planEntryLine(billing: BillingOverview | null, canCheckout: boolean) {
+  if (!billing) return null;
+  const current = billing.subscription?.name ?? billing.purchases[0]?.name;
+  if (current) return `Your plan: ${current}.`;
+  return billing.enabled && canCheckout && billing.plans.length ? "See plans and pay securely." : null;
+}
+
 export function parseBillingReturn(search: string): BillingReturn | null {
   const value = new URLSearchParams(search).get("billing");
   return value === "success" || value === "cancelled" || value === "managed" ? value : null;
