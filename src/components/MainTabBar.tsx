@@ -3,7 +3,7 @@ import { Pressable, Text, View, useWindowDimensions, type ViewStyle } from "reac
 import { useAppearance } from "../appearance";
 import type { Tabs } from "../navigation";
 import { TabIndicator } from "../navigationMotion";
-import { useNav } from "../screens/MainScreens";
+import { useNav } from "../useNav";
 import { C, Icon } from "../ui";
 
 /** The caregiver tabs. App.tsx and the bar below share these, so the two always look the same. */

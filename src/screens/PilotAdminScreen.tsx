@@ -17,7 +17,7 @@ import {
 import { pilotOnboardingProgress, pilotOnboardingSteps } from "../pilotOnboardingHelpers";
 import { getStaffMembership, loadStaffAdminAudit } from "../staff";
 import { C } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 import { StaffList } from "./StaffManagementScreen";
 
 async function requireAdmin() {

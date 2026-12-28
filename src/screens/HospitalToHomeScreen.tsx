@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBorder, themeShadow, themeSurface, artworkBackdrop } from "../themeColors";
 import { themeBackground, themeForeground, artworkColor } from "../themeColors";
 import React, {
@@ -46,7 +47,7 @@ import { transitionSteps } from "../content";
 import { supabase } from "../supabase";
 import { useCare } from "../store";
 import { C, Heading, Icon, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 type PlanDraft = {
   hospitalName: string;
@@ -207,52 +208,11 @@ function MotionBlock({
   );
 }
 
+const artworkPath = drift(2400, { y: -3 });
 function HospitalToHomeArtwork({ reducedMotion }: { reducedMotion: boolean }) {
-  const drift = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      drift.setValue(0);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(drift, {
-          toValue: 1,
-          duration: 2400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(drift, {
-          toValue: 0,
-          duration: 2400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-
-    loop.start();
-    return () => loop.stop();
-  }, [drift, reducedMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        height: 180,
-        marginHorizontal: -8,
-        transform: [
-          {
-            translateY: drift.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, -3],
-            }),
-          },
-        ],
-      }}
-    >
+    <LoopMotion frames={artworkPath} moving={!reducedMotion} pointerEvents="none"
+      style={{ height: 180, marginHorizontal: -8 }}>
       <Svg
         width="100%"
         height="100%"
@@ -341,7 +301,7 @@ function HospitalToHomeArtwork({ reducedMotion }: { reducedMotion: boolean }) {
           <Circle cx="397" cy="99" r="10" fill={artworkColor("#D4C3DE")} />
         </G>
       </Svg>
-    </Animated.View>
+    </LoopMotion>
   );
 }
 

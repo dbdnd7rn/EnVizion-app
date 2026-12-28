@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBorder, artworkColor, themeSurface, themeIconSurface, artworkBackdrop } from "../themeColors";
 import { themeBackground, themeForeground, themeShadow, themeAction } from "../themeColors";
 import React, { useEffect, useRef, useState } from "react";
@@ -31,7 +32,7 @@ import {
   Txt,
 } from "../ui";
 import { transitionSteps } from "../content";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 import { printResource } from "../printing";
 import { medicationLines } from "../medications";
 import { addAppointmentToDeviceCalendar } from "../deviceCalendar";
@@ -696,58 +697,13 @@ function CHFGlassHeartGraphic() {
   );
 }
 
+const floatingCHFHeartPath = drift(2200, { y: -7, rotate: 1.2 });
 function FloatingCHFHeart({ reducedMotion }: { reducedMotion: boolean }) {
-  const float = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      float.setValue(0);
-      return;
-    }
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(float, {
-          toValue: 0,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [float, reducedMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        width: 205,
-        height: 178,
-        transform: [
-          {
-            translateY: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, -7],
-            }),
-          },
-          {
-            rotate: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: ["0deg", "1.2deg"],
-            }),
-          },
-        ],
-      }}
-    >
+    <LoopMotion frames={floatingCHFHeartPath} moving={!reducedMotion} pointerEvents="none"
+      style={{ width: 205, height: 178 }}>
       <CHFGlassHeartGraphic />
-    </Animated.View>
+    </LoopMotion>
   );
 }
 

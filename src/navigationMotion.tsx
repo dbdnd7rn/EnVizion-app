@@ -24,6 +24,7 @@ function ContentMotion({
   const reduced = useContext(ReducedMotion);
   const [progress] = useState(() => new Animated.Value(enter && active && !reduced ? 0 : 1));
   const previous = useRef({ value, active: !enter && active });
+  const view = useRef<View>(null);
 
   useLayoutEffect(() => {
     const changed = !previous.current.active || previous.current.value !== value;
@@ -31,6 +32,16 @@ function ContentMotion({
     if (!active || reduced || !changed) {
       progress.setValue(1);
       return;
+    }
+    if (Platform.OS === "web") {
+      // The browser runs this one itself, so it stays smooth while a page is still loading.
+      const page = view.current as unknown as HTMLElement | null;
+      const effect = page?.animate?.(
+        grow ? [{ opacity: 0.28, transform: "scale(0.955)" }, { opacity: 1, transform: "scale(1)" }]
+          : [{ opacity: 0 }, { opacity: 1 }],
+        { duration: grow ? 260 : tabDuration, delay, easing: "cubic-bezier(0.215, 0.61, 0.355, 1)", fill: "backwards" },
+      );
+      return () => effect?.cancel();
     }
     progress.setValue(0);
     const animation = Animated.timing(progress, {
@@ -45,6 +56,7 @@ function ContentMotion({
     return () => animation.stop();
   }, [active, delay, grow, progress, reduced, value]);
 
+  if (Platform.OS === "web") return <View ref={view} style={style}>{children}</View>;
   return (
     <Animated.View style={[style, grow ? {
       opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.28, 1] }),

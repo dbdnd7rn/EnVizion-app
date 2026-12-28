@@ -17,7 +17,7 @@ import { supabase } from "../supabase";
 import { artworkBackdrop } from "../themeColors";
 import { readLessonDraft } from "../assistant/lessonImport";
 import { titleFor } from "../assistant/tutorTopics";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const statusWords: Record<ClinicalStatus, { label: string; tone: Tone }> = {
   draft: { label: "Draft", tone: "plain" },

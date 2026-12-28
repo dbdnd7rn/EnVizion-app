@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themedStyles, themeSurface } from "../themeColors";
 import React, {
   useEffect,
@@ -30,7 +31,7 @@ import { C, Icon } from "../ui";
 import { setActiveCareRecipient } from "../careTeam";
 import { useCare } from "../store";
 import type { CareRole } from "../careTeam";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const glassShadow =
   Platform.OS === "web"
@@ -85,44 +86,12 @@ function useReducedMotionPreference() {
   return reducedMotion;
 }
 
+const bellPath = drift(1650, { y: -7 });
 function BellHero({ reducedMotion }: { reducedMotion: boolean }) {
-  const y = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      y.stopAnimation();
-      y.setValue(0);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(y, {
-          toValue: -7,
-          duration: 1650,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(y, {
-          toValue: 0,
-          duration: 1650,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-
-    loop.start();
-    return () => loop.stop();
-  }, [reducedMotion, y]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[styles.bellWrap, { transform: [{ translateY: y }] }]}
-    >
+    <LoopMotion frames={bellPath} moving={!reducedMotion} pointerEvents="none" style={styles.bellWrap}>
       <NotificationGlassBell size={176} />
-    </Animated.View>
+    </LoopMotion>
   );
 }
 

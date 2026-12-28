@@ -15,7 +15,7 @@ import { loadCareSpaces, loadCareTeam } from "../careTeam";
 import { ProfileAvatar, useProfileAvatar } from "../profileAvatar";
 import { useCare } from "../store";
 import { Icon, Page } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const PURPLE = "#70338F";
 const INK = "#15113C";

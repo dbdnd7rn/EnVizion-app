@@ -16,7 +16,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, {
   Circle,
   Path,
@@ -475,7 +475,7 @@ export function Field({
 export function Brand({ height = 74 }: { height?: number } = {}) {
   return (
     <Image
-      source={require("../assets/envizion-original.png")}
+      source={require("../assets/envizion-opening.webp")}
       style={{ width: Math.round(height * 119 / 74), height }}
       resizeMode="contain"
       accessibilityLabel="EnVizion Life"

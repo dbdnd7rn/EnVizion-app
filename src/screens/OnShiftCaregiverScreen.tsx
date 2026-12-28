@@ -99,7 +99,7 @@ import {
   YesNo,
 } from "../components/CareKit";
 import { Button, C, Field, Icon, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 function defaultShiftLabel() {
   const hour = new Date().getHours();

@@ -422,6 +422,7 @@ export async function loadCareData(
     appointmentResult,
     transitionResult,
     savedResult,
+    questionsResult,
   ] = await Promise.all([
     supabase
       .from("care_observations")
@@ -457,11 +458,17 @@ export async function loadCareData(
       .from("saved_resources")
       .select("resource_id")
       .eq("user_id", userId),
+    supabase
+      .from("appointment_questions")
+      .select("id, question, appointment_id")
+      .eq("care_recipient_id", careRecipientId)
+      .order("position", { ascending: true })
+      .order("created_at", { ascending: true }),
   ]);
 
   const results = [
     observationsResult, medicationsResult, medicationRecordsResult,
-    appointmentResult, transitionResult, savedResult,
+    appointmentResult, transitionResult, savedResult, questionsResult,
   ];
   if (results.some(({ status }) => status === 401 || status === 403)) {
     throw new CareAccessDenied("Please check your access and try again.");
@@ -516,23 +523,8 @@ export async function loadCareData(
       : null,
   );
 
-  let questions: string[] = [];
-  let questionIds: string[] = [];
-
-  if (appointmentId) {
-    const { data, error, status } = await supabase
-      .from("appointment_questions")
-      .select("id, question")
-      .eq("appointment_id", appointmentId)
-      .eq("care_recipient_id", careRecipientId)
-      .order("position", { ascending: true })
-      .order("created_at", { ascending: true });
-
-    if (status === 401 || status === 403) throw new CareAccessDenied("Please check your access and try again.");
-    if (error) throw error;
-    questions = (data ?? []).map((row) => row.question);
-    questionIds = (data ?? []).map((row) => row.id);
-  }
+  const questionRows = (questionsResult.data ?? [])
+    .filter((row) => appointmentId && row.appointment_id === appointmentId);
 
   return {
     ...profile,
@@ -544,8 +536,8 @@ export async function loadCareData(
       .filter((value) => Number.isInteger(value) && value >= 0),
     appointment,
     appointmentId,
-    questions,
-    questionIds,
+    questions: questionRows.map((row) => row.question),
+    questionIds: questionRows.map((row) => row.id),
     saved: (savedResult.data ?? []).map((row) => row.resource_id),
   };
 }

@@ -7,7 +7,7 @@ import {
   loadLaunchAdminDashboard, saveLaunchWave, signLaunchWave,
   type LaunchGate, type LaunchPlatform, type LaunchRole, type LaunchWave, type LaunchWaveStatus, type RecoveryDrillType,
 } from "../launchValidation";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const platforms: Array<{ key: LaunchPlatform; label: string }> = [
   { key: "ios", label: "iPhone (iOS)" }, { key: "android", label: "Android" }, { key: "web", label: "Web" },

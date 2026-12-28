@@ -3,6 +3,7 @@ import { AppState, Text } from "react-native";
 import { useAuth } from "./auth";
 import { StartupMark, WorkspaceCover } from "./WorkspaceCover";
 import { withStartupTimeout } from "./startupTimeout";
+import { takeStartup } from "./startupPrefetch";
 import {
   acceptProgramDocument,
   loadPilotConsentState,
@@ -46,7 +47,7 @@ export function PilotConsentGate({
     setMessage("");
     try {
       const next = await withStartupTimeout(
-        loadPilotConsentState(userId), 10000, "Could not confirm consent in time. Please try again.",
+        userId ? takeStartup("consent:" + userId, () => loadPilotConsentState(userId)) : loadPilotConsentState(), 10000, "Could not confirm consent in time. Please try again.",
       );
       if (serial === requestSerialRef.current) setState(next);
     } catch (error) {

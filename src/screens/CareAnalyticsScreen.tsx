@@ -47,7 +47,7 @@ import {
   Summary,
 } from "../components/CareKit";
 import { Button, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 /** Always a date, never "Today", so both ends of a week read the same way. */
 function friendlyDate(day: string) {

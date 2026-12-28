@@ -35,7 +35,7 @@ import {
   Section,
   Txt,
 } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 function roleLabel(role: CareRole) {
   return {

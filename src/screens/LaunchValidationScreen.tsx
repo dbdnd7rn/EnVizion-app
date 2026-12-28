@@ -44,7 +44,7 @@ import {
   Section,
   Txt,
 } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 function launchRoleLabel(role: string) {
   if (role === "owner") return "Primary Advocate";

@@ -1,9 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
-import "react-native-url-polyfill/auto";
+import { AppState, Platform } from "react-native";
+import "./urlPolyfill";
 import { secureStoreKey } from "./secureStoreKey";
+import { shareUserChecks } from "./sharedUserCheck";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
 const publishableKey =
@@ -32,4 +33,21 @@ export const supabase = createClient(url, publishableKey, {
     persistSession: true,
     detectSessionInUrl: Platform.OS === "web",
   },
+});
+
+// Almost every loader asks the server who is signed in before it reads anything.
+// Let requests made together, or moments apart, share one answer. Row level
+// security still checks the account on every read and write.
+const { auth } = supabase;
+const verifyUser = auth.getUser.bind(auth);
+const userChecks = shareUserChecks(verifyUser);
+auth.getUser = async (jwt) => {
+  if (jwt) return verifyUser(jwt);
+  const { data } = await auth.getSession();
+  return userChecks.check(data.session?.access_token);
+};
+// Coming back to the app, or any change to the account, must be checked afresh.
+AppState.addEventListener("change", userChecks.forget);
+auth.onAuthStateChange((event) => {
+  if (event !== "INITIAL_SESSION") userChecks.forget();
 });

@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBackground, themeBorder, themeTint, artworkColor, themeSurface, artworkBackdrop } from "../themeColors";
 import { themeForeground, themeShadow } from "../themeColors";
 import React, {
@@ -45,7 +46,7 @@ import { supabase } from "../supabase";
 import { observationLines } from "../summary";
 import { useCare } from "../store";
 import { C, Icon, Page, S } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 function useReducedMotionPreference() {
   const [reduced, setReduced] = useState(true);
@@ -202,60 +203,13 @@ function FolderGraphic() {
   );
 }
 
+const floatingFolderPath = drift(2200, { y: -7, rotate: 1.2 });
 function FloatingFolder({ reducedMotion }: { reducedMotion: boolean }) {
-  const float = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      float.setValue(0);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(float, {
-          toValue: 0,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-
-    loop.start();
-    return () => loop.stop();
-  }, [float, reducedMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        width: 210,
-        height: 184,
-        transform: [
-          {
-            translateY: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, -7],
-            }),
-          },
-          {
-            rotate: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: ["0deg", "1.2deg"],
-            }),
-          },
-        ],
-      }}
-    >
+    <LoopMotion frames={floatingFolderPath} moving={!reducedMotion} pointerEvents="none"
+      style={{ width: 210, height: 184 }}>
       <FolderGraphic />
-    </Animated.View>
+    </LoopMotion>
   );
 }
 

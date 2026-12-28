@@ -15,7 +15,7 @@ import {
 import { ProfileAvatar, useProfileAvatar } from "../profileAvatar";
 import { themeBackground, themeBorder, themeForeground, themeShadow } from "../themeColors";
 import { Brand, Icon, Page } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const PURPLE = "#70338F";
 const INK = "#17143C";

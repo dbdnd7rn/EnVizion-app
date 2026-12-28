@@ -58,7 +58,7 @@ import {
   supportStatusLabel,
   type SupportChannel,
 } from "../supportRequestHelpers";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const styles = themedStyles(StyleSheet.create({
   header: {

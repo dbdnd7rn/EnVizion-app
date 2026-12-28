@@ -1,9 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AccessibilityInfo,
-  Animated,
   AppState,
-  Easing,
   Platform,
   View,
   useWindowDimensions,
@@ -12,6 +10,7 @@ import {
 } from "react-native";
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 import { useAppearance } from "../appearance";
+import { LoopMotion } from "../loopMotion";
 
 /** Motion is decorative: stop it when reduced motion is on or the app is inactive. */
 function useDecorativeMotion() {
@@ -62,44 +61,17 @@ export function HomeGlassOrb({
 }) {
   const { dark } = useAppearance();
   const enabled = useDecorativeMotion();
-  const offset = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!enabled) {
-      offset.stopAnimation();
-      offset.setValue(0);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(delay),
-        Animated.timing(offset, {
-          toValue: -6,
-          duration: 2700,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(offset, {
-          toValue: 2,
-          duration: 2900,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-    loop.start();
-    return () => {
-      loop.stop();
-      offset.setValue(0);
-    };
-  }, [delay, enabled, offset]);
+  const frames = [
+    { at: 0 }, { at: delay }, { at: delay + 2700, y: -6 }, { at: delay + 5600, y: 2 }, { at: delay + 6500 },
+  ];
 
   const glow = `homeGlassGlow-${id}`;
   const sheen = `homeGlassSheen-${id}`;
 
   return (
-    <Animated.View
+    <LoopMotion
+      frames={frames}
+      moving={enabled}
       pointerEvents="none"
       style={[
         {
@@ -107,7 +79,6 @@ export function HomeGlassOrb({
           width: size,
           height: size,
           opacity: dark ? 0.55 : 0.88,
-          transform: [{ translateY: offset }],
         },
         style,
       ]}
@@ -132,7 +103,7 @@ export function HomeGlassOrb({
         <Ellipse cx="34" cy="26" rx="18" ry="10" transform="rotate(-28 34 26)" fill="#FFFFFF" opacity="0.54" />
         <Path d="M21 62 Q39 82 67 73" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.35" />
       </Svg>
-    </Animated.View>
+    </LoopMotion>
   );
 }
 
@@ -144,40 +115,13 @@ export function HomeGlassSheen({ variant }: { variant: "profile" | "nextStep" })
   const { dark } = useAppearance();
   const { width } = useWindowDimensions();
   const enabled = useDecorativeMotion();
-  const offset = useRef(new Animated.Value(-150)).current;
   const travel = Math.min(width - 40, 440) + 180;
 
-  useEffect(() => {
-    if (!enabled) {
-      offset.stopAnimation();
-      offset.setValue(-150);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(variant === "profile" ? 900 : 2650),
-        Animated.timing(offset, {
-          toValue: travel,
-          duration: 4400,
-          easing: Easing.inOut(Easing.cubic),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.delay(3900),
-        Animated.timing(offset, {
-          toValue: -150,
-          duration: 0,
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-    loop.start();
-
-    return () => {
-      loop.stop();
-      offset.setValue(-150);
-    };
-  }, [enabled, offset, travel, variant]);
+  const start = variant === "profile" ? 900 : 2650;
+  const frames = [
+    { at: 0, x: -150, rotate: 22 }, { at: start, x: -150, rotate: 22 },
+    { at: start + 4400, x: travel, rotate: 22 }, { at: start + 8300, x: travel, rotate: 22 },
+  ];
 
   return (
     <View
@@ -186,7 +130,10 @@ export function HomeGlassSheen({ variant }: { variant: "profile" | "nextStep" })
       importantForAccessibility="no-hide-descendants"
       style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, overflow: "hidden" }}
     >
-      <Animated.View
+      <LoopMotion
+        frames={frames}
+        moving={enabled}
+        curve="cubic"
         style={{
           position: "absolute",
           top: -100,
@@ -198,7 +145,6 @@ export function HomeGlassSheen({ variant }: { variant: "profile" | "nextStep" })
             variant === "profile"
               ? (dark ? "#E0C8F015" : "#FFFFFF47")
               : "#FFFFFF19",
-          transform: [{ translateX: offset }, { rotate: "22deg" }],
         }}
       />
       <View

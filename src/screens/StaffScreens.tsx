@@ -21,7 +21,7 @@ import {
 import { supabase } from "../supabase";
 import { artworkBackdrop, themeAction, themeForeground, themeSurface } from "../themeColors";
 import { Brand, C, Icon } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const coachingOpen = (item: StaffCoachingRequest) => !["completed", "cancelled"].includes(item.status);
 const coachingWaiting = (item: StaffCoachingRequest) => item.status === "submitted" || item.status === "in_review";

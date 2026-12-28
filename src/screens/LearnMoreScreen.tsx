@@ -8,7 +8,7 @@ import { everydayLessons, noticing } from "../lessons/everydayLessons";
 import { Button, C, Card, Icon, Page, Row, S, Txt } from "../ui";
 import { ChoiceRow, EmergencyLink } from "../components/LearnSteps";
 import { themeBackground, themeBorder, themeIconSurface } from "../themeColors";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 /** Only what the main Learn page does not already offer: everyday topics, specialists, references and visit support. */
 export function LearnMoreScreen({ route }: NativeStackScreenProps<RootStack, "LearnMore">) {

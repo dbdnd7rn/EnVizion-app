@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBackground, themeBorder, themeShadow, artworkColor, themeSurface } from "../themeColors";
 import { themeForeground } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -43,7 +44,7 @@ import { notificationTimezone } from "../notificationPreferences";
 import { supabase } from "../supabase";
 import { useCare } from "../store";
 import { Button, C, Card, Field, Icon, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const INK = "#11113D";
 const MUTED = "#74718A";
@@ -266,60 +267,13 @@ function ChecklistGraphic() {
   );
 }
 
+const floatingChecklistPath = drift(2200, { y: -8, rotate: 1 });
 function FloatingChecklist({ reducedMotion }: { reducedMotion: boolean }) {
-  const float = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      float.setValue(0);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(float, {
-          toValue: 0,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-
-    loop.start();
-    return () => loop.stop();
-  }, [float, reducedMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        width: 214,
-        height: 184,
-        transform: [
-          {
-            translateY: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, -8],
-            }),
-          },
-          {
-            rotate: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: ["0deg", "1deg"],
-            }),
-          },
-        ],
-      }}
-    >
+    <LoopMotion frames={floatingChecklistPath} moving={!reducedMotion} pointerEvents="none"
+      style={{ width: 214, height: 184 }}>
       <ChecklistGraphic />
-    </Animated.View>
+    </LoopMotion>
   );
 }
 
