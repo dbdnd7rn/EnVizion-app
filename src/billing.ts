@@ -21,8 +21,18 @@ export const canCheckoutHere = checkoutAllowedOn(
   process.env.EXPO_PUBLIC_BILLING_NATIVE_CHECKOUT,
 );
 
-export function loadBilling(sync = false) {
-  return invokeBilling<BillingOverview>({ action: "overview", sync });
+// Kept in memory only, and only ever handed back to the account it was loaded for.
+let remembered: { userId: string; overview: BillingOverview } | null = null;
+export function rememberedBilling(userId: string | undefined) {
+  return remembered && remembered.userId === userId ? remembered.overview : null;
+}
+
+export async function loadBilling(sync = false) {
+  const { data } = await supabase.auth.getSession();
+  const userId = data.session?.user.id;
+  const overview = await invokeBilling<BillingOverview>({ action: "overview", sync });
+  if (userId) remembered = { userId, overview };
+  return overview;
 }
 
 /** On the web this leaves the app for Stripe. On a phone it resolves once the browser closes. */

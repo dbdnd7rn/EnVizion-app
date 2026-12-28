@@ -86,7 +86,7 @@ import { AdvocateHandoverScreen } from "./src/screens/AdvocateHandoverScreen";
 import { CareAccessRecertificationScreen } from "./src/screens/CareAccessRecertificationScreen";
 import { PrivacyDataScreen } from "./src/screens/PrivacyDataScreen";
 import { PlansScreen } from "./src/screens/PlansScreen";
-import { billingReturnPending } from "./src/billing";
+import { billingReturnPending, loadBilling } from "./src/billing";
 import { AccessibilityScreen } from "./src/screens/AccessibilityScreen";
 import { LaunchValidationScreen } from "./src/screens/LaunchValidationScreen";
 import { PilotFeedbackScreen } from "./src/screens/PilotFeedbackScreen";
@@ -317,6 +317,12 @@ function SignedInNavigation() {
   const reducedMotion = React.useContext(ReducedMotion);
   const { dark } = useAppearance();
   const { state, initialInvite, openHandover, syncStatus, refresh } = useCare();
+  const { user } = useAuth();
+  const mayHavePlan = state.accessRole === "owner" || state.accessRole === "caregiver";
+  // Asked for early so Plans & billing is already in place when Profile opens.
+  useEffect(() => {
+    if (user?.id && mayHavePlan) void loadBilling().catch(() => {});
+  }, [user?.id, mayHavePlan]);
   const workspace = state.careRecipientId
     ? state.careRecipientId + "/" + state.accessRole
     : initialInvite?.careRecipientId ?? "onboarding";

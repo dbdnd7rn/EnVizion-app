@@ -8,7 +8,7 @@ import {
 } from "../supabase/functions/_shared/billingCore.ts";
 import { createBillingHandler } from "../supabase/functions/billing/handler.ts";
 import {
-  checkoutAllowedOn, formatMoney, parseBillingReturn, planTerms, subscriptionSummary,
+  checkoutAllowedOn, formatMoney, parseBillingReturn, planEntryLine, planTerms, subscriptionSummary,
 } from "../src/billingHelpers.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -300,6 +300,21 @@ test("signatures are checked before any webhook is processed", () => {
   const webhook = read("../supabase/functions/stripe-webhook/index.ts");
   assert.ok(webhook.indexOf("constructEventAsync") < webhook.indexOf("await handleStripeEvent"));
   assert.match(webhook, /if \(!signature\) return reply/);
+});
+
+test("the Profile entry shows only when there is a plan to see", () => {
+  const off = { enabled: false, testMode: false, plans: [], subscription: null, purchases: [] };
+  const plan = {
+    priceId: "p", name: "Monthly", description: "", features: [], amount: 1900,
+    currency: "usd", interval: "month", intervalCount: 1, trialDays: 0,
+  };
+  assert.equal(planEntryLine(null, true), null);
+  assert.equal(planEntryLine(off, true), null);
+  assert.equal(planEntryLine({ ...off, enabled: true }, true), null);
+  assert.equal(planEntryLine({ ...off, enabled: true, plans: [plan] }, false), null);
+  assert.equal(planEntryLine({ ...off, enabled: true, plans: [plan] }, true), "See plans and pay securely.");
+  const purchases = [{ priceId: "p", name: "Lifetime", amount: 1, currency: "usd", purchasedAt: "" }];
+  assert.equal(planEntryLine({ ...off, purchases }, false), "Your plan: Lifetime.");
 });
 
 test("only the server can read or change billing records", async () => {
