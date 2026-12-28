@@ -27,3 +27,21 @@ test("staff render failures show recovery actions rather than white screen", () 
   assert.match(app, /Try opening again/);
   assert.match(app, /Sign out of staff workspace/);
 });
+
+test("staff can open their notifications without a care profile", () => {
+  const screen = readFileSync(new URL("../src/screens/NotificationsScreen.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(screen, /\buseCare\(\)/);
+  assert.match(screen, /useCareIfOpen\(\)/);
+  // Every other page in the staff workspace must also do without the care profile.
+  const staff = app.slice(app.indexOf("<StaffStack.Navigator"), app.indexOf("</StaffStack.Navigator>"));
+  const files = readFileSync(new URL("../src/appScreens.ts", import.meta.url), "utf8");
+  const loaders = new Map([...files.matchAll(/const (\w+) = \(\) => import\("\.\/(screens\/\w+)"\)/g)].map((match) => [match[1], match[2]]));
+  const pages = [...staff.matchAll(/themedScreen\((\w+)\)/g)].map((match) => match[1]).filter((name) => name !== "StaffWorkspaceTabs");
+  assert.ok(pages.length > 10);
+  for (const page of pages) {
+    const found = new RegExp(`export const ${page} = lazyScreen\\((?:\\(\\) => import\\("\\.\\/(screens\\/\\w+)"\\)|(\\w+)),`).exec(files);
+    const file = found?.[1] ?? loaders.get(found?.[2] ?? "");
+    assert.ok(file, page);
+    assert.doesNotMatch(readFileSync(new URL(`../src/${file}.tsx`, import.meta.url), "utf8"), /\buseCare\(\)/, page);
+  }
+});

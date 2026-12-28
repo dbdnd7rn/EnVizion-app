@@ -383,6 +383,8 @@ export function CareProvider({ children }: { children: React.ReactNode }) {
     </WorkspaceCover>
   );
 }
+/** For pages the staff workspace shares. Staff have no care profile open. */
+export const useCareIfOpen = () => useContext(Context);
 export function useCare() {
   const c = useContext(Context);
   if (!c) throw new Error("Missing CareProvider");

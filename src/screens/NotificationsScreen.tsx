@@ -29,7 +29,7 @@ import {
 import { NotificationGlassBell } from "../components/NotificationGlassBell";
 import { C, Icon } from "../ui";
 import { setActiveCareRecipient } from "../careTeam";
-import { useCare } from "../store";
+import { useCareIfOpen } from "../store";
 import type { CareRole } from "../careTeam";
 import { useNav } from "../useNav";
 
@@ -105,7 +105,7 @@ function NotificationCard({
   item: NotificationRecord;
   index: number;
   reducedMotion: boolean;
-  careRole: CareRole;
+  careRole: CareRole | "staff";
   onPress: () => void;
 }) {
   const opacity = useRef(new Animated.Value(1)).current;
@@ -211,7 +211,8 @@ function BackgroundGlow() {
 
 export function NotificationsScreen() {
   const n = useNav();
-  const { state, refresh: refreshCare } = useCare();
+  const care = useCareIfOpen();
+  const state = care?.state ?? { accessRole: "staff" as const, careRecipientId: null };
   const {
     items,
     unreadCount,
@@ -288,10 +289,10 @@ export function NotificationsScreen() {
         // Switching profiles remounts the navigator. Open the authorized
         // handover on that new stack instead of navigating on the old one.
         if (destination.activateCareRecipientId !== state.careRecipientId) {
-          await refreshCare(destination.activateCareRecipientId);
+          await care?.refresh(destination.activateCareRecipientId);
           return;
         }
-        await refreshCare();
+        await care?.refresh();
       }
 
       if (destination.params) {

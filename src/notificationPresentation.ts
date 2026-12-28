@@ -45,7 +45,7 @@ export function filterNotifications<T extends { readAt: string | null }>(
 
 export function notificationDestination(
   item: NotificationPresentationRecord,
-  careRole: CareRole = "owner",
+  careRole: CareRole | "staff" = "owner",
 ): NotificationDestination | null {
   // Family accounts have a smaller route allowlist than caregivers. This
   // prevents private/legacy notification links from navigating to screens
@@ -76,6 +76,8 @@ export function notificationDestination(
     }
     return { route: "StaffWorkspace" };
   }
+  // The staff workspace has no care pages to open.
+  if (careRole === "staff") return null;
 
   if (item.entityType === "care_chat" && item.entityId) return { route: "CareTeamChat", params: { conversationId: item.entityId } };
   if (item.entityType === "support_request") return { route: "TeamConversation" };
