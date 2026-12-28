@@ -936,6 +936,14 @@ export function AuthScreen() {
         </Pressable>
 
       {(busy || googleBusy) && <ActivityIndicator color={C.purple} />}
+
+      {/* The photo's licence (CC BY 2.0) requires this credit. It is kept off the welcome page itself. */}
+      {mode !== "forgot" && (
+        <Text accessibilityRole="link" onPress={() => void Linking.openURL(WELCOME_PHOTO_CREDIT)}
+          style={[S.small, { textAlign: "center" }]}>
+          Welcome photo: Travel Nevada, CC BY 2.0
+        </Text>
+      )}
     </PageGrow>
   );
 
@@ -989,10 +997,6 @@ export function AuthScreen() {
           New here? <Text style={{ fontFamily: "DMSans_700Bold", textDecorationLine: "underline" }}>Create an account</Text>
         </Text>
       </Pressable>
-      <Text accessibilityRole="link" onPress={() => void Linking.openURL(WELCOME_PHOTO_CREDIT)}
-        style={{ fontFamily: "DMSans_400Regular", fontSize: 11, textAlign: "center", color: "#A596AE" }}>
-        Photo: Travel Nevada, CC BY 2.0
-      </Text>
     </View>
   );
 
