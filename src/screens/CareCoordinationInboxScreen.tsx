@@ -752,14 +752,6 @@ export function CareCoordinationInboxScreen() {
         </MoreOptions>
       )}
 
-      <List>
-        <ListRow
-          left={<RowIcon name="calendar-outline" />}
-          title="Care calendar"
-          onPress={() => n.navigate("CareCalendar")}
-        />
-      </List>
-
       <Text style={S.small}>
         This only checks the plan. In an emergency, call your local emergency number.
       </Text>

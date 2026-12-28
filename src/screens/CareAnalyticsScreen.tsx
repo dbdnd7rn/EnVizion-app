@@ -47,7 +47,6 @@ import {
   Summary,
 } from "../components/CareKit";
 import { Button, Page, S, Txt } from "../ui";
-import { useNav } from "../useNav";
 
 /** Always a date, never "Today", so both ends of a week read the same way. */
 function friendlyDate(day: string) {
@@ -58,7 +57,6 @@ function friendlyDate(day: string) {
 }
 
 export function CareAnalyticsScreen() {
-  const n = useNav();
   const { state } = useCare();
   const careRecipientId = state.careRecipientId;
   const viewer =
@@ -424,14 +422,6 @@ export function CareAnalyticsScreen() {
           )}
         </>
       )}
-
-      <List>
-        <ListRow
-          left={<RowIcon name="people-outline" />}
-          title="Today’s shifts"
-          onPress={() => n.navigate("CareShiftBoard")}
-        />
-      </List>
 
       <Text style={S.small}>
         These numbers help the family plan. They come only from check-ins in the app, so

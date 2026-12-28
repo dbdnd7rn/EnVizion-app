@@ -969,11 +969,6 @@ export function CareCalendarScreen() {
           title="Things to sort out"
           onPress={() => n.navigate("CareCoordinationInbox")}
         />
-        <ListRow
-          left={<RowIcon name="notifications-outline" />}
-          title="My notifications"
-          onPress={() => n.navigate("Notifications")}
-        />
       </List>
 
       <Text style={S.small}>

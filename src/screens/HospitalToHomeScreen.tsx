@@ -555,69 +555,6 @@ function SummaryPanel({
   );
 }
 
-function Shortcut({
-  title,
-  icon,
-  onPress,
-}: {
-  title: string;
-  icon: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flex: 1,
-        minWidth: 155,
-        minHeight: 66,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: themeBorder("#E6D9F0"),
-        backgroundColor: themeBackground("#FFFFFFC9"),
-        paddingHorizontal: 14,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 11,
-        opacity: pressed ? 0.76 : 1,
-        transform: [{ scale: pressed ? 0.99 : 1 }],
-        shadowColor: themeShadow("#4E3659"),
-        shadowOpacity: 0.035,
-        shadowRadius: 11,
-        shadowOffset: { width: 0, height: 5 },
-        elevation: 1,
-      })}
-    >
-      <View
-        style={{
-          width: 38,
-          height: 38,
-          borderRadius: 19,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: themeBackground("#F1E5FA"),
-        }}
-      >
-        <Icon name={icon} size={21} color={themeForeground(PURPLE)} />
-      </View>
-      <Text
-        style={{
-          flex: 1,
-          fontFamily: "DMSans_600SemiBold",
-          fontSize: 13,
-          lineHeight: 18,
-          color: themeForeground("#3A1E72"),
-        }}
-      >
-        {title}
-      </Text>
-      <Icon name="chevron-forward-outline" size={18} color={themeForeground(PURPLE)} />
-    </Pressable>
-  );
-}
-
 function ReadValue({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ gap: 3 }}>
@@ -1308,31 +1245,6 @@ export function HospitalToHomeScreen() {
           openFollowUps={counts.open}
           planStatus={planStatus}
         />
-      </MotionBlock>
-
-      <MotionBlock reducedMotion={reducedMotion} delay={145}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          <Shortcut
-            title="Medication management"
-            icon="medical-outline"
-            onPress={() => n.navigate("Medications")}
-          />
-          <Shortcut
-            title="Daily care plan"
-            icon="list-outline"
-            onPress={() => n.navigate("CarePlan")}
-          />
-          <Shortcut
-            title="Document vault"
-            icon="folder-open-outline"
-            onPress={() => n.navigate("CareDocuments")}
-          />
-          <Shortcut
-            title="Care contacts"
-            icon="call-outline"
-            onPress={() => n.navigate("CareContacts")}
-          />
-        </View>
       </MotionBlock>
 
       {readOnly ? (
