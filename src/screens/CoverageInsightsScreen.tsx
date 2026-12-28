@@ -122,32 +122,6 @@ export function CoverageInsightsScreen({ navigation }: Props) {
         ))}
       </View>
 
-      <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-        <View style={{ flex: 1, minWidth: 150 }}>
-          <Button
-            title="Weekly coverage"
-            secondary
-            icon="calendar-outline"
-            onPress={() => navigation.navigate("WeeklyCoveragePlan")}
-          />
-        </View>
-        <View style={{ flex: 1, minWidth: 150 }}>
-          <Button
-            title="Open Coverage"
-            secondary
-            icon="megaphone-outline"
-            onPress={() => navigation.navigate("CareCoverageRequests")}
-          />
-        </View>
-      </View>
-
-      <Button
-        title="Proactive coverage forecast"
-        secondary
-        icon="telescope-outline"
-        onPress={() => navigation.navigate("CoverageForecast")}
-      />
-
       {Boolean(message) && (
         <Card>
           <Text accessibilityRole="alert" style={S.body}>

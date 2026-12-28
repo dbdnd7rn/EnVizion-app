@@ -87,7 +87,6 @@ import {
   TimeField,
 } from "../components/CareKit";
 import { Button, C, Card, Field, Icon, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
 
 type TaskView = "todo" | "mine" | "done";
 
@@ -139,7 +138,6 @@ const linkOptions = (none: string, items: { value: string; label: string }[]) =>
 ];
 
 export function CareTasksScreen() {
-  const n = useNav();
   const { state } = useCare();
   const careRecipientId = state.careRecipientId;
   const readOnly =
@@ -1306,11 +1304,6 @@ export function CareTasksScreen() {
         })
       )}
 
-      <LinkButton
-        title="See who is on shift today"
-        icon="people-outline"
-        onPress={() => n.navigate("CareShiftBoard")}
-      />
       <Txt style={S.small}>
         For medicines, always follow what the healthcare team told you.
       </Txt>

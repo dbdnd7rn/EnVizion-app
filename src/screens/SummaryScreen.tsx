@@ -992,15 +992,6 @@ export function SummaryScreen() {
               />
             </Entrance>
 
-            <Entrance delay={145} reducedMotion={reducedMotion}>
-              <SummaryAction
-                title="Build visit packet"
-                icon="document-text-outline"
-                disabled={viewer}
-                onPress={() => n.navigate("CarePacket")}
-              />
-            </Entrance>
-
             {viewer && (
               <Entrance delay={165} reducedMotion={reducedMotion}>
                 <GlassCard
@@ -1297,54 +1288,6 @@ export function SummaryScreen() {
                       </View>
                     </View>
                   )}
-
-                  <View
-                    style={{
-                      height: 1,
-                      backgroundColor: themeBackground("#EEE8F2"),
-                      marginVertical: 10,
-                    }}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Add observation"
-                    disabled={viewer}
-                    onPress={() =>
-                      n.navigate("Main", { screen: "Toolkit" })
-                    }
-                    style={({ pressed }) => ({
-                      minHeight: 48,
-                      borderRadius: 21,
-                      backgroundColor: themeBackground("#F3E7FB"),
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 9,
-                      opacity: viewer ? 0.44 : pressed ? 0.72 : 1,
-                    })}
-                  >
-                    <View
-                      style={{
-                        width: 29,
-                        height: 29,
-                        borderRadius: 15,
-                        backgroundColor: themeBackground("#7531A0"),
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Icon name="add" size={19} color={themeForeground("#FFFFFF")} />
-                    </View>
-                    <Text
-                      style={{
-                        fontFamily: "DMSans_600SemiBold",
-                        fontSize: 14,
-                        color: themeForeground("#71319B"),
-                      }}
-                    >
-                      Add observation
-                    </Text>
-                  </Pressable>
                 </GlassCard>
               </View>
             </Entrance>

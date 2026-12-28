@@ -1056,7 +1056,10 @@ export function CareShiftBoardScreen() {
               })}
             </List>
           ) : (
-            <Empty title="No shifts today." detail="Add shifts in the schedule so everyone knows who is coming." />
+            <>
+              <Empty title="No shifts today." detail="Add shifts in the schedule so everyone knows who is coming." />
+              <LinkButton title="See the schedule" icon="calendar-outline" onPress={() => n.navigate("CareSchedule")} />
+            </>
           )}
           <LinkButton
             title="See who is here now and who is next"
@@ -1186,12 +1189,6 @@ export function CareShiftBoardScreen() {
           onPress={openHandoff}
         />
       )}
-
-      <List>
-        <ListRow left={<RowIcon name="checkbox-outline" />} title="All care tasks" onPress={() => n.navigate("CareTasks")} />
-        <ListRow left={<RowIcon name="calendar-outline" />} title="See the schedule" onPress={() => n.navigate("CareSchedule")} />
-        <ListRow left={<RowIcon name="bar-chart-outline" />} title="How the week went" onPress={() => n.navigate("CareAnalytics")} />
-      </List>
     </Page>
   );
 }
