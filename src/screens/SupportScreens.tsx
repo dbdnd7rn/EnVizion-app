@@ -16,6 +16,8 @@ import { ConditionObservation } from "../components/ConditionObservation";
 import { conditionTrackers, isQuestionSection } from "../conditionJourney";
 import { topicById, referencesForCondition, otherReferences, safeReference } from "../conditionReferences";
 import { TutorEntry } from "../components/TutorLesson";
+import { forgetPlace, placeHint, rememberPart, rememberTrack, resumePart } from "../learnProgress";
+import { useLearnProgress } from "../useLearnProgress";
 import { LessonCard, LessonProgress } from "../components/LessonCard";
 import { titleFor } from "../assistant/tutorTopics";
 import { learnStepSections } from "../lessons/builtInLessons";
@@ -542,15 +544,20 @@ export function GuideScreen({
   const [guide, setGuide] = useState<ClinicalContentRecord | null>(seed?.record ?? null);
   const [loading, setLoading] = useState(!seed);
   const [message, setMessage] = useState("");
-  const [part, setPart] = useState(0);
+  // Undefined until a page button is pressed, so the screen can open where the caregiver stopped.
+  const [part, setPart] = useState<number>();
   const [unsaved, setUnsaved] = useState(false);
+  const progress = useLearnProgress();
+  const place = progress.places[route.params.id];
+  // Fixed when the screen opens. Later page turns update the saved place, not where this visit began.
+  const opened = React.useMemo(() => progress.places[route.params.id], [route.params.id, progress.ready]);
 
   useEffect(() => {
     let active = true;
     const known = recentGuide?.id === route.params.id ? recentGuide : null;
     setLoading(!known);
     setGuide(known?.record ?? null);
-    setPart(0);
+    setPart(undefined);
     setMessage("");
 
     // Always re-check publication, even when the last result is shown while waiting.
@@ -578,7 +585,7 @@ export function GuideScreen({
     };
   }, [route.params.id]);
 
-  if (loading) {
+  if (loading || !progress.ready) {
     return (
       <Page>
         <ActivityIndicator color={C.purple} />
@@ -641,7 +648,10 @@ export function GuideScreen({
               label={"Step " + (index + 1) + ", " + item + ": " + stageHints[item]} onPress={() => n.push("Guide", { id: g.id, step: item })} />
           ))}
         </OrganPanel>
-        <Button title="Start with step 1" icon="arrow-forward-outline" onPress={() => n.push("Guide", { id: g.id, step: "Learn" })} />
+        {place ? <>
+          <Button title={"Continue: " + placeHint(place).replace(/^Page/, "page")} icon="arrow-forward-outline" onPress={() => n.push("Guide", { id: g.id, step: place.step })} />
+          <Button title="Start over" secondary onPress={() => { progress.update(places => forgetPlace(places, g.id)); n.push("Guide", { id: g.id, step: "Learn" }); }} />
+        </> : <Button title="Start with step 1" icon="arrow-forward-outline" onPress={() => n.push("Guide", { id: g.id, step: "Learn" })} />}
         {tutorEntry}
         <EmergencyLink onPress={openEmergency} />
         {Boolean(message) && <Text accessibilityRole="alert" style={S.body}>{message}</Text>}
@@ -657,7 +667,17 @@ export function GuideScreen({
   const learningSections = (guide?.sections ?? builtIn).filter((section) => !questionSections.includes(section));
   const parts = learningParts(learningSections);
   // The last lesson is the last part. Sources are an extra on it, never a page of links to get through.
-  const current = Math.min(part, Math.max(parts.length - 1, 0));
+  const resumed = resumePart(opened, parts);
+  const current = Math.min(part ?? resumed, Math.max(parts.length - 1, 0));
+  const showPart = (next: number) => {
+    setPart(next);
+    progress.update(places => rememberPart(places, g, parts, next, Date.now()));
+  };
+  const startTracking = () => {
+    progress.update(places => rememberTrack(places, g, Math.max(parts.length, 1), Date.now()));
+    goTo("Track");
+  };
+  const finish = () => progress.update(places => forgetPlace(places, g.id));
   const shown = parts[current];
   const lastPart = current >= parts.length - 1;
   const sourceUrl = safeReference(guide?.url);
@@ -698,6 +718,13 @@ export function GuideScreen({
 
       {stage === "Learn" && <>
         {parts.length > 1 && <LessonProgress current={current} total={parts.length} accent={accent} />}
+        {part === undefined && resumed > 0 && <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 18, paddingLeft: 15, paddingRight: 6, backgroundColor: themeSurface("#F2EBFB") }}>
+          <Text accessibilityLiveRegion="polite" style={[S.small, { flex: 1, fontSize: 14, lineHeight: 20, color: C.ink }]}>Welcome back. This is where you left off.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Start this guide over" onPress={() => showPart(0)}
+            style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", paddingHorizontal: 10, opacity: pressed ? 0.6 : 1 })}>
+            <Text style={[S.small, { fontFamily: "DMSans_700Bold", fontSize: 14, color: C.purple }]}>Start over</Text>
+          </Pressable>
+        </View>}
         <TabPanel value={current}>
           {shown?.kind === "beFast" && <BeFastLearning signs={shown.signs} onEmergency={openEmergency} />}
           {shown?.kind === "zones" && <ActionZoneCards zones={shown.zones} onEmergency={openEmergency} />}
@@ -773,11 +800,11 @@ export function GuideScreen({
           </>}
         </TabPanel>
         <View style={{ flexDirection: "row", gap: 10 }}>
-          {current > 0 && <View style={{ flex: 1 }}><Button title="Back" secondary onPress={() => setPart(current - 1)} /></View>}
+          {current > 0 && <View style={{ flex: 1 }}><Button title="Back" secondary onPress={() => showPart(current - 1)} /></View>}
           <View style={{ flex: 2 }}>
-            {!lastPart ? <Button title="Next" icon="arrow-forward-outline" onPress={() => setPart(current + 1)} />
-              : isCondition ? <Button title="Next step: Track" icon="arrow-forward-outline" onPress={() => goTo("Track")} />
-              : <Button title="Done" icon="checkmark-outline" onPress={() => n.goBack()} />}
+            {!lastPart ? <Button title="Next" icon="arrow-forward-outline" onPress={() => showPart(current + 1)} />
+              : isCondition ? <Button title="Next step: Track" icon="arrow-forward-outline" onPress={startTracking} />
+              : <Button title="Done" icon="checkmark-outline" onPress={() => { finish(); n.goBack(); }} />}
           </View>
         </View>
       </>}
@@ -790,7 +817,7 @@ export function GuideScreen({
           {conditionTrackers(g).map(kind => <Row key={kind} title={kind} subtitle="Open the care journal" icon="pulse-outline" onPress={() => n.navigate("Tracker", { kind })}/>)}
           <Row title="Care timeline & insights" subtitle="Review the care history" icon="stats-chart-outline" onPress={() => n.navigate("Insights")}/>
         </MoreOptions>
-        <Button title={unsaved ? "Skip without saving" : "Finish"} secondary={unsaved} icon="checkmark-outline" onPress={() => n.popTo("Main", { screen: "Library" })} />
+        <Button title={unsaved ? "Skip without saving" : "Finish"} secondary={unsaved} icon="checkmark-outline" onPress={() => { finish(); n.popTo("Main", { screen: "Library" }); }} />
       </>}
 
       {Boolean(message) && <Text accessibilityRole="alert" style={S.body}>{message}</Text>}

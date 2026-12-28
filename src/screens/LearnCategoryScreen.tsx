@@ -12,6 +12,8 @@ import { areaConditions, learnCategory } from "../learnPresentation";
 import { TabPanel } from "../navigationMotion";
 import { Button, C, Page, S } from "../ui";
 import { themeForeground } from "../themeColors";
+import { placeHint } from "../learnProgress";
+import { useLearnProgress } from "../useLearnProgress";
 import { useNav } from "./MainScreens";
 
 const pickerTints = ["#FFF0F1", "#EEF3FB", "#F3ECF9", "#FFF3DE", "#EAF4EF"];
@@ -19,6 +21,7 @@ const pickerTints = ["#FFF0F1", "#EEF3FB", "#F3ECF9", "#FFF3DE", "#EAF4EF"];
 /** Choose one condition in a health area, then what to do about it. The guide itself continues the steps. */
 export function LearnCategoryScreen({ route }: NativeStackScreenProps<RootStack, "LearnCategory">) {
   const n = useNav();
+  const { places } = useLearnProgress();
   const category = learnCategory(route.params.focus);
   const [guides, setGuides] = useState<ClinicalContentRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
@@ -52,6 +55,8 @@ export function LearnCategoryScreen({ route }: NativeStackScreenProps<RootStack,
   const index = Math.max(0, conditions.findIndex((item) => item.id === selectedId));
   const selected = conditions[index];
   const { accent } = category;
+  const place = places[selected.id];
+  const readingPlace = place?.step === "Learn" ? place : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.paper }}>
@@ -75,7 +80,8 @@ export function LearnCategoryScreen({ route }: NativeStackScreenProps<RootStack,
               <Text style={[S.eyebrow, { color: themeForeground(accent) }]}>{index + 1} of {conditions.length} topics</Text>
               <Text accessibilityRole="header" style={[S.h3, { fontSize: 18, lineHeight: 25 }]}>{selected.title}</Text>
             </View>
-            <ChoiceRow icon="book-outline" accent={accent} title="Learn" hint="Understand the condition" label={"Learn about " + selected.title}
+            <ChoiceRow icon="book-outline" accent={accent} title={readingPlace ? "Continue learning" : "Learn"} hint={readingPlace ? placeHint(readingPlace) : "Understand the condition"}
+              label={(readingPlace ? "Continue learning about " : "Learn about ") + selected.title}
               onPress={() => n.navigate("Guide", { id: selected.id, step: "Learn" })} />
             <ChoiceRow icon="pulse-outline" accent={accent} title="Track" hint="Keep a record of changes" divider label={"Track " + selected.title}
               onPress={() => n.navigate("Guide", { id: selected.id, step: "Track" })} />
