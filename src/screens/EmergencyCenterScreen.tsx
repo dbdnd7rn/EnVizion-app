@@ -1641,16 +1641,14 @@ export function EmergencyCenterScreen() {
         </>
       )}
 
-      <Text style={[S.small, { textAlign: "center" }]}>
-        Entered by caregivers. This is not emergency monitoring, and a review is not clinical certification.
-        {showingOfflineSnapshot && criticalSummary
-          ? ` Encrypted device snapshot from ${new Date(criticalSummary.cachedAt).toLocaleString()}. Verify all details before relying on them.`
-          : Platform.OS === "web"
-            ? " For privacy, browser emergency snapshots are not saved offline."
-            : offlineReady && criticalSummary
-              ? ` Encrypted offline snapshot saved ${new Date(criticalSummary.cachedAt).toLocaleString()}.`
-              : ""}
-      </Text>
+      {/* Only says something when a saved copy is involved, so an old copy is never mistaken for live details. */}
+      {criticalSummary && (showingOfflineSnapshot || offlineReady) && (
+        <Text style={[S.small, { textAlign: "center" }]}>
+          {showingOfflineSnapshot
+            ? `Encrypted device snapshot from ${new Date(criticalSummary.cachedAt).toLocaleString()}. Verify all details before relying on them.`
+            : `Encrypted offline snapshot saved ${new Date(criticalSummary.cachedAt).toLocaleString()}.`}
+        </Text>
+      )}
     </Page>
   );
 }
