@@ -321,6 +321,7 @@ export function EmergencyCenterScreen() {
   const [shareMinutes, setShareMinutes] = useState(60);
   const [emergencyGuideOpen, setEmergencyGuideOpen] = useState(false);
   const [wishesOpen, setWishesOpen] = useState(false);
+  const [checklistOpen, setChecklistOpen] = useState(false);
   // The ID card: details on the front, the hospital QR code on the back.
   const [cardBack, setCardBack] = useState(false);
   const [turn] = useState(() => new Animated.Value(0));
@@ -451,6 +452,7 @@ export function EmergencyCenterScreen() {
     // Close previously opened care-profile guidance when the account/profile changes.
     setEmergencyGuideOpen(false);
     setWishesOpen(false);
+    setChecklistOpen(false);
     setCardBack(false);
   }, [activeScope]);
 
@@ -1135,7 +1137,7 @@ export function EmergencyCenterScreen() {
                     <View style={{ gap: 2 }}>
                       <View style={S.between}>
                         <Text style={[S.eyebrow, { color: cardSoft }]}>Emergency ID</Text>
-                        {Boolean(data.profile?.lastReviewedAt) && (
+                        {live && (
                           <View style={{
                             borderWidth: 1.5, borderColor: cardSoft, borderRadius: 8,
                             paddingHorizontal: 8, paddingVertical: 3, transform: [{ rotate: "4deg" }],
@@ -1433,11 +1435,25 @@ export function EmergencyCenterScreen() {
                 <View style={{ flex: 1, gap: 3 }}>
                   <Text accessibilityRole="header" style={S.h2}>What helpers will ask</Text>
                   {live && (
-                    <Text style={S.body}>
-                      {completeness.completed === completeness.total
-                        ? "All essentials ready"
-                        : `${completeness.completed} of ${completeness.total} essentials ready`}
-                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={completeness.completed + " of " + completeness.total + " essentials ready"}
+                      accessibilityHint="Show the essentials checklist"
+                      accessibilityState={{ expanded: checklistOpen }}
+                      onPress={() => setChecklistOpen(!checklistOpen)}
+                      style={({ pressed }) => ({
+                        minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6,
+                        opacity: pressed ? 0.6 : 1,
+                      })}
+                    >
+                      <Text style={S.body}>
+                        {completeness.completed === completeness.total
+                          ? "All essentials ready"
+                          : `${completeness.completed} of ${completeness.total} essentials ready`}
+                      </Text>
+                      <Icon name={checklistOpen ? "chevron-up-outline" : "chevron-down-outline"}
+                        size={16} color={C.purple} />
+                    </Pressable>
                   )}
                 </View>
                 {!readOnly && live && (
@@ -1454,6 +1470,29 @@ export function EmergencyCenterScreen() {
                   </Pressable>
                 )}
               </View>
+
+              {live && checklistOpen && (
+                <Card style={{ gap: 0, paddingVertical: 14 }}>
+                  <Text style={[S.small, { fontSize: 13, paddingBottom: 6 }]}>
+                    "Not recorded" does not mean there is no medical need.
+                  </Text>
+                  {preparednessItems.map((item) => (
+                    <Pressable key={item.key} accessibilityRole="button"
+                      accessibilityLabel={item.label + (item.complete ? ", recorded" : ", not recorded")}
+                      accessibilityHint="Open the related care information"
+                      onPress={() => openPreparednessItem(item.key)}
+                      style={({ pressed }) => ({
+                        flexDirection: "row", alignItems: "center", gap: 11,
+                        minHeight: 46, opacity: pressed ? 0.6 : 1,
+                      })}>
+                      <Icon name={item.complete ? "checkmark-circle" : "ellipse-outline"}
+                        size={21} color={item.complete ? C.green : C.purple} />
+                      <Text style={[S.body, { flex: 1, color: C.ink }]}>{item.label}</Text>
+                      <Icon name="chevron-forward-outline" size={16} color={themeForeground("#A092A6")} />
+                    </Pressable>
+                  ))}
+                </Card>
+              )}
 
               <View>
                 <PulseRow

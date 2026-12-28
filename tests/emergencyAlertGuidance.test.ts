@@ -106,6 +106,13 @@ test("the heartbeat line is lit only by essentials that are really recorded",()=
   assert.match(screen,/a review is not clinical certification/);
 });
 
+test("the essentials checklist and the review status stay available, including not reviewed yet",()=>{
+  assert.match(screen,/preparednessItems\.map\(\(item\) =>/);
+  assert.match(screen,/onPress=\{\(\) => openPreparednessItem\(item\.key\)\}/);
+  assert.match(screen,/does not mean there is no medical need/);
+  assert.match(screen,/\{live && \(\s*<View style=\{\{\s*borderWidth: 1\.5[\s\S]{0,400}emergencyReviewLabel\(data\.profile\?\.lastReviewedAt\)/);
+});
+
 test("the ID card front shows allergies, blood type and code status without any taps",()=>{
   const front = screen.slice(screen.indexOf("Emergency ID<"), screen.indexOf("Turn over for QR code"));
   assert.match(front,/<BloodDrop value=\{shown\.bloodType\}/);
