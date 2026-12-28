@@ -445,79 +445,6 @@ function Metric({
   );
 }
 
-function Shortcut({
-  icon,
-  title,
-  onPress,
-}: {
-  icon: string;
-  title: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flex: 1,
-        minWidth: 142,
-        minHeight: 74,
-        borderRadius: 22,
-        borderWidth: 1,
-        borderColor: themeBorder(LINE),
-        backgroundColor: themeBackground("#FFFFFF"),
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 11,
-        shadowColor: themeShadow("#3B2149"),
-        shadowOpacity: 0.04,
-        shadowRadius: 13,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: 1,
-        opacity: pressed ? 0.72 : 1,
-        transform: [{ scale: pressed ? 0.99 : 1 }],
-      })}
-    >
-      <View
-        style={{
-          width: 39,
-          height: 39,
-          borderRadius: 15,
-          backgroundColor: themeSurface(LAVENDER),
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Icon name={icon} size={20} color={themeForeground(PURPLE)} />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text
-          style={{
-            fontFamily: "DMSans_600SemiBold",
-            fontSize: 14,
-            color: themeForeground(INK),
-          }}
-        >
-          {title}
-        </Text>
-        <Text
-          style={{
-            fontFamily: "DMSans_400Regular",
-            fontSize: 11,
-            color: themeForeground(MUTED),
-          }}
-        >
-          Open
-        </Text>
-      </View>
-      <Icon name="chevron-forward-outline" size={17} color={themeForeground("#A899B3")} />
-    </Pressable>
-  );
-}
-
 export function CarePlanScreen() {
   const n = useNav();
   const { state } = useCare();
@@ -898,21 +825,6 @@ export function CarePlanScreen() {
               <Metric value={summary.remaining} label="Remaining" />
             </View>
           </View>
-        </View>
-      </Entrance>
-
-      <Entrance delay={120} reducedMotion={reducedMotion}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          <Shortcut
-            icon="medical-outline"
-            title="Medications"
-            onPress={() => n.navigate("Medications")}
-          />
-          <Shortcut
-            icon="calendar-outline"
-            title="Appointment prep"
-            onPress={() => n.navigate("Appointments")}
-          />
         </View>
       </Entrance>
 

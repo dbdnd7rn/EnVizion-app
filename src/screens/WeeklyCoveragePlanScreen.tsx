@@ -1173,14 +1173,11 @@ export function WeeklyCoveragePlanScreen() {
         </>
       )}
 
-      <List>
-        <ListRow left={<RowIcon name="calendar-outline" />} title="See the schedule" onPress={() => n.navigate("CareSchedule")} />
-        <ListRow left={<RowIcon name="repeat-outline" />} title="Times that need someone" onPress={() => n.navigate("CareCoverageRequirements")} />
-        <ListRow left={<RowIcon name="sparkles-outline" />} title="Find someone for a gap" onPress={() => n.navigate("SmartCoveragePlanner")} />
-        {owner && (
+      {owner && (
+        <List>
           <ListRow left={<RowIcon name="bar-chart-outline" />} title="How well shifts were filled" onPress={() => n.navigate("CoverageInsights")} />
-        )}
-      </List>
+        </List>
+      )}
       <Txt style={S.small}>
         This is a plan. It cannot tell you for certain that someone is there.
       </Txt>

@@ -482,14 +482,6 @@ export function CareContinuityScreen() {
       {filteredEvents.length > shown && (
         <LinkButton title="Show more" onPress={() => setShown((value) => value + 20)} />
       )}
-
-      <List>
-        {canChange && (
-          <ListRow left={<RowIcon name="heart-outline" />} title="My shift" onPress={() => n.navigate("OnShiftCaregiver")} />
-        )}
-        <ListRow left={<RowIcon name="people-outline" />} title="Today’s shifts" onPress={() => n.navigate("CareShiftBoard")} />
-        <ListRow left={<RowIcon name="calendar-outline" />} title="See the schedule" onPress={() => n.navigate("CareSchedule")} />
-      </List>
     </Page>
   );
 }

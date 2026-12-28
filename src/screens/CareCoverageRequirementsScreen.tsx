@@ -34,7 +34,6 @@ import {
   daysLabel,
 } from "../components/CareKit";
 import { Button, C, Field, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
 
 type Draft = {
   label: string;
@@ -76,7 +75,6 @@ function fromRequirement(item: CareCoverageRequirement): Draft {
 }
 
 export function CareCoverageRequirementsScreen() {
-  const n = useNav();
   const { state } = useCare();
   const careRecipientId = state.careRecipientId;
   const readOnly =
@@ -420,11 +418,6 @@ export function CareCoverageRequirementsScreen() {
         />
       )}
 
-      <LinkButton
-        title="Find someone for a gap"
-        icon="sparkles-outline"
-        onPress={() => n.navigate("SmartCoveragePlanner")}
-      />
       <Txt style={S.small}>
         This is your family’s plan. It does not replace advice from the healthcare team.
       </Txt>

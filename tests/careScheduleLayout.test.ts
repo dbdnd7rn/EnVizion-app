@@ -36,7 +36,7 @@ test("scheduling, live data, permissions and real attendance actions are preserv
 
 test("advanced coordination navigation is discoverable without duplicate primary buttons", () => {
   for (const link of [
-    "CareShiftBoard", "CareAnalytics", "CareCoverageRequirements",
+    "CareAnalytics", "CareCoverageRequirements",
     "WeeklyCoveragePlan", "SmartCoveragePlanner", "CareCoverageRequests",
   ]) assert.ok(screen.includes(`n.navigate("${link}")`), link);
   assert.match(screen, /More planning tools/);
