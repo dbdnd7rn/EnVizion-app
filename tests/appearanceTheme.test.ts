@@ -184,15 +184,15 @@ test("dark surfaces dim the previously white emergency, clinical, family and adm
   }
 });
 
-test("emergency center contact/profile tiles convert dynamic backgrounds and icon colors", () => {
+test("emergency page rows follow dark mode while the ID card keeps its own paint", () => {
   const source = readFileSync(new URL("../src/screens/EmergencyCenterScreen.tsx", import.meta.url), "utf8");
-  assert.equal((source.match(/backgroundColor: themeSurface\(background\)/g) ?? []).length, 3);
-  assert.match(source, /backgroundColor: themeIconSurface\(background\)/);
-  assert.match(source, /backgroundColor: themeIconSurface\(bg\)/);
-  assert.match(source, /color=\{themeForeground\(accent\)\}/);
-  for (const label of ["Add primary contact", "Care team", "Family", "Medication & transition"]) {
-    assert.ok(source.includes(label), `Keep emergency action ${label}`);
-  }
+  const art = readFileSync(new URL("../src/components/EmergencyIdArt.tsx", import.meta.url), "utf8");
+  assert.match(source, /backgroundColor: alive \? themeAction\("#74328F"\) : themeIconSurface\("#F4ECFF"\)/);
+  assert.match(source, /const cardInk = artworkColor\("#FFFFFF"\)/);
+  assert.match(art, /themeForeground\("#C13C86"\)/);
+  assert.doesNotMatch(art, /(?:stopColor|fill|stroke)="#/);
+  for (const [text, paint] of [["#FFFFFF", "#C8284C"], ["#E9D5F3", "#833580"], ["#542267", "#FFFFFF"]])
+    assert.ok(contrast(text, paint) >= 4.5, `${text} on ${paint}`);
 });
 
 test("screen backgrounds never use direct opaque pastel literals", () => {
