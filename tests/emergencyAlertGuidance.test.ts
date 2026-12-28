@@ -94,27 +94,31 @@ test("read-only family and patient users can open safety guidance with no saved 
   assert.match(guide,/Use the emergency number for your location from a trusted source/);
 });
 
-test("the essentials bar lists what is really missing and opens the right place to add it",()=>{
+test("the heartbeat line is lit only by essentials that are really recorded",()=>{
   assert.match(screen,/emergencyPreparednessItems\(data\)/);
-  assert.match(screen,/preparednessItems\.filter\(\(item\) => !item\.complete\)/);
-  assert.match(screen,/onPress=\{\(\) => openPreparednessItem\(item\.key\)\}/);
-  assert.match(screen,/This does not mean there is no medical need/);
-  for (const route of ["hospital","allergies","conditions","CareContacts","Medications","CareDocuments"]) {
-    assert.ok(screen.includes(route), "readiness route "+route);
-  }
-  assert.match(screen,/A review is not clinical certification/);
+  assert.match(screen,/item\.key === key && item\.complete/);
+  assert.match(screen,/alive=\{live \? ready\("medication_review"\)/);
+  assert.match(screen,/alive=\{live \? ready\("key_documents"\)/);
+  assert.match(screen,/alive=\{Boolean\(shown\.localEmergencyNumber\)\}/);
+  assert.match(screen,/alive=\{Boolean\(shown\.emergencyContactName && shown\.emergencyContactPhone\)\}/);
+  for (const key of ["medication_review","emergency_number","key_documents"])
+    assert.ok(screen.includes(`openPreparednessItem("${key}")`), key);
+  assert.match(screen,/a review is not clinical certification/);
 });
 
-test("each emergency fact is listed once, and a recorded code status shows while details are closed",()=>{
-  for (const title of ["Allergies","Conditions","Medicines","Blood type","Main contact","Hospital",
-    "Code status","Healthcare POA","Advance directive","Primary language","Emergency notes"]) {
-    assert.equal(screen.split(`title="${title}"`).length - 1, 1, title);
-  }
-  assert.match(screen,/codeStatusText && "Code status: " \+ codeStatusText/);
-  assert.match(screen,/subtitle=\{moreSummary\}/);
+test("the ID card front shows allergies, blood type and code status without any taps",()=>{
+  const front = screen.slice(screen.indexOf("Emergency ID<"), screen.indexOf("Turn over for QR code"));
+  assert.match(front,/<BloodDrop value=\{shown\.bloodType\}/);
+  assert.match(front,/Code status: \{codeStatusText\}/);
+  assert.match(front,/shown\.allergies \|\|/);
+  assert.doesNotMatch(front,/numberOfLines=\{1\}/);
 });
 
-test("the hospital QR code stays dark on white in dark mode so scanners can read it",()=>{
+test("the QR side of the card is for editors with live records, and works without motion",()=>{
+  assert.match(screen,/cardBack && live && !readOnly \?/);
+  assert.match(screen,/if \(reducedMotion\) \{\s*setCardBack/);
+  assert.match(screen,/if \(!finished\) return;/);
+  assert.match(screen,/setCardBack\(false\)/);
   assert.match(screen,/color="#1E1730"\s+backgroundColor="#FFFFFF"\s+quietZone=\{12\}/);
 });
 
@@ -122,8 +126,8 @@ test("information that failed to load is never listed as not added, and a snapsh
   assert.match(screen,/live && careRecipientId \? buildEmergencyOfflineSummary\(careRecipientId, data\) : null/);
   assert.match(screen,/setLoadIssue\(\s*accessDenied/);
   assert.match(screen,/title="Try again"/);
-  assert.equal(screen.split("locked={!live}").length - 1, 11);
-  assert.match(screen,/disabled=\{locked\}/);
+  assert.equal(screen.split("locked={!live}").length - 1, 8);
+  assert.equal(screen.split("disabled={!live}").length - 1, 3);
 });
 
 test("the existing Emergency Vault, authorization, offline safety, QR and review remain unchanged",()=>{
