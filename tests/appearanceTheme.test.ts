@@ -184,14 +184,13 @@ test("dark surfaces dim the previously white emergency, clinical, family and adm
   }
 });
 
-test("emergency center contact/profile tiles convert dynamic backgrounds and icon colors", () => {
+test("emergency center rows convert dynamic backgrounds and icon colors", () => {
   const source = readFileSync(new URL("../src/screens/EmergencyCenterScreen.tsx", import.meta.url), "utf8");
-  assert.equal((source.match(/backgroundColor: themeSurface\(background\)/g) ?? []).length, 3);
   assert.match(source, /backgroundColor: themeIconSurface\(background\)/);
-  assert.match(source, /backgroundColor: themeIconSurface\(bg\)/);
   assert.match(source, /color=\{themeForeground\(accent\)\}/);
-  for (const label of ["Add primary contact", "Care team", "Family", "Medication & transition"]) {
-    assert.ok(source.includes(label), `Keep emergency action ${label}`);
+  assert.match(source, /borderTopColor: C\.line/);
+  for (const label of ["Allergies", "Conditions", "Medicines", "Main contact", "Hospital", "Code status"]) {
+    assert.ok(source.includes(`title="${label}"`), `Keep emergency fact ${label}`);
   }
 });
 

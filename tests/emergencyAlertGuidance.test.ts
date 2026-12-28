@@ -94,22 +94,36 @@ test("read-only family and patient users can open safety guidance with no saved 
   assert.match(guide,/Use the emergency number for your location from a trusted source/);
 });
 
-test("previously decorative preparedness/review status cards now open real record explanations",()=>{
-  assert.match(screen,/function SmallStatusCard\(\{/);
-  assert.match(screen,/accessibilityRole="button"[\s\S]*?accessibilityLabel=\{eyebrow \+ ": " \+ value\}/);
-  assert.match(screen,/onPress=\{\(\) => setReadinessPanel\(/);
-  assert.match(screen,/readinessPanel === "checklist"/);
-  assert.match(screen,/readinessPanel === "review"/);
+test("the essentials bar lists what is really missing and opens the right place to add it",()=>{
   assert.match(screen,/emergencyPreparednessItems\(data\)/);
-  assert.match(screen,/item\.complete \? "checkmark-circle-outline" : "ellipse-outline"/);
+  assert.match(screen,/preparednessItems\.filter\(\(item\) => !item\.complete\)/);
+  assert.match(screen,/onPress=\{\(\) => openPreparednessItem\(item\.key\)\}/);
+  assert.match(screen,/This does not mean there is no medical need/);
   for (const route of ["hospital","allergies","conditions","CareContacts","Medications","CareDocuments"]) {
     assert.ok(screen.includes(route), "readiness route "+route);
   }
-  assert.match(screen,/Review the saved emergency profile/);
   assert.match(screen,/A review is not clinical certification/);
-  assert.match(screen,/backgroundColor: theme(?:Background|Surface)\(background\)/);
-  assert.match(screen,/color: themeForeground\("#241B53"\)/);
-  assert.match(screen,/shownProgress/);
+});
+
+test("each emergency fact is listed once, and a recorded code status shows while details are closed",()=>{
+  for (const title of ["Allergies","Conditions","Medicines","Blood type","Main contact","Hospital",
+    "Code status","Healthcare POA","Advance directive","Primary language","Emergency notes"]) {
+    assert.equal(screen.split(`title="${title}"`).length - 1, 1, title);
+  }
+  assert.match(screen,/codeStatusText && "Code status: " \+ codeStatusText/);
+  assert.match(screen,/subtitle=\{moreSummary\}/);
+});
+
+test("the hospital QR code stays dark on white in dark mode so scanners can read it",()=>{
+  assert.match(screen,/color="#1E1730"\s+backgroundColor="#FFFFFF"\s+quietZone=\{12\}/);
+});
+
+test("information that failed to load is never listed as not added, and a snapshot cannot be edited",()=>{
+  assert.match(screen,/live && careRecipientId \? buildEmergencyOfflineSummary\(careRecipientId, data\) : null/);
+  assert.match(screen,/setLoadIssue\(\s*accessDenied/);
+  assert.match(screen,/title="Try again"/);
+  assert.equal(screen.split("locked={!live}").length - 1, 11);
+  assert.match(screen,/disabled=\{locked\}/);
 });
 
 test("the existing Emergency Vault, authorization, offline safety, QR and review remain unchanged",()=>{
