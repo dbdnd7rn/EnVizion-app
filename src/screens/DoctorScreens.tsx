@@ -10,7 +10,7 @@ import { TutorEntry } from "../components/TutorLesson";
 import { specialtyIds, titleFor } from "../assistant/tutorTopics";
 import { themeBackground, themeBorder, themeForeground, themeIconSurface, themeSurface } from "../themeColors";
 import { Button, C, Card, Heading, Icon, Page, S } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const title = { fontFamily: "Lora_500Medium", color: C.ink } as const;
 

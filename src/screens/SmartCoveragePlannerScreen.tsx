@@ -44,7 +44,7 @@ import {
   Tag,
 } from "../components/CareKit";
 import { Button, C, Icon, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const fitTone = {
   preferred: "good",

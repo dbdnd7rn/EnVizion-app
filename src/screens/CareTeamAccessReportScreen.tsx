@@ -26,7 +26,7 @@ import {
   Section,
   Txt,
 } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 function roleLabel(role: CareTeamMember["role"]) {
   if (role === "owner") return "Primary Advocate";

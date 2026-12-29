@@ -29,6 +29,7 @@ import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { supabase } from "./supabase";
 import { clearEmergencyOfflineSnapshotsForUser } from "./emergencyOffline";
 import { withStartupTimeout } from "./startupTimeout";
+import { warmAccountChecks } from "./accountChecks";
 import {
   MIN_PASSWORD_LENGTH,
   AUTH_REQUEST_TIMEOUT_MS,
@@ -212,6 +213,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (sessionError) throw sessionError;
 
         if (data.session) {
+          // These checks used to wait for each other. Nothing opens until all of them pass.
+          warmAccountChecks(data.session.user.id);
           const { data: verified, error: verifyError } =
             await withStartupTimeout(
               supabase.auth.getUser(),

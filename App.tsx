@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AccessibilityInfo,
   Platform,
@@ -15,123 +15,133 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBarTint } from "./src/statusBarTint";
+import { useFonts } from "expo-font";
 import {
-  useFonts,
   DMSans_400Regular,
   DMSans_500Medium,
   DMSans_600SemiBold,
   DMSans_700Bold,
-} from "@expo-google-fonts/dm-sans";
-import { Lora_500Medium, Lora_600SemiBold } from "@expo-google-fonts/lora";
+  Lora_500Medium,
+  Lora_600SemiBold,
+  loadIconFont,
+} from "./src/appFonts";
 import { AUTH_WIDE_MIN_WIDTH, AuthProvider, AuthScreen, PasswordRecoveryScreen, useAuth } from "./src/auth";
 import { WideStage } from "./src/wideStage";
 import { withStartupTimeout } from "./src/startupTimeout";
+import { warmAccountChecks } from "./src/accountChecks";
+import { takeStartup } from "./src/startupPrefetch";
 import { StartupMark } from "./src/WorkspaceCover";
 import { CareProvider, useCare } from "./src/store";
 import { ProfileAvatarProvider } from "./src/profileAvatar";
-import { ProfileDashboardScreen } from "./src/screens/ProfileDashboardScreen";
 import {
-  PatientHomeScreen, PatientCareHubScreen, PatientDayScreen, PatientMedicationsScreen,
-  PatientAppointmentsScreen, PatientHealthScreen, PatientTeamScreen,
-  PatientHistoryScreen, PatientProfileScreen,
-} from "./src/screens/PatientExperience";
-import { CarePresenceProvider } from "./src/CarePresenceProvider";
-import {FamilyHomeScreen,FamilyUpdatesScreen,FamilyChatScreen,FamilyAppointmentsScreen,FamilyHelpScreen} from "./src/screens/FamilyExperience";
-import { FamilyProfileScreen } from "./src/screens/FamilyProfileScreen";
-import { SummaryScreen } from "./src/screens/SummaryScreen";
-import { CareInsightsScreen } from "./src/screens/CareInsightsScreen";
-import { VitalsProgressScreen } from "./src/screens/VitalsProgressScreen";
-import { CareCalendarScreen } from "./src/screens/CareCalendarScreen";
-import { CareDocumentsScreen } from "./src/screens/CareDocumentsScreen";
-import { CareContactsScreen } from "./src/screens/CareContactsScreen";
-import { CareCommunicationLogScreen } from "./src/screens/CareCommunicationLogScreen";
-import { FamilyCommunicationScreen } from "./src/screens/FamilyCommunicationScreen";
-import { EmergencyCenterScreen } from "./src/screens/EmergencyCenterScreen";
-import { CareTasksScreen } from "./src/screens/CareTasksScreen";
-import { DoctorVisitCompanionScreen } from "./src/screens/DoctorVisitCompanionScreen";
-import { CareShiftBoardScreen } from "./src/screens/CareShiftBoardScreen";
-import { OnShiftCaregiverScreen } from "./src/screens/OnShiftCaregiverScreen";
-import { CareScheduleScreen } from "./src/screens/CareScheduleScreen";
-import { CareAnalyticsScreen } from "./src/screens/CareAnalyticsScreen";
-import { CareCoordinationInboxScreen } from "./src/screens/CareCoordinationInboxScreen";
-import { CareContinuityScreen } from "./src/screens/CareContinuityScreen";
-import { CareCoverageRequestsScreen } from "./src/screens/CareCoverageRequestsScreen";
-import { CoverageInsightsScreen } from "./src/screens/CoverageInsightsScreen";
-import { CoverageForecastScreen } from "./src/screens/CoverageForecastScreen";
-import { SmartCoveragePlannerScreen } from "./src/screens/SmartCoveragePlannerScreen";
-import { WeeklyCoveragePlanScreen } from "./src/screens/WeeklyCoveragePlanScreen";
-import { CareCoverageRequirementsScreen } from "./src/screens/CareCoverageRequirementsScreen";
-import { CarePacketScreen } from "./src/screens/CarePacketScreen";
-import { CarePlanScreen } from "./src/screens/CarePlanScreen";
-import { MedicationManagementScreen } from "./src/screens/MedicationManagementScreen";
-import { HospitalToHomeScreen } from "./src/screens/HospitalToHomeScreen";
-import {
+  ProfileDashboardScreen,
+  PatientHomeScreen,
+  PatientCareHubScreen,
+  PatientDayScreen,
+  PatientMedicationsScreen,
+  PatientAppointmentsScreen,
+  PatientHealthScreen,
+  PatientTeamScreen,
+  PatientHistoryScreen,
+  PatientProfileScreen,
+  FamilyHomeScreen,
+  FamilyUpdatesScreen,
+  FamilyChatScreen,
+  FamilyAppointmentsScreen,
+  FamilyHelpScreen,
+  FamilyProfileScreen,
+  SummaryScreen,
+  CareInsightsScreen,
+  VitalsProgressScreen,
+  CareCalendarScreen,
+  CareDocumentsScreen,
+  CareContactsScreen,
+  CareCommunicationLogScreen,
+  FamilyCommunicationScreen,
+  EmergencyCenterScreen,
+  CareTasksScreen,
+  DoctorVisitCompanionScreen,
+  CareShiftBoardScreen,
+  OnShiftCaregiverScreen,
+  CareScheduleScreen,
+  CareAnalyticsScreen,
+  CareCoordinationInboxScreen,
+  CareContinuityScreen,
+  CareCoverageRequestsScreen,
+  CoverageInsightsScreen,
+  CoverageForecastScreen,
+  SmartCoveragePlannerScreen,
+  WeeklyCoveragePlanScreen,
+  CareCoverageRequirementsScreen,
+  CarePacketScreen,
+  CarePlanScreen,
+  MedicationManagementScreen,
+  HospitalToHomeScreen,
   HandoffScreen,
   TeamConversationScreen,
-} from "./src/screens/ConversationScreens";
-import { EnVizionAIScreen } from "./src/screens/EnVizionAIScreen";
-import type { RootStack, StaffTabs, Tabs } from "./src/navigation";
-import { C, Icon } from "./src/ui";
-import { ConfirmHost } from "./src/confirmAction";
-import { NotificationsProvider } from "./src/notifications";
-import { NotificationsScreen } from "./src/screens/NotificationsScreen";
-import { NotificationSettingsScreen } from "./src/screens/NotificationSettingsScreen";
-import { CareTeamScreen } from "./src/screens/CareTeamScreen";
-import { CareTeamChatScreen } from "./src/screens/CareTeamChatScreen";
-import { CareTeamActivityScreen } from "./src/screens/CareTeamActivityScreen";
-import { CareTeamAccessReportScreen } from "./src/screens/CareTeamAccessReportScreen";
-import { CareTeamSecurityReviewScreen } from "./src/screens/CareTeamSecurityReviewScreen";
-import { CareTeamSecurityRemediationScreen } from "./src/screens/CareTeamSecurityRemediationScreen";
-import { AdvocateHandoverScreen } from "./src/screens/AdvocateHandoverScreen";
-import { CareAccessRecertificationScreen } from "./src/screens/CareAccessRecertificationScreen";
-import { PrivacyDataScreen } from "./src/screens/PrivacyDataScreen";
-import { PlansScreen } from "./src/screens/PlansScreen";
-import { billingReturnPending, loadBilling } from "./src/billing";
-import { AccessibilityScreen } from "./src/screens/AccessibilityScreen";
-import { LaunchValidationScreen } from "./src/screens/LaunchValidationScreen";
-import { PilotFeedbackScreen } from "./src/screens/PilotFeedbackScreen";
-import { LaunchCenterScreen } from "./src/screens/LaunchCenterScreen";
-import { PilotConsentGate } from "./src/PilotConsentGate";
-import {
-  AdminActivityScreen, AppHealthScreen, PilotAdminScreen, PilotFeedbackAdminScreen,
-  PilotInviteScreen, PilotParticipantScreen, ProgramDocumentsScreen,
-} from "./src/screens/PilotAdminScreen";
-import { PilotIntelligenceScreen } from "./src/screens/PilotIntelligenceScreen";
-import { AccessGovernanceAdminScreen } from "./src/screens/AccessGovernanceAdminScreen";
-import { getStaffMembership, type StaffMembership } from "./src/staff";
-import {
+  EnVizionAIScreen,
+  NotificationsScreen,
+  NotificationSettingsScreen,
+  CareTeamScreen,
+  CareTeamChatScreen,
+  CareTeamActivityScreen,
+  CareTeamAccessReportScreen,
+  CareTeamSecurityReviewScreen,
+  CareTeamSecurityRemediationScreen,
+  AdvocateHandoverScreen,
+  CareAccessRecertificationScreen,
+  PrivacyDataScreen,
+  PlansScreen,
+  AccessibilityScreen,
+  LaunchValidationScreen,
+  PilotFeedbackScreen,
+  LaunchCenterScreen,
+  AdminActivityScreen,
+  AppHealthScreen,
+  PilotAdminScreen,
+  PilotFeedbackAdminScreen,
+  PilotInviteScreen,
+  PilotParticipantScreen,
+  ProgramDocumentsScreen,
+  PilotIntelligenceScreen,
+  AccessGovernanceAdminScreen,
   StaffInboxScreen,
   StaffMoreScreen,
   StaffSupportThreadScreen,
   StaffWorkspaceScreen,
-} from "./src/screens/StaffScreens";
-import { StaffInviteScreen } from "./src/screens/StaffManagementScreen";
-import {
+  StaffInviteScreen,
   ClinicalContentEditorScreen,
   StaffClinicalContentScreen,
-} from "./src/screens/StaffClinicalContentScreens";
-import {
   HomeScreen,
   ToolkitScreen,
   LibraryScreen,
   SupportScreen,
-} from "./src/screens/MainScreens";
-import {
   TrackerScreen,
   AppointmentScreen,
-} from "./src/screens/CareScreens";
-import {
   OnboardingScreen,
   GuideScreen,
   CoachingScreen,
   ResourcesScreen,
-} from "./src/screens/SupportScreens";
-import { WellnessScreen } from "./src/screens/WellnessScreen";
+  WellnessScreen,
+  LearnCategoryScreen,
+  SpecialistScreen,
+  SpecialistsScreen,
+  LearnMoreScreen,
+  screensFor,
+} from "./src/appScreens";
+import { preloadScreens } from "./src/lazyScreen";
+import { CarePresenceProvider } from "./src/CarePresenceProvider";
+import type { RootStack, StaffTabs, Tabs } from "./src/navigation";
+import { C, Icon } from "./src/ui";
+import { ConfirmHost } from "./src/confirmAction";
+import { NotificationsProvider } from "./src/notifications";
+import { billingReturnPending, loadBilling } from "./src/billing";
+import { PilotConsentGate } from "./src/PilotConsentGate";
+import { getStaffMembership, type StaffMembership } from "./src/staff";
 import { StaffTabBar } from "./src/components/StaffTabBar";
-import { LearnCategoryScreen } from "./src/screens/LearnCategoryScreen";
 import { mainTabBarStyle, mainTabIcon, mainTabInactiveColor, mainTabLabelStyle } from "./src/components/MainTabBar";
-import { SpecialistScreen, SpecialistsScreen } from "./src/screens/DoctorScreens";
-import { LearnMoreScreen } from "./src/screens/LearnMoreScreen";
+
+loadIconFont();
 
 const Stack = createNativeStackNavigator<RootStack>();
 const StaffStack = createNativeStackNavigator<RootStack>();
@@ -264,6 +274,18 @@ function MainTabs() {
   );
 }
 
+// One object per appearance. A new one on every render would redraw every navigator.
+function useNavigationTheme() {
+  const { dark } = useAppearance();
+  return useMemo(() => {
+    const base = dark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: { ...base.colors, background: C.paper, primary: C.purple, card: C.paper, text: C.ink, border: C.line },
+    };
+  }, [dark]);
+}
+
 function useReducedMotion(): boolean | null {
   // A null setting prevents a reduced-motion user from seeing a stray first frame.
   const [reduced, setReduced] = useState<boolean | null>(null);
@@ -315,9 +337,11 @@ function WebBackButton({ onPress }: { onPress: () => void }) {
 
 function SignedInNavigation() {
   const reducedMotion = React.useContext(ReducedMotion);
-  const { dark } = useAppearance();
+  const theme = useNavigationTheme();
   const { state, initialInvite, openHandover, syncStatus, refresh } = useCare();
   const { user } = useAuth();
+  useEffect(() => state.hydrated ? preloadScreens(screensFor(state.accessRole)) : undefined,
+    [state.hydrated, state.accessRole]);
   const mayHavePlan = state.accessRole === "owner" || state.accessRole === "caregiver";
   // Asked for early so Plans & billing is already in place when Profile opens.
   useEffect(() => {
@@ -341,17 +365,7 @@ function SignedInNavigation() {
           // Coming back from Stripe reloads the web app, so reopen the page they left.
           : billingReturnPending() && (state.accessRole === "owner" || state.accessRole === "caregiver")
             ? { index: 2, routes: [{ name: "Main" }, { name: "Profile" }, { name: "Plans" }] } : undefined}
-        theme={{
-          ...(dark ? DarkTheme : DefaultTheme),
-          colors: {
-            ...(dark ? DarkTheme.colors : DefaultTheme.colors),
-            background: C.paper,
-            primary: C.purple,
-            card: C.paper,
-            text: C.ink,
-            border: C.line,
-          },
-        }}
+        theme={theme}
       >
         <Stack.Navigator
           {...stackMotion}
@@ -780,25 +794,15 @@ function StaffWorkspaceTabs() {
 
 function StaffSignedInApp({ role }: { role: StaffMembership["role"] }) {
   const reducedMotion = React.useContext(ReducedMotion);
-  const { dark } = useAppearance();
+  const theme = useNavigationTheme();
   const { signOut } = useAuth();
+  useEffect(() => preloadScreens(screensFor("staff")), []);
   return (
     <StaffWorkspaceErrorBoundary onSignOut={() => void signOut()}>
       <StaffAccess.Provider value={role}>
       <ProfileAvatarProvider>
         <NotificationsProvider>
-      <NavigationContainer
-      theme={{
-          ...(dark ? DarkTheme : DefaultTheme),
-          colors: {
-            ...(dark ? DarkTheme.colors : DefaultTheme.colors),
-          background: C.paper,
-          primary: C.purple,
-          card: C.paper,
-          text: C.ink,
-          border: C.line,
-        },
-      }}
+      <NavigationContainer theme={theme}
     >
       <StaffStack.Navigator
         {...stackMotion}
@@ -870,8 +874,10 @@ function AuthGate() {
     setVerifiedAccount(null);
     setStaffError("");
 
+    const accountId = session.user.id;
+    warmAccountChecks(accountId);
     withStartupTimeout(
-      getStaffMembership(session.user.id, false),
+      takeStartup("staff:" + accountId, () => getStaffMembership(accountId, false)),
       9000,
       "Workspace verification is taking longer than expected.",
     )
@@ -1033,7 +1039,7 @@ function AppShell() {
 
   useEffect(() => {
     if (loaded || error) return;
-    const timeout = setTimeout(() => setFontsTimedOut(true), 8000);
+    const timeout = setTimeout(() => setFontsTimedOut(true), 3000);
     return () => clearTimeout(timeout);
   }, [loaded, error]);
 

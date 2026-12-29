@@ -1,4 +1,5 @@
-import { FadeIn as HomeReveal } from "../navigationMotion";
+import { FadeIn as HomeReveal, ReducedMotion } from "../navigationMotion";
+import { LoopMotion, drift } from "../loopMotion";
 import { themeTint, artworkColor, artworkBackdrop, themeSurface } from "../themeColors";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeAction, themeIconSurface } from "../themeColors";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -9,6 +10,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStack, Tabs } from "../navigation";
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { useCare } from "../store";
+import { useNav } from "../useNav";
 import { HomeJourneyArtwork } from "../components/HomeJourneyArtwork";
 import { HomeGlassOrb, HomeGlassSheen } from "../components/HomeGlassMotion";
 import {
@@ -58,8 +60,6 @@ import {
   Section,
   Txt,
 } from "../ui";
-export const useNav = () =>
-  useNavigation<NativeStackNavigationProp<RootStack>>();
 function HomeFloat({
   children,
   distance = 5,
@@ -69,45 +69,8 @@ function HomeFloat({
   distance?: number;
   duration?: number;
 }) {
-  const y = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    let active = true;
-    let loop: Animated.CompositeAnimation | null = null;
-
-    AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      if (!active || reduced) return;
-
-      loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(y, {
-            toValue: -distance,
-            duration,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: Platform.OS !== "web",
-          }),
-          Animated.timing(y, {
-            toValue: 0,
-            duration,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: Platform.OS !== "web",
-          }),
-        ]),
-      );
-      loop.start();
-    });
-
-    return () => {
-      active = false;
-      loop?.stop();
-    };
-  }, [distance, duration, y]);
-
-  return (
-    <Animated.View style={{ transform: [{ translateY: y }] }}>
-      {children}
-    </Animated.View>
-  );
+  const reduced = React.useContext(ReducedMotion);
+  return <LoopMotion frames={drift(duration, { y: -distance })} moving={!reduced}>{children}</LoopMotion>;
 }
 
 export function HomeScreen() {

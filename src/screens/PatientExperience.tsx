@@ -18,7 +18,7 @@ import { AccountCareAccessPanel } from "./FamilyProfileScreen";
 import { themeBackground, themeBorder, themeForeground, themeShadow, themeTint, artworkColor, artworkBackdrop } from "../themeColors";
 import { Brand, C, Icon, Page } from "../ui";
 import { NotificationBell } from "../notifications";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const INK = "#1A163B";
 const MUTED = "#756E87";

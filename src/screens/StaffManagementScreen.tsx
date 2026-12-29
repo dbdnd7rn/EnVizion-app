@@ -3,7 +3,7 @@ import {
   AdminButton, AdminChoices, AdminConfirm, AdminField, AdminGroup, AdminLink, AdminLoad, AdminNote, AdminPage, AdminRow, useAdminData,
 } from "../components/AdminCalm";
 import { inviteStaffMember, loadManagedStaff, updateManagedStaff, type ManagedStaffMember, type StaffRole } from "../staff";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const roles: Array<{ key: StaffRole; label: string; can: string }> = [
   { key: "support", label: "Support", can: "Answers caregiver messages." },

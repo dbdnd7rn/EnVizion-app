@@ -5,7 +5,7 @@ import Svg, { Circle, Line, Path } from "react-native-svg";
 import { loadVitalsHistory } from "../backend";
 import type { Entry } from "../domain";
 import { useCare } from "../store";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 import { Button, C, Card, Icon, Page, S, Txt } from "../ui";
 import { themeBackground, themeBorder, themeForeground } from "../themeColors";
 import {

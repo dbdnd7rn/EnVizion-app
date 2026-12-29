@@ -51,7 +51,7 @@ import {
   ScrollIntoView,
   Txt,
 } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 import { BloodDrop, IdCardBackground, LanyardArt, PulseLine } from "../components/EmergencyIdArt";
 
 const codeStatusChoices = [

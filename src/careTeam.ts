@@ -214,6 +214,20 @@ async function invokeCareTeam<T>(
 }
 
 export async function loadPendingCareInvitations(): Promise<CareInvitation[]> {
+  // Everyone waits for this when the app opens and hardly anyone has an
+  // invitation. Members can read their own row, so ask that first and only call
+  // the much slower service when there is an invitation to describe.
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) {
+    const { data, error } = await supabase
+      .from("care_recipient_members")
+      .select("care_recipient_id")
+      .eq("user_id", session.user.id)
+      .eq("status", "invited")
+      .limit(1);
+    if (!error && data.length === 0) return [];
+  }
+
   const result = await invokeCareTeam<{ invitations: CareInvitation[] }>({
     action: "pending",
   });

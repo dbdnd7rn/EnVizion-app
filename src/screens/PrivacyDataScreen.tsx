@@ -24,7 +24,7 @@ import {
   Section,
   Txt,
 } from "./ProfileLinkedUI";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const roleNames = {
   owner: "Primary Advocate",

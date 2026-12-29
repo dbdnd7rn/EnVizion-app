@@ -13,7 +13,7 @@ import {
 } from "../careTeam";
 import { useCare } from "../store";
 import { Icon } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const PURPLE = "#71369C";
 const INK = "#17143C";

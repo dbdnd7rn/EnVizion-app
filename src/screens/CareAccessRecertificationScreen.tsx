@@ -16,7 +16,7 @@ import {
   S,
   Txt,
 } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 import { themeBackground, themeBorder, themeForeground, themeIconSurface } from "../themeColors";
 
 

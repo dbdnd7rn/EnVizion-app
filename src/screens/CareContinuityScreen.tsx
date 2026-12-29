@@ -34,7 +34,7 @@ import {
   Tag,
 } from "../components/CareKit";
 import { Button, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 type TimelineFilter = "all" | "handoffs" | "shifts" | "notes";
 

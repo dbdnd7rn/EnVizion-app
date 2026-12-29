@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBackground, themeBorder, themeShadow, themeTint, artworkColor, themeSurface } from "../themeColors";
 import { themeForeground } from "../themeColors";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -35,7 +36,7 @@ import { useCare } from "../store";
 import { Icon, S } from "../ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CareInsightsRibbonArt } from "../components/CareInsightsRibbonArt";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 if (
   Platform.OS === "android" &&
@@ -235,59 +236,13 @@ function CareInsightsTopBar({
   );
 }
 
+const floatingRibbonPath = drift(2300, { y: -7, rotate: 1.2 });
 function FloatingRibbon({ reducedMotion }: { reducedMotion: boolean }) {
-  const float = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      float.setValue(0);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, {
-          toValue: 1,
-          duration: 2300,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(float, {
-          toValue: 0,
-          duration: 2300,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [float, reducedMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        width: 252,
-        height: 205,
-        transform: [
-          {
-            translateY: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, -7],
-            }),
-          },
-          {
-            rotate: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: ["0deg", "1.2deg"],
-            }),
-          },
-        ],
-      }}
-    >
+    <LoopMotion frames={floatingRibbonPath} moving={!reducedMotion} pointerEvents="none"
+      style={{ width: 252, height: 205 }}>
       <CareInsightsRibbonArt />
-    </Animated.View>
+    </LoopMotion>
   );
 }
 

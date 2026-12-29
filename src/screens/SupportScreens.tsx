@@ -38,7 +38,7 @@ import {
 import { OnboardingNameStep, OnboardingPersonStep, OnboardingWelcomeStep } from "../components/OnboardingWelcomeStep";
 import { carePeople, caringFor, firstNameOf, type CarePerson } from "../onboardingPeople";
 import { useWideStage } from "../wideStage";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 import { printResource } from "../printing";
 import { useAuth } from "../auth";
 import {

@@ -30,7 +30,7 @@ import { Icon } from "../ui";
 import { DayField, Side, TimeField } from "../components/CareKit";
 import { EnVizionFigures } from "../components/EnVizionAIArtwork";
 import { AICareTrends } from "../components/AICareTrends";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const PURPLE = "#70338F";
 /** Colors that need their own dark value, read while rendering so a theme change shows at once. */

@@ -62,7 +62,7 @@ import {
   YesNo,
 } from "../components/CareKit";
 import { Button, C, Field, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 type Props = NativeStackScreenProps<RootStack, "CareCoverageRequests">;
 

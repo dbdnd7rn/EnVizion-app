@@ -12,7 +12,7 @@ import { areaConditions, learnCategory } from "../learnPresentation";
 import { TabPanel } from "../navigationMotion";
 import { Button, C, Page, S } from "../ui";
 import { themeForeground } from "../themeColors";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const pickerTints = ["#FFF0F1", "#EEF3FB", "#F3ECF9", "#FFF3DE", "#EAF4EF"];
 

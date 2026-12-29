@@ -208,16 +208,31 @@ export async function claimInitialAdminIfAllowed(): Promise<StaffMembership | nu
 }
 
 export async function loadPilotConsentState(expectedUserId?: string): Promise<PilotConsentState> {
-  // On resume we already know which account to check. Start both network
-  // reads together, but only use enrollment after the server confirms identity.
-  const enrollmentFor = (id: string) => supabase
-    .from("pilot_enrollments")
-    .select("status")
-    .eq("user_id", id)
-    .maybeSingle();
-  const [{ data: { user }, error: userError }, result] = await Promise.all([
+  const now = new Date().toISOString();
+  const readsFor = (id: string) => Promise.all([
+    supabase
+      .from("pilot_enrollments")
+      .select("status")
+      .eq("user_id", id)
+      .maybeSingle(),
+    supabase
+      .from("program_documents")
+      .select(
+        "id, document_type, title, version, body_markdown, status, effective_at, published_at, created_at, updated_at",
+      )
+      .eq("status", "published")
+      .or(`effective_at.is.null,effective_at.lte.${now}`)
+      .order("document_type", { ascending: true }),
+    supabase
+      .from("user_document_acceptances")
+      .select("document_id")
+      .eq("user_id", id),
+  ]);
+  // The app already knows which account to check, so start every read together,
+  // but only use the answers after the server confirms identity.
+  const [{ data: { user }, error: userError }, early] = await Promise.all([
     supabase.auth.getUser(),
-    expectedUserId ? enrollmentFor(expectedUserId) : null,
+    expectedUserId ? readsFor(expectedUserId) : null,
   ]);
   if (userError || !user) {
     throw userError ?? new Error("We could not verify your account. Sign in again.");
@@ -225,7 +240,11 @@ export async function loadPilotConsentState(expectedUserId?: string): Promise<Pi
   if (expectedUserId && expectedUserId !== user.id) {
     throw new Error("Your account changed. Please sign in again.");
   }
-  const { data: enrollment, error: enrollmentError } = result ?? await enrollmentFor(user.id);
+  const [
+    { data: enrollment, error: enrollmentError },
+    { data: documents, error: documentError },
+    { data: accepted, error: acceptedError },
+  ] = early ?? await readsFor(user.id);
   if (enrollmentError) throw enrollmentError;
   if (!enrollment) {
     return { enrolled: false, status: null, outstanding: [], missingRequiredTypes: [] };
@@ -235,23 +254,6 @@ export async function loadPilotConsentState(expectedUserId?: string): Promise<Pi
   if (!["invited", "active"].includes(status)) {
     return { enrolled: true, status, outstanding: [], missingRequiredTypes: [] };
   }
-
-  const now = new Date().toISOString();
-  const [{ data: documents, error: documentError }, { data: accepted, error: acceptedError }] =
-    await Promise.all([
-      supabase
-        .from("program_documents")
-        .select(
-          "id, document_type, title, version, body_markdown, status, effective_at, published_at, created_at, updated_at",
-        )
-        .eq("status", "published")
-        .or(`effective_at.is.null,effective_at.lte.${now}`)
-        .order("document_type", { ascending: true }),
-      supabase
-        .from("user_document_acceptances")
-        .select("document_id")
-        .eq("user_id", user.id),
-    ]);
 
   if (documentError) throw documentError;
   if (acceptedError) throw acceptedError;

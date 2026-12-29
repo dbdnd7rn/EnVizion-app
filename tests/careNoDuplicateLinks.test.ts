@@ -5,9 +5,12 @@ import test from "node:test";
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const app = read("App.tsx");
 
+// Pages load separately, so the list of which file holds which page is in appScreens.ts.
+const screens = read("src/appScreens.ts");
+const loaders = new Map([...screens.matchAll(/const (\w+) = \(\) => import\("\.\/(screens\/\w+)"\)/g)].map((match) => [match[1], match[2]]));
 const files = new Map<string, string>();
-for (const [, names, path] of app.matchAll(/import\s*\{([^}]+)\}\s*from\s*"\.\/(src\/screens\/[^"]+)"/g)) {
-  for (const name of names.split(",")) files.set(name.trim(), `${path}.tsx`);
+for (const [, name, path, loader] of screens.matchAll(/export const (\w+) = lazyScreen\((?:\(\) => import\("\.\/(screens\/\w+)"\)|(\w+)),/g)) {
+  files.set(name, `src/${path ?? loaders.get(loader)}.tsx`);
 }
 const pages = new Map<string, string>();
 for (const [, route, component] of app.matchAll(/name="(\w+)"\s+component=\{themedScreen\((\w+)\)\}/g)) {
