@@ -103,7 +103,9 @@ test("the heartbeat line is lit only by essentials that are really recorded",()=
   assert.match(screen,/alive=\{Boolean\(shown\.emergencyContactName && shown\.emergencyContactPhone\)\}/);
   for (const key of ["medication_review","emergency_number","key_documents"])
     assert.ok(screen.includes(`openPreparednessItem("${key}")`), key);
-  assert.match(screen,/a review is not clinical certification/);
+  // The page itself stays short, so the guidance it opens has to say this.
+  assert.match(readFileSync(new URL("../src/screens/EmergencyGuidanceModal.tsx",import.meta.url),"utf8"),
+    /does not automatically alert or dispatch emergency responders/);
 });
 
 test("the essentials checklist and the review status stay available, including not reviewed yet",()=>{
