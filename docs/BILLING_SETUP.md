@@ -40,5 +40,19 @@ separately and never count as real plans. Ask the owner's accountant whether US 
 
 ## App Store and Google Play
 Checkout is web-only by default. Apple and Google have separate rules and fees for selling digital plans inside
-installed apps, and they vary by country. After completing a store's requirements, enable that platform at build
-time with `EXPO_PUBLIC_BILLING_NATIVE_CHECKOUT=android` (or `ios`, or `ios,android`).
+installed apps, and they vary by country.
+
+**Trying it on an Android phone.** The `payments-test` EAS profile makes an installable APK with checkout switched on.
+Share that APK directly. Never upload it to Google Play. After paying, close the browser tab to return to the app.
+
+**Google Play release (US, Stripe).** Do these in order, before the store build shows checkout:
+1. The Play Console owner enrolls the app in Google's *external content links program* for US users and is approved:
+   https://support.google.com/googleplay/android-developer/answer/16470497
+2. Add Google's required step to the app with Play Billing Library 8.2.1 or later: check that the user is eligible,
+   create an external transaction token, and show Google's information screen before Stripe opens:
+   https://developer.android.com/google/play/billing/externalcontentlinks/integration
+3. Report each Stripe payment to Google with that token. Google charges a service fee on them.
+4. Keep checkout hidden for users outside the US. The program does not cover them.
+
+Setting `EXPO_PUBLIC_BILLING_NATIVE_CHECKOUT` on the `production` profile without these steps breaks Google's rules,
+so a test blocks it. Apple needs its own review before `ios` is ever added.

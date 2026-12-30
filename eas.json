@@ -10,6 +10,12 @@
         "buildType": "apk"
       }
     },
+    "payments-test": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_BILLING_NATIVE_CHECKOUT": "android"
+      }
+    },
     "production": {
       "autoIncrement": true
     }
