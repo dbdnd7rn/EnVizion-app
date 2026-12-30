@@ -6,18 +6,14 @@ const screen = readFileSync(
   new URL("../src/screens/StaffClinicalContentScreens.tsx", import.meta.url),
   "utf8",
 );
-const art = readFileSync(
-  new URL("../src/components/ClinicalGlassArtwork.tsx", import.meta.url),
-  "utf8",
-);
-const libraryStart = screen.indexOf("export function StaffClinicalContentScreen()");
+const libraryStart = screen.indexOf("export function StaffClinicalContentScreen(");
 const editorStart = screen.indexOf("export function ClinicalContentEditorScreen(");
 const library = screen.slice(libraryStart, editorStart);
 const editor = screen.slice(editorStart);
 
 test("clinical dashboard uses real content and all four governance stages", () => {
   assert.ok(libraryStart >= 0 && editorStart > libraryStart);
-  assert.match(library, /loadManagedClinicalContent\(\)/);
+  assert.match(library, /loadManagedClinicalContent\)/);
   assert.match(library, /item\.status === "draft"/);
   assert.match(library, /item\.status === "clinical_review"/);
   assert.match(library, /item\.status === "approved"/);
@@ -29,20 +25,19 @@ test("clinical dashboard uses real content and all four governance stages", () =
 });
 
 test("clinical dashboard filters, sorts and refreshes data on return from editor", () => {
-  assert.match(library, /useFocusEffect/);
-  assert.match(library, /TextInput/);
-  assert.match(library, /onChangeText=\{setSearch\}/);
+  const kit = readFileSync(new URL("../src/components/AdminCalm.tsx", import.meta.url), "utf8");
+  // The shared loader refreshes each time a page comes back into view.
+  assert.match(library, /useAdminData\(loadManagedClinicalContent\)/);
+  assert.match(kit, /useFocusEffect\(useCallback\(\(\) => \{\s*void refresh\(\)/);
+  assert.match(library, /<AdminSearch value=\{search\} onChange=\{setSearch\}/);
   assert.match(library, /setFilter/);
-  assert.match(library, /setNewestFirst/);
   assert.match(library, /new Date\(a\.updatedAt\)/);
-  assert.match(library, /void refresh\(true\)/);
   assert.match(library, /ClinicalContentRecord\[\]/);
 });
 
-test("realtime status is truthful and optional, and no sample clinical records are injected", () => {
+test("realtime updates are cleaned up, nothing claims to be live, and no sample clinical records are injected", () => {
   assert.match(library, /supabase\.channel\("staff-clinical-content-updates"\)/);
-  assert.match(library, /status === "SUBSCRIBED"/);
-  assert.match(library, /connected \? "● Live" : "Manual refresh"/);
+  assert.doesNotMatch(library, /Live updates|● Live/);
   assert.match(library, /supabase\.removeChannel/);
   assert.doesNotMatch(library, /Jane M\.|Mr Nsanganiza|faker|sampleItems/);
 });
@@ -58,9 +53,3 @@ test("versioned editing and role-gated approval remain accessible", () => {
   assert.match(editor, /loadClinicalContentItem/);
 });
 
-test("art is decorative, reduced-motion-aware and not a static screenshot", () => {
-  assert.match(art, /ClinicalGlassArtwork/);
-  assert.match(art, /isReduceMotionEnabled/);
-  assert.match(art, /reduceMotionChanged/);
-  assert.match(art, /pointerEvents="none"/);
-});

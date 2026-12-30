@@ -8,7 +8,7 @@ import {
 } from "../supabase/functions/_shared/billingCore.ts";
 import { createBillingHandler } from "../supabase/functions/billing/handler.ts";
 import {
-  checkoutAllowedOn, formatMoney, parseBillingReturn, planTerms, subscriptionSummary,
+  checkBillingOverview, checkoutAllowedOn, formatMoney, parseBillingReturn, planEntryLine, planTerms, subscriptionSummary,
 } from "../src/billingHelpers.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -302,6 +302,21 @@ test("signatures are checked before any webhook is processed", () => {
   assert.match(webhook, /if \(!signature\) return reply/);
 });
 
+test("the Profile entry shows only when there is a plan to see", () => {
+  const off = { enabled: false, testMode: false, plans: [], subscription: null, purchases: [] };
+  const plan = {
+    priceId: "p", name: "Monthly", description: "", features: [], amount: 1900,
+    currency: "usd", interval: "month", intervalCount: 1, trialDays: 0,
+  };
+  assert.equal(planEntryLine(null, true), null);
+  assert.equal(planEntryLine(off, true), null);
+  assert.equal(planEntryLine({ ...off, enabled: true }, true), null);
+  assert.equal(planEntryLine({ ...off, enabled: true, plans: [plan] }, false), null);
+  assert.equal(planEntryLine({ ...off, enabled: true, plans: [plan] }, true), "See plans and pay securely.");
+  const purchases = [{ priceId: "p", name: "Lifetime", amount: 1, currency: "usd", purchasedAt: "" }];
+  assert.equal(planEntryLine({ ...off, purchases }, false), "Your plan: Lifetime.");
+});
+
 test("only the server can read or change billing records", async () => {
   const db = new PGlite();
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
@@ -323,4 +338,13 @@ test("only the server can read or change billing records", async () => {
   await db.exec("delete from auth.users");
   assert.equal((await db.query("select * from public.billing_customers")).rows.length, 0);
   await db.close();
+});
+
+test("incomplete payment data cannot be cached and crash the next profile visit", () => {
+  const off = { enabled: false, testMode: false, plans: [], subscription: null, purchases: [] };
+  assert.equal(checkBillingOverview(off),off);
+  for (const malformed of [{enabled:false},null,{...off,purchases:undefined},
+    {...off,plans:[null]}, {...off,purchases:[{}]}, {...off,subscription:{}}]) {
+    assert.throws(() => checkBillingOverview(malformed as any),/incomplete/);
+  }
 });

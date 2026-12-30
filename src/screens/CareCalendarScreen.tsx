@@ -73,7 +73,7 @@ import {
   TimeField,
 } from "../components/CareKit";
 import { Button, C, Field, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const typeLabels: Record<ReminderType, string> = {
   general: "General",
@@ -968,11 +968,6 @@ export function CareCalendarScreen() {
           left={<RowIcon name="alert-circle-outline" />}
           title="Things to sort out"
           onPress={() => n.navigate("CareCoordinationInbox")}
-        />
-        <ListRow
-          left={<RowIcon name="notifications-outline" />}
-          title="My notifications"
-          onPress={() => n.navigate("Notifications")}
         />
       </List>
 

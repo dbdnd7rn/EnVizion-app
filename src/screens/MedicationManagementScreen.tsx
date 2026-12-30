@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeTint, artworkColor } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Platform, Pressable, Text, TextInput, View } from "react-native";
@@ -32,7 +33,7 @@ import {
   S,
   Txt,
 } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 type Draft = {
   id: string | null;
@@ -178,58 +179,13 @@ function MedicationHeroGraphic() {
   );
 }
 
+const floatingMedicationHeroPath = drift(2100, { y: -8, rotate: 1.5 });
 function FloatingMedicationHero({ reducedMotion }: { reducedMotion: boolean }) {
-  const float = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      float.setValue(0);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, {
-          toValue: 1,
-          duration: 2100,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(float, {
-          toValue: 0,
-          duration: 2100,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [float, reducedMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        width: 205,
-        height: 176,
-        transform: [
-          {
-            translateY: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, -8],
-            }),
-          },
-          {
-            rotate: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: ["0deg", "1.5deg"],
-            }),
-          },
-        ],
-      }}
-    >
+    <LoopMotion frames={floatingMedicationHeroPath} moving={!reducedMotion} pointerEvents="none"
+      style={{ width: 205, height: 176 }}>
       <MedicationHeroGraphic />
-    </Animated.View>
+    </LoopMotion>
   );
 }
 

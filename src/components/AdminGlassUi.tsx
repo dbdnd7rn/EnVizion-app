@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { TabIndicator } from "../navigationMotion";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -12,9 +13,9 @@ type Variant = "notifications" | "staff" | "pilot";
 const icons: Record<Variant, string> = {
   notifications: "notifications-outline", staff: "people-outline", pilot: "analytics-outline",
 };
+const artPath = drift(3200, { y: -4 });
 export function AdminGlassArt({ variant, dark }: { variant: Variant; dark: boolean }) {
   const [moving, setMoving] = useState(false);
-  const offset = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     let alive = true;
     void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
@@ -23,21 +24,12 @@ export function AdminGlassArt({ variant, dark }: { variant: Variant; dark: boole
     const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", (reduced) => setMoving(!reduced));
     return () => { alive = false; subscription.remove(); };
   }, []);
-  useEffect(() => {
-    if (!moving) { offset.stopAnimation(); offset.setValue(0); return; }
-    const animation = Animated.loop(Animated.sequence([
-      Animated.timing(offset, { toValue: -4, duration: 3200, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
-      Animated.timing(offset, { toValue: 0, duration: 3200, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
-    ]));
-    animation.start();
-    return () => { animation.stop(); offset.setValue(0); };
-  }, [moving, offset]);
   return (
-    <Animated.View
+    <LoopMotion frames={artPath} moving={moving}
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ height: 164, width: 180, transform: [{ translateY: offset }] }}
+      style={{ height: 164, width: 180 }}
     >
       <Svg width="180" height="164" viewBox="0 0 180 164">
         <Defs>
@@ -64,7 +56,7 @@ export function AdminGlassArt({ variant, dark }: { variant: Variant; dark: boole
       }}>
         <Icon name={icons[variant]} size={46} color={dark ? "#E8C8FF" : "#7A379B"} />
       </View>
-    </Animated.View>
+    </LoopMotion>
   );
 }
 

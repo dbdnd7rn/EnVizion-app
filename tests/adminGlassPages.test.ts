@@ -24,20 +24,21 @@ test("notification glass tabs preserve all categories and quiet-hours validation
 });
 
 test("staff admin retains server-mediated invitations, role updates and audit", () => {
-  for (const key of ['"people"', '"invite"', '"activity"']) assert.match(staff, new RegExp("tab === " + key));
-  for (const action of ["inviteStaffMember", "loadManagedStaff", "loadStaffAdminAudit", "updateManagedStaff"])
+  for (const action of ["inviteStaffMember", "loadManagedStaff", "updateManagedStaff"])
     assert.match(staff, new RegExp(action));
+  assert.match(pilot, /loadStaffAdminAudit/);
   assert.match(staff, /item\.isCurrentUser/);
   assert.match(staff, /confirmAccess === item\.userId/);
   assert.match(staff, /setConfirmAccess\(item\.userId\)/);
-  assert.match(staff, /AdminGlassHero/);
+  // Turning access on or off always goes through a confirmation.
+  assert.match(staff, /<AdminConfirm danger=\{item\.active\}/);
 });
 
-test("pilot tabs retain governance, participants, diagnostics and consent workflows", () => {
-  for (const key of ['"overview"', '"participants"', '"governance"'])
-    assert.match(pilot, new RegExp("tab === " + key));
+test("pilot pages retain governance, participants, diagnostics and consent workflows", () => {
+  for (const page of ["PilotAdminScreen", "PilotParticipantScreen", "PilotInviteScreen", "AppHealthScreen", "PilotFeedbackAdminScreen", "ProgramDocumentsScreen", "AdminActivityScreen"])
+    assert.match(pilot, new RegExp("export function " + page));
   for (const action of [
-    "loadPilotSummary", "loadPilotCohortProgress", "loadPilotOperations",
+    "loadPilotSummary", "loadPilotOperations",
     "loadPilotParticipants", "loadPilotFeedback", "loadProgramDocuments",
     "loadPilotAdminAudit", "invitePilotParticipant", "updatePilotParticipant",
     "closeoutPilotParticipant", "publishProgramDocument", "retireProgramDocument",
@@ -46,7 +47,13 @@ test("pilot tabs retain governance, participants, diagnostics and consent workfl
   assert.match(pilot, /membership\.role !== "admin"/);
   assert.match(pilot, /participant\.readyForActivation/);
   assert.match(pilot, /launchReadiness/);
-  assert.match(pilot, /Privacy boundary/);
+  assert.match(pilot, /does not expose medications/);
+  // Every pilot page checks the administrator role before it loads.
+  assert.equal((pilot.match(/useAdminData\(adminOnly\(/g) ?? []).length, (pilot.match(/useAdminData\(/g) ?? []).length);
+  // Leaving, finishing, publishing and taking down all ask first.
+  assert.match(pilot, /setConfirming\("withdraw"\)/);
+  assert.match(pilot, /setConfirming\("complete"\)/);
+  assert.match(pilot, /setConfirming\(item\.id\)/);
 });
 
 test("shared glass admin art supports reduced motion and dark mode", () => {

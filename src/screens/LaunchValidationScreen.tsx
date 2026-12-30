@@ -15,7 +15,6 @@ import {
   recordLaunchRecoveryDrill,
   saveLaunchAcceptance,
   startLaunchAcceptance,
-  type LaunchAcceptanceRun,
   type LaunchDeviceClass,
   type LaunchPlatform,
   type LaunchRecoveryDrill,
@@ -26,6 +25,7 @@ import {
 import {
   acceptanceStepsForRole,
   deviceChecksForPlatform,
+  matchingRun,
   recoveryDrills,
   runCanPass,
   validationProgress,
@@ -44,7 +44,7 @@ import {
   Section,
   Txt,
 } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 function launchRoleLabel(role: string) {
   if (role === "owner") return "Primary Advocate";
@@ -169,7 +169,10 @@ export function LaunchValidationScreen() {
     setLoading(true);
     setMessage("");
     try {
-      const data = await loadLaunchValidationWorkspace();
+      const result = await loadLaunchValidationWorkspace();
+      // Checks apply to the workspace the tester can actually use right now.
+      const data = { ...result, profiles: result.profiles.filter(profile =>
+        profile.careRecipientId === state.careRecipientId && profile.role === state.accessRole) };
       setWorkspace(data);
       setSelectedWaveId((current) =>
         current && data.waves.some((wave) => wave.id === current)
@@ -203,7 +206,7 @@ export function LaunchValidationScreen() {
     } finally {
       setLoading(false);
     }
-  }, [state.careRecipientId]);
+  }, [state.careRecipientId, state.accessRole]);
 
   useEffect(() => {
     void refresh();
@@ -222,25 +225,11 @@ export function LaunchValidationScreen() {
     [selectedProfileId, workspace],
   );
 
-  const latestRun = useMemo(() => {
-    if (!workspace || !selectedWaveId || !selectedProfileId) return null;
-    return (
-      workspace.runs.find(
-        (run) =>
-          run.waveId === selectedWaveId &&
-          run.careRecipientId === selectedProfileId,
-      ) ?? null
-    );
-  }, [selectedProfileId, selectedWaveId, workspace]);
-
-  const activeRun = useMemo(() => {
-    if (!workspace) return null;
-    if (activeRunId) {
-      const explicit = workspace.runs.find((run) => run.id === activeRunId);
-      if (explicit) return explicit;
-    }
-    return latestRun;
-  }, [activeRunId, latestRun, workspace]);
+  const activeRun = workspace && selectedProfile && selectedWave
+    ? matchingRun(workspace.runs, activeRunId, {
+      waveId: selectedWaveId, careRecipientId: selectedProfileId,
+      role: selectedProfile.role, platform, deviceClass, appVersion,
+    }) : null;
 
   useEffect(() => {
     if (!activeRun) {
@@ -387,7 +376,7 @@ export function LaunchValidationScreen() {
       <Heading
         eyebrow="PILOT LAUNCH VALIDATION"
         title="Test the real app with your real care-team role."
-        body="Complete the journey on the device you are actually using. Results are timestamped pilot evidence; no demo or synthetic care record is created."
+        body="Record only checks you completed on this device. Switch profiles first to test another role. No demo or synthetic care record is created."
       />
 
       {Boolean(message) && (
@@ -631,7 +620,8 @@ export function LaunchValidationScreen() {
             multiline
           />
 
-          {recoveryDrills.map((drill) => {
+          {recoveryDrills.filter(drill => drill.route !== "CarePacket" ||
+            state.accessRole === "owner" || state.accessRole === "caregiver").map((drill) => {
             const recent = recentDrillsByType.get(drill.id);
             return (
               <Card key={drill.id}>

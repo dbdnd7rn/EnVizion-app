@@ -109,6 +109,31 @@ export function subscriptionSummary(sub: BillingSubscription): SubscriptionSumma
   return { label: "Active", detail: renews ? `Renews on ${renews}.` : "Your plan is active.", tone: "good" };
 }
 
+// A partial or outdated service response must never be cached as a usable
+// overview. The Profile and Plans screens both rely on these arrays.
+export function checkBillingOverview(value: BillingOverview): BillingOverview {
+  const validItem = (item: BillingPlan | BillingPurchase | BillingSubscription) =>
+    !!item && typeof item.priceId === "string" && typeof item.name === "string" &&
+    typeof item.currency === "string" && (item.amount === null || Number.isFinite(item.amount));
+  if (!value || typeof value.enabled !== "boolean" || typeof value.testMode !== "boolean" ||
+      !Array.isArray(value.purchases) || !value.purchases.every(validItem) ||
+      !Array.isArray(value.plans) || !value.plans.every(plan =>
+        validItem(plan) && Number.isFinite(plan.amount) && Array.isArray(plan.features) &&
+        plan.features.every((item: unknown) => typeof item === "string")) ||
+      (value.subscription != null && !validItem(value.subscription))) {
+    throw new Error("Your plan details are incomplete. Please try again.");
+  }
+  return value;
+}
+
+/** The Profile entry's subtitle, or null while there is nothing to show and the entry stays hidden. */
+export function planEntryLine(billing: BillingOverview | null, canCheckout: boolean) {
+  if (!billing) return null;
+  const current = billing.subscription?.name ?? billing.purchases[0]?.name;
+  if (current) return `Your plan: ${current}.`;
+  return billing.enabled && canCheckout && billing.plans.length ? "See plans and pay securely." : null;
+}
+
 export function parseBillingReturn(search: string): BillingReturn | null {
   const value = new URLSearchParams(search).get("billing");
   return value === "success" || value === "cancelled" || value === "managed" ? value : null;

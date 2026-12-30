@@ -3,10 +3,11 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from "rea
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import type { RootStack } from "../navigation";
 import {
-  ActivityIndicator, Dimensions, Keyboard, Modal, Platform, Pressable, ScrollView,
+  ActivityIndicator, Dimensions, Keyboard, Modal, Platform, Pressable, ScrollView, StatusBar,
   Text, TextInput, View, useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { keyboardOverlap } from "../keyboardOverlap";
 import { useCare } from "../store";
 import { makeMessage } from "../assistant/model";
 import { parseLearningRequest } from "../assistant/conditionLearning";
@@ -30,7 +31,7 @@ import { Icon } from "../ui";
 import { DayField, Side, TimeField } from "../components/CareKit";
 import { EnVizionFigures } from "../components/EnVizionAIArtwork";
 import { AICareTrends } from "../components/AICareTrends";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const PURPLE = "#70338F";
 /** Colors that need their own dark value, read while rendering so a theme change shows at once. */
@@ -215,28 +216,96 @@ export function EnVizionAIScreen() {
   const hasMessages = useRef(false);
   hasMessages.current = messages.length > 0;
 
-  // Native iOS screens sometimes do not resize when the system keyboard opens,
-  // leaving a fixed chat composer underneath it. Move the entire flex layout
-  // above the actual keyboard frame instead of depending on KeyboardAvoidingView
-  // (and disable overlapping automatic ScrollView keyboard insets).
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const screen = useRef<View>(null);
+  const androidFrame = useRef<{ screenY: number; height: number } | null>(null);
+  // Measure the remaining overlap, not the full keyboard height, on Android:
+  // adjustResize may already have moved the bottom of the screen above the IME.
+  // Mobile browsers may instead resize only the visual viewport.
+  const updateKeyboardOverlap = useCallback(() => {
+    if (Platform.OS === "android") {
+      const frame = androidFrame.current;
+      if (!frame) return;
+      screen.current?.measureInWindow((_x, y, _width, height) => {
+        if (androidFrame.current !== frame) return;
+        // Android measureInWindow is relative to the visible window origin.
+        const bottom = y + height + (StatusBar.currentHeight ?? 0);
+        setKeyboardInset(keyboardOverlap(bottom, frame.screenY, frame.height));
+      });
+    } else if (Platform.OS === "web" && typeof window !== "undefined") {
+      const viewport = window.visualViewport;
+      if (!viewport || Math.abs(viewport.scale - 1) > 0.05) {
+        setKeyboardInset(0);
+        setKeyboardVisible(false);
+        return;
+      }
+      const top = viewport.offsetTop;
+      const visibleHeight = viewport.height;
+      const bottom = top + visibleHeight;
+      screen.current?.measureInWindow((_x, y, _width, height) => {
+        if (window.visualViewport !== viewport ||
+            viewport.offsetTop !== top || viewport.height !== visibleHeight) return;
+        const overlap = keyboardOverlap(y + height, bottom, height);
+        setKeyboardInset(overlap);
+        setKeyboardVisible(overlap > 0 || window.innerHeight - viewport.height > 100);
+      });
+    }
+  }, []);
+
+  const onScreenLayout = useCallback(() => {
+    requestAnimationFrame(updateKeyboardOverlap);
+  }, [updateKeyboardOverlap]);
+
   useEffect(() => {
-    if (Platform.OS !== "ios") return;
+    const scrollToLatest = () =>
+      hasMessages.current && requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
+
+    if (Platform.OS === "web") {
+      if (typeof window === "undefined") return;
+      const viewport = window.visualViewport;
+      const update = () => { updateKeyboardOverlap(); scrollToLatest(); };
+      viewport?.addEventListener("resize", update);
+      viewport?.addEventListener("scroll", update);
+      window.addEventListener("resize", update);
+      updateKeyboardOverlap();
+      return () => {
+        viewport?.removeEventListener("resize", update);
+        viewport?.removeEventListener("scroll", update);
+        window.removeEventListener("resize", update);
+      };
+    }
+
     const updateFrame = (event: { endCoordinates: { height: number; screenY: number } }) => {
       const { height, screenY } = event.endCoordinates;
-      const overlap = Dimensions.get("screen").height - screenY;
-      setKeyboardInset(Math.max(0, Math.min(height, overlap)));
-      if (hasMessages.current) requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
+      setKeyboardVisible(true);
+      if (Platform.OS === "ios") {
+        // Preserve the existing iOS keyboard behavior.
+        const overlap = Dimensions.get("screen").height - screenY;
+        setKeyboardInset(Math.max(0, Math.min(height, overlap)));
+      } else {
+        androidFrame.current = { screenY, height };
+        requestAnimationFrame(updateKeyboardOverlap);
+      }
+      scrollToLatest();
     };
-    const frame = Keyboard.addListener("keyboardWillChangeFrame", updateFrame);
-    const show = Keyboard.addListener("keyboardWillShow", updateFrame);
-    const didShow = Keyboard.addListener("keyboardDidShow", updateFrame);
-    const hide = Keyboard.addListener("keyboardWillHide", () => setKeyboardInset(0));
-    const didHide = Keyboard.addListener("keyboardDidHide", () => setKeyboardInset(0));
-    return () => {
-      frame.remove(); show.remove(); didShow.remove();
-      hide.remove(); didHide.remove();
+    const clear = () => {
+      androidFrame.current = null;
+      setKeyboardInset(0);
+      setKeyboardVisible(false);
     };
-  }, []);
+    const subscriptions = [
+      Keyboard.addListener("keyboardDidShow", updateFrame),
+      Keyboard.addListener("keyboardDidHide", clear),
+    ];
+    if (Platform.OS === "ios") {
+      subscriptions.push(
+        Keyboard.addListener("keyboardWillChangeFrame", updateFrame),
+        Keyboard.addListener("keyboardWillShow", updateFrame),
+        Keyboard.addListener("keyboardWillHide", clear),
+      );
+    }
+    return () => subscriptions.forEach(subscription => subscription.remove());
+  }, [updateKeyboardOverlap]);
 
   useEffect(() => {
     if (previousProfile.current === state.careRecipientId) return;
@@ -418,15 +487,15 @@ export function EnVizionAIScreen() {
   );
 
   return (
-    <View style={{
-      flex: 1,
+    <View ref={screen} collapsable={false} onLayout={onScreenLayout} style={{
+      flex: 1, minHeight: 0,
       backgroundColor: page(),
-      paddingBottom: Platform.OS === "ios" ? keyboardInset : 0,
+      paddingBottom: keyboardInset,
     }}>
       {!isStart && <View style={{ backgroundColor: header() }}>{bar}</View>}
 
-      <ScrollView ref={scroll} style={{ flex: 1 }} automaticallyAdjustKeyboardInsets={Platform.OS !== "ios"}
-        keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+      <ScrollView ref={scroll} style={{ flex: 1, minHeight: 0 }} automaticallyAdjustKeyboardInsets={false}
+        keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
         onContentSizeChange={() => {
           if (isStart || (!busy && last?.learning?.tutor)) return;
           scroll.current?.scrollToEnd({ animated: false });
@@ -641,7 +710,7 @@ export function EnVizionAIScreen() {
         )}
       </ScrollView>
 
-      <View style={{ paddingHorizontal: 16, paddingTop: 2, paddingBottom: 12, backgroundColor: page() }}>
+      <View style={{ flexShrink: 0, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 12, backgroundColor: page() }}>
         <Pressable accessibilityRole="button"
           accessibilityLabel={`Privacy settings. Care profile access is ${careDataAllowed ? "on" : "off"}. Change`}
           onPress={() => { Keyboard.dismiss(); setSettingsOpen(true); }}
@@ -664,6 +733,7 @@ export function EnVizionAIScreen() {
             onContentSizeChange={({ nativeEvent }) => setInputHeight(Math.min(125, Math.max(46, nativeEvent.contentSize.height)))}
             onFocus={() => {
               setTyping(true);
+              updateKeyboardOverlap();
               if (!isStart) requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
             }}
             onBlur={() => setTyping(false)}
@@ -690,7 +760,7 @@ export function EnVizionAIScreen() {
             <Icon name="arrow-up" color={canSend ? "#FFFFFF" : tone("#4A2063", "#CBA6E7")} size={23}/>
           </Pressable>
         </View>
-        {keyboardInset === 0 && <Text style={{ marginTop: 8, fontFamily: "DMSans_400Regular", color: muted(), textAlign: "center",
+        {!keyboardVisible && keyboardInset === 0 && <Text style={{ marginTop: 8, fontFamily: "DMSans_400Regular", color: muted(), textAlign: "center",
           fontSize: 12, lineHeight: 16 }}>
           Toolkit guidance only. Not for emergencies,{"\n"}prescriptions or clinical decisions.
         </Text>}

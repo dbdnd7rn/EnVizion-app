@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBorder, artworkColor, themeSurface, themeIconSurface, artworkBackdrop } from "../themeColors";
 import { themeBackground, themeForeground, themeShadow, themeAction } from "../themeColors";
 import React, { useEffect, useRef, useState } from "react";
@@ -31,10 +32,14 @@ import {
   Txt,
 } from "../ui";
 import { transitionSteps } from "../content";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 import { printResource } from "../printing";
 import { medicationLines } from "../medications";
 import { addAppointmentToDeviceCalendar } from "../deviceCalendar";
+import { confirmAction } from "../confirmAction";
+import { doctorVisitDateLabel, doctorVisitTimeLabel, parseDoctorVisitDate } from "../doctorVisitDateTimeHelpers";
+import { friendlyDay, inSentence, localDay } from "../friendlyDates";
+import { Actions, DayField, Empty, FormPart, FormTitle, LinkButton, List, ListRow, MoreOptions, RowIcon, Side, Summary, TimeField } from "../components/CareKit";
 import { supabase } from "../supabase";
 import {
   addAppointmentQuestion,
@@ -692,58 +697,13 @@ function CHFGlassHeartGraphic() {
   );
 }
 
+const floatingCHFHeartPath = drift(2200, { y: -7, rotate: 1.2 });
 function FloatingCHFHeart({ reducedMotion }: { reducedMotion: boolean }) {
-  const float = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      float.setValue(0);
-      return;
-    }
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(float, {
-          toValue: 0,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [float, reducedMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        width: 205,
-        height: 178,
-        transform: [
-          {
-            translateY: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, -7],
-            }),
-          },
-          {
-            rotate: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: ["0deg", "1.2deg"],
-            }),
-          },
-        ],
-      }}
-    >
+    <LoopMotion frames={floatingCHFHeartPath} moving={!reducedMotion} pointerEvents="none"
+      style={{ width: 205, height: 178 }}>
       <CHFGlassHeartGraphic />
-    </Animated.View>
+    </LoopMotion>
   );
 }
 
@@ -3065,6 +3025,33 @@ export function MedicationScreen() {
   );
 }
 
+const blankVisitTitle = "Next appointment";
+
+/** The day of the visit, drawn like a page from a wall calendar. */
+function DayLeaf({ day }: { day: string }) {
+  const date = parseDoctorVisitDate(day);
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: 66, borderRadius: 18, overflow: "hidden", alignItems: "center", backgroundColor: themeSurface("#F4ECFA") }}
+    >
+      <View style={{ alignSelf: "stretch", minHeight: 24, alignItems: "center", justifyContent: "center", backgroundColor: themeAction(C.purple) }}>
+        <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 13, color: themeForeground("#FFFFFF") }}>
+          {date?.toLocaleDateString(undefined, { month: "short" }) ?? " "}
+        </Text>
+      </View>
+      <View style={{ minHeight: 50, alignItems: "center", justifyContent: "center" }}>
+        {date ? (
+          <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 28, color: C.ink }}>{date.getDate()}</Text>
+        ) : (
+          <Icon name="help" size={24} />
+        )}
+      </View>
+    </View>
+  );
+}
+
 export function AppointmentScreen() {
   const { state, dispatch } = useCare();
   const n = useNav();
@@ -3072,30 +3059,42 @@ export function AppointmentScreen() {
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(state.appointment);
-  const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [sharedWithFamily, setSharedWithFamily] = useState(false);
+  // Null until we know, so the page never says "off" about a visit that is shared.
+  const [sharedWithFamily, setSharedWithFamily] = useState<boolean | null>(null);
+  const [sharingOpen, setSharingOpen] = useState(false);
   const [sharingBusy, setSharingBusy] = useState(false);
   const readOnly =
     state.accessRole === "viewer" || state.accessRole === "patient";
+  const visit = state.appointment;
+  const today = localDay(new Date());
+  const passed = Boolean(visit.date) && visit.date < today;
+  const needsDay = !visit.date || passed;
+
+  // Another person's visit must not be saved over with what was typed for this one.
+  useEffect(() => {
+    setEditing(false);
+    setQuestion("");
+    setMessage("");
+  }, [state.careRecipientId]);
 
   useEffect(() => {
     let active = true;
-    setSharedWithFamily(false);
-    if (!state.appointmentId || !state.careRecipientId) return () => { active = false; };
+    setSharedWithFamily(null);
+    if (readOnly || !state.appointmentId || !state.careRecipientId) return () => { active = false; };
     void supabase.from("appointments").select("shared_with_family")
       .eq("id", state.appointmentId)
       .eq("care_recipient_id", state.careRecipientId).maybeSingle()
       .then(({data,error}) => {
         if (!active) return;
-        if (error) setMessage("Could not load family sharing status.");
+        if (error) setMessage("We could not check family sharing. Please open this page again.");
         else setSharedWithFamily(Boolean(data?.shared_with_family));
       });
     return () => { active = false; };
-  }, [state.appointmentId, state.careRecipientId]);
+  }, [readOnly, state.appointmentId, state.careRecipientId]);
 
   async function toggleFamilySharing() {
-    if (readOnly || saving || sharingBusy || !state.appointmentId || !state.careRecipientId) return;
+    if (readOnly || saving || sharingBusy || sharedWithFamily === null || !state.appointmentId || !state.careRecipientId) return;
     setSharingBusy(true);
     setMessage("");
     const next = !sharedWithFamily;
@@ -3108,18 +3107,30 @@ export function AppointmentScreen() {
       if (error) throw error;
       setSharedWithFamily(Boolean(data.shared_with_family));
       setMessage(next
-        ? "This visit's title, date, time and location are now shared with family."
-        : "This visit is no longer shared with family.");
+        ? "Family can now see this visit."
+        : "Family can no longer see this visit.");
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Could not change family sharing.");
+      setMessage(e instanceof Error ? e.message : "We could not change family sharing.");
     } finally {
       setSharingBusy(false);
     }
   }
 
+  function openForm() {
+    setDraft({
+      ...visit,
+      title: visit.title === blankVisitTitle ? "" : visit.title,
+      // The next visit needs its own day, so an old one is not offered again.
+      ...(passed ? { date: "", time: "" } : {}),
+    });
+    setMessage("");
+    setEditing(true);
+  }
+
   async function saveVisit() {
+    if (saving || readOnly) return;
     const appointment = {
-      title: draft.title.trim(),
+      title: draft.title.trim() || blankVisitTitle,
       date: draft.date.trim(),
       time: draft.time.trim(),
       location: draft.location.trim(),
@@ -3128,12 +3139,12 @@ export function AppointmentScreen() {
 
     const validationError = validateAppointment(appointment);
     if (validationError) {
-      setError(validationError);
+      setMessage(validationError);
       return;
     }
 
     setSaving(true);
-    setError("");
+    setMessage("");
     try {
       const appointmentId = await saveAppointment(
         appointment,
@@ -3141,267 +3152,370 @@ export function AppointmentScreen() {
       );
       dispatch({ type: "appointment", appointment, appointmentId });
       setEditing(false);
-      setMessage("Visit details saved securely.");
+      setMessage("Visit saved.");
     } catch (saveError) {
-      setError(
+      setMessage(
         saveError instanceof Error
           ? saveError.message
-          : "We could not save the visit details.",
+          : "We could not save the visit.",
       );
     } finally {
       setSaving(false);
     }
   }
 
-  return (
-    <Page>
-      <Heading
-        eyebrow="MAKE ROOM FOR YOUR QUESTIONS"
-        title="Walk in feeling prepared"
-        body="Keep the important things together for your next appointment."
-      />
-      {readOnly && <ReadOnlyCareNotice />}
-      <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
-        <View style={S.row}>
-          <Icon name="calendar-outline" size={28} />
-          <View style={{ flex: 1, gap: 5 }}>
-            <Text style={S.eyebrow}>YOUR NEXT VISIT</Text>
-            <Text style={S.h3}>{state.appointment.title}</Text>
-            <Txt>
-              {state.appointment.date || "Date to be confirmed"}
-              {state.appointment.time ? ` · ${state.appointment.time}` : ""}
-            </Txt>
-            {Boolean(state.appointment.location) && (
-              <Txt>{state.appointment.location}</Txt>
-            )}
-            {Boolean(state.appointment.notes) && (
-              <Txt>{state.appointment.notes}</Txt>
-            )}
-          </View>
-        </View>
-        <Button
-          title={editing ? "Cancel editing visit" : "Edit visit details"}
-          secondary
-          icon="create-outline"
-          disabled={saving || readOnly}
-          onPress={() => {
-            setDraft(state.appointment);
-            setError("");
-            setEditing(!editing);
-          }}
-        />
-        <Button
-          title="Add visit to device calendar"
-          secondary
-          icon="calendar-outline"
-          disabled={saving || !state.appointment.date}
-          onPress={async () => {
-            setMessage("");
-            try {
-              await addAppointmentToDeviceCalendar(state.appointment);
-              setMessage("Calendar window opened.");
-            } catch (calendarError) {
-              setMessage(
-                calendarError instanceof Error
-                  ? calendarError.message
-                  : "We could not open the device calendar.",
-              );
-            }
-          }}
-        />
-        {!readOnly && (
-          <View style={{gap:8}}>
-            <Button
-              title={sharingBusy
-                ? "Updating family sharing…"
-                : sharedWithFamily ? "Stop sharing this visit with family" : "Share visit details with family"}
-              secondary
-              icon={sharedWithFamily ? "eye-off-outline" : "people-outline"}
-              disabled={saving || sharingBusy || !state.appointmentId}
-              onPress={() => void toggleFamilySharing()}
-            />
-            <Text style={S.small}>
-              Only this visit's title, date, time and location can be seen by invited family members.
-              Preparation notes and private questions are never shared.
-              {!state.appointmentId ? " Save your visit details first." : ""}
-            </Text>
-          </View>
-        )}
-      </Card>
+  async function addToCalendar() {
+    setMessage("");
+    try {
+      await addAppointmentToDeviceCalendar(visit);
+      setMessage(
+        Platform.OS === "web"
+          ? "Calendar file ready. Open it to add the visit."
+          : "Your calendar has opened.",
+      );
+    } catch (calendarError) {
+      setMessage(
+        calendarError instanceof Error
+          ? calendarError.message
+          : "We could not open your calendar.",
+      );
+    }
+  }
 
-      {editing && (
-        <Card>
+  async function addQuestion() {
+    const text = question.trim();
+    if (!text || saving || readOnly) return;
+    setSaving(true);
+    setMessage("");
+    try {
+      const result = await addAppointmentQuestion({
+        appointment: visit,
+        appointmentId: state.appointmentId,
+        question: text,
+        position: state.questions.length,
+      });
+      dispatch({
+        type: "question",
+        text,
+        id: result.questionId,
+        appointmentId: result.appointmentId,
+      });
+      setQuestion("");
+    } catch (addError) {
+      setMessage(
+        addError instanceof Error
+          ? addError.message
+          : "We could not save that question.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeQuestion(index: number) {
+    if (saving || readOnly) return;
+    const confirmed = await confirmAction({
+      title: "Take this question off?",
+      message: `“${state.questions[index]}” will be removed from the list.`,
+      confirmLabel: "Yes, take it off",
+      cancelLabel: "Keep it",
+    });
+    if (!confirmed) return;
+    const questionId = state.questionIds[index];
+    setSaving(true);
+    setMessage("");
+    try {
+      if (questionId) await removeAppointmentQuestion(questionId);
+      dispatch({ type: "remove-question", index });
+    } catch (removeError) {
+      setMessage(
+        removeError instanceof Error
+          ? removeError.message
+          : "We could not remove that question.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function printList() {
+    setMessage("");
+    try {
+      await printResource(
+        "My appointment plan",
+        appointmentLines(
+          {
+            ...visit,
+            date: visit.date && doctorVisitDateLabel(visit.date),
+            time: visit.time && doctorVisitTimeLabel(visit.time),
+          },
+          state.questions,
+        ),
+      );
+      setMessage("Your print or share window has opened.");
+    } catch {
+      setMessage("Printing could not open. Please try again.");
+    }
+  }
+
+  if (editing && !readOnly) {
+    return (
+      <Page resetKey="visit-form" notice={message} onDismissNotice={() => setMessage("")}>
+        <FormTitle
+          title={passed ? "Plan the next visit" : state.appointmentId ? "Change the visit" : "Add the visit"}
+          onClose={() => {
+            setEditing(false);
+            setMessage("");
+          }}
+        />
+        <Field
+          label="Who is it with, or what is it for?"
+          value={draft.title}
+          onChange={(title) => setDraft((item) => ({ ...item, title }))}
+        />
+        <FormPart title="When?">
+          <Side>
+            <DayField
+              value={draft.date}
+              emptyLabel="Not set yet"
+              onChange={(date) => setDraft((item) => ({ ...item, date }))}
+            />
+            {Boolean(draft.date || draft.time) && (
+              <TimeField
+                value={draft.time}
+                onChange={(time) => setDraft((item) => ({ ...item, time }))}
+              />
+            )}
+          </Side>
+          {Boolean(draft.date || draft.time) && (
+            <Actions>
+              <LinkButton
+                title="Clear day and time"
+                onPress={() => setDraft((item) => ({ ...item, date: "", time: "" }))}
+              />
+            </Actions>
+          )}
+        </FormPart>
+        <Field
+          label="Where is it? An address or a video link"
+          value={draft.location}
+          onChange={(location) => setDraft((item) => ({ ...item, location }))}
+        />
+        <MoreOptions title="Add a note for yourself" open={Boolean(draft.notes)}>
           <Field
-            label="Visit title"
-            value={draft.title}
-            onChange={(title) => setDraft((item) => ({ ...item, title }))}
-          />
-          <Field
-            label="Date (YYYY-MM-DD, optional)"
-            value={draft.date}
-            onChange={(date) => setDraft((item) => ({ ...item, date }))}
-          />
-          <Field
-            label="Time (HH:MM, 24-hour, optional)"
-            value={draft.time}
-            onChange={(time) => setDraft((item) => ({ ...item, time }))}
-          />
-          <Field
-            label="Location or joining details (optional)"
-            value={draft.location}
-            onChange={(location) =>
-              setDraft((item) => ({ ...item, location }))
-            }
-          />
-          <Field
-            label="Preparation notes (optional)"
+            label="Your note. Family never sees this"
             value={draft.notes}
             onChange={(notes) => setDraft((item) => ({ ...item, notes }))}
             multiline
           />
-          {Boolean(error) && (
-            <Text accessibilityRole="alert" style={[S.body, { color: C.rose }]}>
-              {error}
+        </MoreOptions>
+        {sharedWithFamily && (
+          <Txt>This visit is shared with family, so they will see these changes. They won’t see your note.</Txt>
+        )}
+        <Button
+          title={saving ? "Saving…" : "Save visit"}
+          disabled={saving}
+          onPress={() => void saveVisit()}
+        />
+      </Page>
+    );
+  }
+
+  const day = visit.date ? friendlyDay(visit.date) : "";
+  const nearDay = /^(Today|Tomorrow|Yesterday)$/.test(day);
+  const heading = passed
+    ? "That visit has passed"
+    : visit.date
+      ? `Your visit is ${nearDay ? inSentence(day) : `on ${day}`}`
+      : "Get ready for the next visit";
+
+  return (
+    <Page
+      resetKey="visit"
+      notice={message}
+      onDismissNotice={() => setMessage("")}
+    >
+      <Summary
+        title={heading}
+        detail={
+          readOnly
+            ? "You can see the visit here. The caregivers add it and keep the question list."
+            : passed
+              ? "The next one takes its place here. Your questions stay on the list."
+              : visit.date
+                ? state.careRecipientName ? `For ${state.careRecipientName}` : undefined
+                : "Add the day, then write down what you want to ask."
+        }
+      />
+
+      <Card style={{ gap: 16 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 15 }}>
+          <DayLeaf day={visit.date} />
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={[S.h3, { fontSize: 18, lineHeight: 24 }]}>
+              {visit.title === blankVisitTitle ? "Next visit" : visit.title}
             </Text>
-          )}
+            <Text style={[S.body, { fontSize: 15 }]}>
+              {[day || "No day set yet", visit.time && doctorVisitTimeLabel(visit.time)]
+                .filter(Boolean)
+                .join(", ")}
+            </Text>
+            {Boolean(visit.location) && (
+              <Text style={[S.body, { fontSize: 15 }]}>{visit.location}</Text>
+            )}
+          </View>
+        </View>
+        {Boolean(visit.notes) && (
+          <Text style={[S.body, { fontSize: 15, color: C.ink }]}>{visit.notes}</Text>
+        )}
+        {!readOnly && needsDay ? (
           <Button
-            title={saving ? "Saving visit…" : "Save visit details"}
+            title={passed ? "Plan the next visit" : state.appointmentId ? "Add the day" : "Add the visit"}
+            icon="calendar-outline"
             disabled={saving}
-            onPress={() => void saveVisit()}
+            onPress={openForm}
           />
-        </Card>
-      )}
+        ) : (
+          <Actions>
+            {!readOnly && (
+              <LinkButton title="Change" icon="create-outline" disabled={saving} onPress={openForm} />
+            )}
+            {!needsDay && (
+              <LinkButton
+                title="Add to calendar"
+                icon="calendar-outline"
+                disabled={saving}
+                onPress={() => void addToCalendar()}
+              />
+            )}
+          </Actions>
+        )}
+      </Card>
 
-      <Section title="Questions to bring" />
-      {state.questions.map((item, index) => (
-        <Card key={state.questionIds[index] || `${index}-${item}`} style={{ flexDirection: "row", gap: 14 }}>
-          <Text style={[S.h3, { color: C.purple }]}>
-            {String(index + 1).padStart(2, "0")}
-          </Text>
-          <Txt style={{ flex: 1, color: C.ink }}>{item}</Txt>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Remove question ${index + 1}`}
-            disabled={saving || readOnly}
-            onPress={async () => {
-              const questionId = state.questionIds[index];
-              if (!questionId) {
-                dispatch({ type: "remove-question", index });
-                return;
-              }
+      <View style={{ gap: 12 }}>
+        <Text accessibilityRole="header" style={S.h2}>Questions to ask</Text>
+        {(state.questions.length > 0 || !readOnly) && (
+          <List>
+            {state.questions.map((item, index) => (
+              <View
+                key={state.questionIds[index] || `${index}-${item}`}
+                style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingLeft: 16, paddingRight: readOnly ? 16 : 6, paddingVertical: 10 }}
+              >
+                <Text style={[S.h3, { minWidth: 18, color: C.purple }]}>{index + 1}</Text>
+                <Text style={[S.body, { flex: 1, fontSize: 16, lineHeight: 23, color: C.ink }]}>{item}</Text>
+                {!readOnly && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove question ${index + 1}`}
+                    disabled={saving}
+                    onPress={() => void removeQuestion(index)}
+                    style={({ pressed }) => ({
+                      width: 44,
+                      height: 44,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      opacity: pressed ? 0.5 : 1,
+                    })}
+                  >
+                    <Icon name="close" size={20} color={C.muted} />
+                  </Pressable>
+                )}
+              </View>
+            ))}
+            {!readOnly && (
+              <View style={{ padding: 12, gap: 10 }}>
+                <TextInput
+                  accessibilityLabel="Write a question"
+                  placeholder={state.questions.length ? "Write another question…" : "Write your first question…"}
+                  placeholderTextColor={themeForeground("#8E8398")}
+                  value={question}
+                  onChangeText={setQuestion}
+                  multiline
+                  numberOfLines={2}
+                  style={[S.input, { minHeight: 76, textAlignVertical: "top" }]}
+                />
+                {Boolean(question.trim()) && (
+                  <Button
+                    title={saving ? "Adding…" : "Add to the list"}
+                    icon="add"
+                    secondary
+                    disabled={saving}
+                    onPress={() => void addQuestion()}
+                  />
+                )}
+              </View>
+            )}
+          </List>
+        )}
+        {readOnly && !state.questions.length && (
+          <Empty title="No questions yet" detail="When a caregiver adds a question, you will see it here." />
+        )}
+        {!readOnly && (
+          <Actions>
+            <LinkButton
+              title="Ideas for what to ask"
+              icon="bulb-outline"
+              onPress={() => n.navigate("Specialists")}
+            />
+          </Actions>
+        )}
+      </View>
 
-              setSaving(true);
-              try {
-                await removeAppointmentQuestion(questionId);
-                dispatch({ type: "remove-question", index });
-              } catch (removeError) {
-                setMessage(
-                  removeError instanceof Error
-                    ? removeError.message
-                    : "We could not remove that question.",
-                );
-              } finally {
-                setSaving(false);
-              }
-            }}
-            style={{
-              minWidth: 44,
-              minHeight: 44,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Icon name="close-circle-outline" color={C.muted} />
-          </Pressable>
-        </Card>
-      ))}
-
-      {state.questions.length === 0 && (
-        <Card>
-          <Txt>
-            Your question list is clear. Add anything you want to remember
-            below.
-          </Txt>
-        </Card>
+      {!readOnly && (state.appointmentId || state.questions.length > 0) && (
+        <Button
+          title="Print or save my list"
+          icon="print-outline"
+          secondary={needsDay}
+          onPress={() => void printList()}
+        />
       )}
 
       {!readOnly && (
-        <>
-          <Field
-            label="What else would you like to ask?"
-            value={question}
-            onChange={setQuestion}
-            multiline
-          />
-          <Button
-            title={saving ? "Saving question…" : "Add my question"}
-            disabled={!question.trim() || saving}
-            icon="add-outline"
-            secondary
-            onPress={async () => {
-              setSaving(true);
-              setMessage("");
-              try {
-                const result = await addAppointmentQuestion({
-                  appointment: state.appointment,
-                  appointmentId: state.appointmentId,
-                  question: question.trim(),
-                  position: state.questions.length,
-                });
-                dispatch({
-                  type: "question",
-                  text: question.trim(),
-                  id: result.questionId,
-                  appointmentId: result.appointmentId,
-                });
-                setQuestion("");
-              } catch (addError) {
-                setMessage(
-                  addError instanceof Error
-                    ? addError.message
-                    : "We could not save that question.",
-                );
-              } finally {
-                setSaving(false);
+        <List>
+          {state.appointmentId ? (
+            <ListRow
+              key="family"
+              left={<RowIcon name="people-outline" />}
+              title="Share with family"
+              detail={
+                sharedWithFamily === null
+                  ? "Not checked yet"
+                  : sharedWithFamily ? "On. Family can see this visit" : "Off. Family can’t see this visit"
               }
-            }}
+              expanded={sharingOpen}
+              onPress={() => setSharingOpen((open) => !open)}
+            >
+              <Txt>
+                Family you invited see the title, day, time and place.
+                Preparation notes and private questions are never shared.
+              </Txt>
+              <LinkButton
+                title={sharingBusy
+                  ? "Saving…"
+                  : sharedWithFamily ? "Stop sharing this visit with family" : "Share this visit with family"}
+                icon={sharedWithFamily ? "eye-off-outline" : "eye-outline"}
+                disabled={saving || sharingBusy || sharedWithFamily === null}
+                onPress={() => void toggleFamilySharing()}
+              />
+            </ListRow>
+          ) : null}
+          <ListRow
+            key="packet"
+            left={<RowIcon name="reader-outline" />}
+            title="Make a visit packet"
+            detail="Choose which care records to bring"
+            onPress={() => n.navigate("CarePacket")}
           />
-        </>
+        </List>
       )}
 
-      <Button
-        title="Print or save appointment sheet"
-        icon="print-outline"
-        disabled={readOnly}
-        onPress={async () => {
-          try {
-            await printResource(
-              "My appointment plan",
-              appointmentLines(state.appointment, state.questions),
-            );
-            setMessage("Your print or share window has opened.");
-          } catch {
-            setMessage(
-              "Printing could not open. Please try again on a supported browser or device.",
-            );
-          }
-        }}
-      />
-      <Button
-        title="Build a focused visit packet"
-        secondary
-        icon="reader-outline"
-        disabled={readOnly}
-        onPress={() => n.navigate("CarePacket")}
-      />
-      {Boolean(message) && <Txt>{message}</Txt>}
-      <Card>
-        <Text style={S.h3}>Before you leave</Text>
-        <Txt>
-          Ask who to contact with follow-up questions, and repeat the next steps
-          in your own words to check your understanding.
-        </Txt>
-      </Card>
+      <View style={{ borderRadius: 22, padding: 18, gap: 5, backgroundColor: themeSurface("#F4ECFA") }}>
+        <Text style={S.h3}>Before you leave the visit</Text>
+        <Text style={[S.body, { fontSize: 15, color: C.ink }]}>
+          Ask who to call if you have more questions. Then say the next steps
+          back in your own words, to check you understood.
+        </Text>
+      </View>
     </Page>
   );
 }

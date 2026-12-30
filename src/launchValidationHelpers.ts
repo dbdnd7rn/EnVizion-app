@@ -1,4 +1,5 @@
 import type {
+  LaunchAcceptanceRun,
   LaunchPlatform,
   LaunchRole,
   RecoveryDrillType,
@@ -89,7 +90,7 @@ const roleSteps: Record<LaunchRole, ValidationStep[]> = {
     {
       id: "patient_visits_read",
       title: "Doctor visits",
-      detail: "Open doctor-visit information and confirm visit preparation, notes and summaries are readable without caregiver-only actions.",
+      detail: "Open My care and Appointments. Check visit details and confirm caregiver-only actions are unavailable.",
     },
     {
       id: "patient_emergency_read",
@@ -115,13 +116,13 @@ const roleSteps: Record<LaunchRole, ValidationStep[]> = {
     },
     {
       id: "documents_read",
-      title: "Read Care Vault",
-      detail: "Open documents and confirm read-only access behaves as expected.",
+      title: "Private documents stay private",
+      detail: "Confirm that you cannot open the private Care Vault or download care documents from the family workspace.",
     },
     {
       id: "family_updates_read",
       title: "Read family updates",
-      detail: "Open Family Communication and confirm updates are visible.",
+      detail: "Open Updates and confirm that only reports shared with the family appear. Check that a withdrawn report disappears.",
     },
     {
       id: "no_edit_controls",
@@ -131,7 +132,7 @@ const roleSteps: Record<LaunchRole, ValidationStep[]> = {
     {
       id: "emergency_read",
       title: "Emergency information",
-      detail: "Open Emergency Information and confirm quick-reference details are readable.",
+      detail: "Confirm the family workspace does not expose the private emergency profile or allow you to create a share link.",
     },
     {
       id: "notifications",
@@ -236,6 +237,17 @@ export const recoveryDrills: Array<{
     route: "Notifications",
   },
 ];
+
+export function matchingRun(
+  runs: LaunchAcceptanceRun[], preferredId: string,
+  scope: Pick<LaunchAcceptanceRun, "waveId" | "careRecipientId" | "role" | "platform" | "deviceClass" | "appVersion">,
+) {
+  const matches = runs.filter(run =>
+    run.waveId === scope.waveId && run.careRecipientId === scope.careRecipientId &&
+    run.role === scope.role && run.platform === scope.platform &&
+    run.deviceClass === scope.deviceClass && run.appVersion === scope.appVersion);
+  return matches.find(run => run.id === preferredId) ?? matches[0] ?? null;
+}
 
 export function validationProgress(
   values: Record<string, boolean>,

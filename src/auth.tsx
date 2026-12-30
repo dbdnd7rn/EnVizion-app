@@ -29,6 +29,7 @@ import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { supabase } from "./supabase";
 import { clearEmergencyOfflineSnapshotsForUser } from "./emergencyOffline";
 import { withStartupTimeout } from "./startupTimeout";
+import { warmAccountChecks } from "./accountChecks";
 import {
   MIN_PASSWORD_LENGTH,
   AUTH_REQUEST_TIMEOUT_MS,
@@ -212,6 +213,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (sessionError) throw sessionError;
 
         if (data.session) {
+          // These checks used to wait for each other. Nothing opens until all of them pass.
+          warmAccountChecks(data.session.user.id);
           const { data: verified, error: verifyError } =
             await withStartupTimeout(
               supabase.auth.getUser(),
@@ -936,6 +939,14 @@ export function AuthScreen() {
         </Pressable>
 
       {(busy || googleBusy) && <ActivityIndicator color={C.purple} />}
+
+      {/* The photo's licence (CC BY 2.0) requires this credit. It is kept off the welcome page itself. */}
+      {mode !== "forgot" && (
+        <Text accessibilityRole="link" onPress={() => void Linking.openURL(WELCOME_PHOTO_CREDIT)}
+          style={[S.small, { textAlign: "center" }]}>
+          Welcome photo: Travel Nevada, CC BY 2.0
+        </Text>
+      )}
     </PageGrow>
   );
 
@@ -989,10 +1000,6 @@ export function AuthScreen() {
           New here? <Text style={{ fontFamily: "DMSans_700Bold", textDecorationLine: "underline" }}>Create an account</Text>
         </Text>
       </Pressable>
-      <Text accessibilityRole="link" onPress={() => void Linking.openURL(WELCOME_PHOTO_CREDIT)}
-        style={{ fontFamily: "DMSans_400Regular", fontSize: 11, textAlign: "center", color: "#A596AE" }}>
-        Photo: Travel Nevada, CC BY 2.0
-      </Text>
     </View>
   );
 

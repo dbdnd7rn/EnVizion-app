@@ -71,8 +71,8 @@ if (!fs.existsSync(servingConfig) ||
 }
 for (const file of files) {
   const relative = path.relative(dist, file).split(path.sep).join("/");
-  if (/^(_expo\/static\/js\/web\/.*-.*\.js|assets\/.*\..*\.(png|ttf))$/.test(relative) &&
-      !/[.-][a-f0-9]{32}(?:@[0-9]+x)?\.(js|ttf|png)$/.test(relative)) {
+  if (/^(_expo\/static\/js\/web\/.*-.*\.js|assets\/.*\..*\.(png|jpg|webp|ttf|woff2))$/.test(relative) &&
+      !/[.-][a-f0-9]{32}(?:@[0-9]+x)?\.(js|ttf|png|jpg|webp|woff2)$/.test(relative)) {
     fail("An immutable asset is missing its content hash: " + relative);
   }
 }

@@ -442,41 +442,6 @@ export function CoverageForecastScreen({ navigation }: Props) {
         </View>
       </Card>
 
-      <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-        <View style={{ flex: 1, minWidth: 150 }}>
-          <Button
-            title="Smart Coverage Planner"
-            secondary
-            icon="sparkles-outline"
-            onPress={() => navigation.navigate("SmartCoveragePlanner")}
-          />
-        </View>
-        <View style={{ flex: 1, minWidth: 150 }}>
-          <Button
-            title="Caregiver availability"
-            secondary
-            icon="calendar-outline"
-            onPress={() => navigation.navigate("CareSchedule")}
-          />
-        </View>
-        <View style={{ flex: 1, minWidth: 150 }}>
-          <Button
-            title="Weekly coverage"
-            secondary
-            icon="checkmark-done-outline"
-            onPress={() => navigation.navigate("WeeklyCoveragePlan")}
-          />
-        </View>
-        <View style={{ flex: 1, minWidth: 150 }}>
-          <Button
-            title="Forecast alert settings"
-            secondary
-            icon="notifications-outline"
-            onPress={() => navigation.navigate("NotificationSettings")}
-          />
-        </View>
-      </View>
-
       {Boolean(message) && (
         <Card>
           <Text accessibilityRole="alert" style={S.body}>

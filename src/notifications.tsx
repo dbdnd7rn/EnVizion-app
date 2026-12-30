@@ -239,7 +239,7 @@ export function useNotifications() {
   return context;
 }
 
-export function NotificationBell({ onPress }: { onPress: () => void }) {
+export function NotificationBell({ onPress, background }: { onPress: () => void; background?: string }) {
   const { unreadCount } = useNotifications();
 
   return (
@@ -255,7 +255,7 @@ export function NotificationBell({ onPress }: { onPress: () => void }) {
         width: 43,
         height: 43,
         borderRadius: 22,
-        backgroundColor: themeSurface(C.lavender),
+        backgroundColor: background ?? themeSurface(C.lavender),
         alignItems: "center",
         justifyContent: "center",
       }}

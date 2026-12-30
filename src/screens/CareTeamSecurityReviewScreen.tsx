@@ -19,7 +19,7 @@ import {
   Section,
   Txt,
 } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 type FindingFilter = "all" | CareTeamSecurityFinding["severity"];
 

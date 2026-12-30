@@ -1,11 +1,10 @@
 import { PageGrow, ReducedMotion } from "../navigationMotion";
-import { themeForeground, themeBorder, themeShadow, themeTint } from "../themeColors";
-import { themeBackground, themeAction, themeSurface, themeIconSurface } from "../themeColors";
+import { themeForeground, themeBorder, themeShadow, artworkColor } from "../themeColors";
+import { themeBackground, themeAction, themeIconSurface } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "react-native-qrcode-svg";
-import { ActivityIndicator, Linking, Modal, Platform, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, Linking, Modal, Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import {
   loadEmergencyCenterData,
   saveEmergencyProfile,
@@ -49,10 +48,11 @@ import {
   Icon,
   Page,
   S,
-  Section,
+  ScrollIntoView,
   Txt,
 } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
+import { BloodDrop, IdCardBackground, LanyardArt, PulseLine } from "../components/EmergencyIdArt";
 
 const codeStatusChoices = [
   ["unknown", "Not recorded"],
@@ -85,244 +85,181 @@ const emptyData = (): EmergencyCenterData => ({
   transitionFollowUps: [],
 });
 
-function EmergencyHeroArt() {
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 230 190" accessibilityElementsHidden>
-      <Defs>
-        <LinearGradient id="kitBody" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={themeTint("#FFFFFF")} />
-          <Stop offset="1" stopColor={themeTint("#DDD0F8")} />
-        </LinearGradient>
-        <LinearGradient id="kitEdge" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={themeTint("#A66BF0")} />
-          <Stop offset="1" stopColor={themeTint("#6235B6")} />
-        </LinearGradient>
-        <LinearGradient id="cross" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={themeTint("#FF7892")} />
-          <Stop offset="1" stopColor={themeTint("#F04462")} />
-        </LinearGradient>
-      </Defs>
+const cardInk = artworkColor("#FFFFFF");
+const cardSoft = artworkColor("#E9D5F3");
 
-      <Circle cx="126" cy="91" r="84" fill={themeTint("#F2EAFF")} />
-      <Circle cx="186" cy="45" r="40" fill={themeTint("#E3D4FF")} opacity={0.88} />
-      <Ellipse cx="45" cy="96" rx="35" ry="56" fill={themeTint("#EFE7FF")} transform="rotate(-28 45 96)" />
-      <Ellipse cx="194" cy="137" rx="31" ry="56" fill={themeTint("#D9C8FA")} transform="rotate(28 194 137)" />
-
-      <G transform="translate(71 42) rotate(7 59 62)">
-        <Rect x="5" y="8" width="116" height="108" rx="25" fill={themeTint("#6540B0")} opacity={0.14} />
-        <Rect x="0" y="0" width="116" height="108" rx="25" fill="url(#kitBody)" stroke={themeTint("#C8B5EB")} strokeWidth="2" />
-        <Rect x="32" y="-14" width="52" height="29" rx="12" fill="url(#kitEdge)" />
-        <Rect x="43" y="-7" width="30" height="14" rx="7" fill={themeTint("#7F52C8")} />
-        <Path d="M49 28H67V45H84V63H67V80H49V63H32V45H49Z" fill="url(#cross)" />
-        <Path d="M84 72C84 59 94 50 106 50C118 50 127 59 127 72V98H84V72Z" fill={themeTint("#6D40BE")} />
-        <Path d="M101 60H110V70H120V79H110V89H101V79H92V70H101Z" fill={themeTint("#F6F0FF")} />
-      </G>
-
-      <Path d="M32 154C46 137 55 123 64 107" stroke={themeTint("#D1BCEE")} strokeWidth="5" strokeLinecap="round" />
-      <Path d="M207 158C199 137 193 121 180 108" stroke={themeTint("#CAB4EC")} strokeWidth="5" strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function SmallStatusCard({
-  icon,
-  eyebrow,
+/** One question a helper will ask, sitting on the heartbeat line. */
+function PulseRow({
+  title,
+  question,
   value,
-  accent,
-  background,
-  progress,
+  icon,
+  alive,
+  add,
+  hint,
+  onHint,
+  last = false,
+  locked = false,
+  readOnly = false,
+  open,
   onPress,
+  children,
 }: {
-  icon: string;
-  eyebrow: string;
+  title: string;
+  question: string;
   value: string;
-  accent: string;
-  background: string;
-  progress?: number;
+  icon: string;
+  alive: boolean;
+  add: string;
+  hint?: string;
+  onHint?: () => void;
+  last?: boolean;
+  locked?: boolean;
+  readOnly?: boolean;
+  open?: boolean;
   onPress: () => void;
+  children?: React.ReactNode;
 }) {
-  const shownProgress = typeof progress === "number"
-    ? Math.min(100, Math.max(0, Math.round(progress * 100)))
-    : null;
+  const recorded = Boolean(value.trim());
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={eyebrow + ": " + value}
-      accessibilityHint="Open the emergency preparation details"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flex: 1,
-        minHeight: 128,
-        borderRadius: 24,
-        padding: 14,
-        backgroundColor: themeSurface(background),
-        borderWidth: 1,
-        borderColor: themeBorder("#EAE4F2"),
-        gap: 9,
-        opacity: pressed ? 0.75 : 1,
-      })}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-        <View style={{
-          width: 34, height: 34, borderRadius: 17,
-          backgroundColor: themeIconSurface(background),
-          alignItems: "center", justifyContent: "center",
-        }}>
-          <Icon name={icon} size={19} color={themeForeground(accent)} />
-        </View>
-        <Text
-          numberOfLines={2}
-          style={[S.eyebrow, {
-            flex: 1, color: themeForeground(accent),
-            letterSpacing: 0.5, fontSize: 9.5, lineHeight: 13,
-          }]}
+    <View style={{ flexDirection: "row", gap: 14 }}>
+      <View style={{ width: 48, alignItems: "center" }}>
+        <View
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: alive ? themeAction("#74328F") : themeIconSurface("#F4ECFF"),
+            borderWidth: alive ? 0 : 1.5,
+            borderStyle: alive ? "solid" : "dashed",
+            borderColor: themeBorder("#C9B4DA"),
+          }}
         >
-          {eyebrow}
-        </Text>
-        <Icon name="chevron-forward-outline" size={16} color={themeForeground(accent)} />
-      </View>
-      <Text numberOfLines={2} style={{
-        fontFamily: "DMSans_700Bold",
-        fontSize: 17,
-        lineHeight: 23,
-        color: themeForeground("#241B53"),
-      }}>
-        {value}
-      </Text>
-      {shownProgress !== null && (
-        <View style={{
-          height: 6, borderRadius: 4,
-          backgroundColor: themeBackground("#D8D2DF"),
-          overflow: "hidden",
-        }}>
-          <View style={{
-            width: `${shownProgress}%` as `${number}%`,
-            height: 6, borderRadius: 4,
-            backgroundColor: themeForeground(accent),
-          }} />
+          <Icon name={icon} size={22} color={alive ? cardInk : themeForeground("#7D35B5")} />
         </View>
-      )}
-    </Pressable>
-  );
-}
-
-function ContactTile({
-  title,
-  icon,
-  accent,
-  background,
-  dashed,
-  onPress,
-}: {
-  title: string;
-  icon: string;
-  accent: string;
-  background: string;
-  dashed?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flex: 1,
-        minHeight: 128,
-        borderRadius: 22,
-        backgroundColor: themeSurface(background),
-        borderWidth: dashed ? 1.5 : 0,
-        borderStyle: dashed ? "dashed" : "solid",
-        borderColor: dashed ? themeBorder("#B98AE3") : "transparent",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 10,
-        opacity: pressed ? 0.72 : 1,
-      })}
-    >
-      <View
-        style={{
-          width: 50,
-          height: 50,
-          borderRadius: 25,
-          backgroundColor: themeIconSurface(background),
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Icon name={icon} size={24} color={themeForeground(accent)} />
+        {!last && <PulseLine alive={alive} />}
       </View>
-      <Text
-        style={[
-          S.h3,
-          { fontSize: 13, lineHeight: 17, textAlign: "center", color: themeForeground(accent) },
-        ]}
-      >
-        {title}
-      </Text>
-    </Pressable>
+      <View style={{ flex: 1, paddingBottom: last ? 0 : 20 }}>
+        <Pressable
+          accessibilityRole={locked ? undefined : "button"}
+          accessibilityLabel={title + ": " + (recorded ? value : "Not added")}
+          accessibilityState={open === undefined ? undefined : { expanded: open }}
+          disabled={locked}
+          onPress={onPress}
+          style={({ pressed }) => ({
+            minHeight: 48,
+            justifyContent: "center",
+            gap: 2,
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <Text style={[S.body, { lineHeight: 20 }]}>{question}</Text>
+          {recorded ? (
+            <Text style={[S.h3, { fontSize: 18, lineHeight: 25 }]}>{value}</Text>
+          ) : (
+            <Text style={[S.h3, { fontSize: 18, lineHeight: 25, color: locked || readOnly ? C.muted : C.purple }]}>
+              {locked || readOnly ? "Not added" : add}
+            </Text>
+          )}
+        </Pressable>
+        {Boolean(hint) && !locked && !readOnly && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onHint}
+            style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+          >
+            <Text style={[S.h3, { fontSize: 14, color: C.purple }]}>{hint}</Text>
+          </Pressable>
+        )}
+        {children}
+      </View>
+    </View>
   );
 }
 
-function ProfileTile({
+/** A small label and answer inside an opened question. */
+function DetailLine({
   title,
   value,
-  icon,
-  accent,
-  background,
+  locked = false,
+  readOnly = false,
   onPress,
 }: {
   title: string;
   value: string;
-  icon: string;
-  accent: string;
-  background: string;
+  locked?: boolean;
+  readOnly?: boolean;
   onPress: () => void;
 }) {
+  const recorded = Boolean(value.trim());
+  return (
+    <Pressable
+      accessibilityRole={locked ? undefined : "button"}
+      accessibilityLabel={title + ": " + (recorded ? value : "Not added")}
+      disabled={locked}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: 52,
+        paddingVertical: 9,
+        justifyContent: "center",
+        borderTopWidth: 1,
+        borderTopColor: C.line,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <Text style={[S.small, { fontSize: 13 }]}>{title}</Text>
+      <Text style={[S.h3, { fontSize: 15, color: recorded ? C.ink : locked || readOnly ? C.muted : C.purple }]}>
+        {recorded ? value : locked || readOnly ? "Not added" : "Add"}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** A button printed on the purple ID card. */
+function CardButton({
+  title,
+  icon,
+  quiet = false,
+  disabled = false,
+  onPress,
+}: {
+  title: string;
+  icon: string;
+  quiet?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const ink = quiet ? cardInk : artworkColor("#542267");
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        width: "48.5%",
-        minHeight: 104,
-        borderRadius: 22,
-        backgroundColor: themeSurface(background),
-        padding: 14,
+        minHeight: 50,
+        borderRadius: 25,
+        paddingHorizontal: 16,
         flexDirection: "row",
         alignItems: "center",
-        gap: 11,
-        opacity: pressed ? 0.72 : 1,
+        justifyContent: "center",
+        gap: 9,
+        backgroundColor: quiet ? artworkColor("#FFFFFF24") : cardInk,
+        opacity: disabled ? 0.5 : pressed ? 0.75 : 1,
       })}
     >
-      <View
-        style={{
-          width: 48,
-          height: 48,
-          borderRadius: 24,
-          backgroundColor: themeIconSurface(background),
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Icon name={icon} size={23} color={themeForeground(accent)} />
-      </View>
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text style={[S.h3, { fontSize: 13, lineHeight: 17 }]}>{title}</Text>
-        <Text style={[S.small, { color: C.muted }]} numberOfLines={1}>
-          {value || "Not set"}
-        </Text>
-      </View>
-      <Icon name="chevron-forward-outline" size={17} color={themeForeground(accent)} />
+      <Icon name={icon} size={19} color={ink} />
+      <Text style={[S.h3, { fontSize: 15, color: ink }]}>{title}</Text>
     </Pressable>
   );
 }
-
 
 type EmergencyDetailSection =
   | "hospital" | "allergies" | "conditions" | "directive"
-  | "bloodType" | "codeStatus" | "poa" | "language";
+  | "bloodType" | "codeStatus" | "poa" | "language" | "notes";
 
 const emergencyDetailLabels: Record<EmergencyDetailSection, string> = {
   hospital: "Hospital",
@@ -333,6 +270,7 @@ const emergencyDetailLabels: Record<EmergencyDetailSection, string> = {
   codeStatus: "Code status",
   poa: "Healthcare POA",
   language: "Primary language",
+  notes: "Emergency notes",
 };
 
 const emergencyDetailIcons: Record<EmergencyDetailSection, string> = {
@@ -344,6 +282,7 @@ const emergencyDetailIcons: Record<EmergencyDetailSection, string> = {
   codeStatus: "shield-checkmark-outline",
   poa: "person-circle-outline",
   language: "language-outline",
+  notes: "create-outline",
 };
 
 export function EmergencyCenterScreen() {
@@ -381,7 +320,13 @@ export function EmergencyCenterScreen() {
     useState<CreatedEmergencyShareLink | null>(null);
   const [shareMinutes, setShareMinutes] = useState(60);
   const [emergencyGuideOpen, setEmergencyGuideOpen] = useState(false);
-  const [readinessPanel, setReadinessPanel] = useState<"checklist" | "review" | null>(null);
+  const [wishesOpen, setWishesOpen] = useState(false);
+  const [checklistOpen, setChecklistOpen] = useState(false);
+  // The ID card: details on the front, the hospital QR code on the back.
+  const [cardBack, setCardBack] = useState(false);
+  const [turn] = useState(() => new Animated.Value(0));
+  // Why live information is missing. Kept apart from `message` so a later result cannot replace it.
+  const [loadIssue, setLoadIssue] = useState("");
 
   const [localEmergencyNumber, setLocalEmergencyNumber] = useState("");
   const [preferredHospital, setPreferredHospital] = useState("");
@@ -436,6 +381,7 @@ export function EmergencyCenterScreen() {
     setShareLinks([]);
     setCreatedShare(null);
     setMessage("");
+    setLoadIssue("");
 
     if (!recipientId || !accountId || !requestedScope) {
       applyProfile(emptyData());
@@ -448,6 +394,8 @@ export function EmergencyCenterScreen() {
       if (!isCurrent()) return;
       applyProfile(next);
       setLoadedScope(requestedScope);
+      // Show the saved details now. The offline copy and share links can finish afterwards.
+      setLoading(false);
 
       let cacheWarning = "";
       try {
@@ -469,9 +417,7 @@ export function EmergencyCenterScreen() {
         }
       }
       if (isCurrent()) {
-        setMessage(cacheWarning || (Platform.OS === "web"
-          ? "For privacy, browser emergency snapshots are not saved offline. Use the installed mobile app for encrypted offline access."
-          : ""));
+        if (cacheWarning) setMessage(cacheWarning);
       }
     } catch (error) {
       if (!isCurrent()) return;
@@ -485,7 +431,7 @@ export function EmergencyCenterScreen() {
       setOfflineScope(cached ? requestedScope : null);
       setOfflineReady(Boolean(cached));
       setShareLinks([]);
-      setMessage(
+      setLoadIssue(
         accessDenied
           ? "Access to this emergency care profile could not be verified. No cached medical information is shown."
           : cached
@@ -505,7 +451,9 @@ export function EmergencyCenterScreen() {
   useEffect(() => {
     // Close previously opened care-profile guidance when the account/profile changes.
     setEmergencyGuideOpen(false);
-    setReadinessPanel(null);
+    setWishesOpen(false);
+    setChecklistOpen(false);
+    setCardBack(false);
   }, [activeScope]);
 
   useEffect(() => {
@@ -543,13 +491,12 @@ export function EmergencyCenterScreen() {
   );
 
   function openPreparednessItem(key: EmergencyPreparednessItem["key"]) {
-    setReadinessPanel(null);
     switch (key) {
       case "emergency_number": openProfileDetail("hospital"); break;
-      case "primary_contact": n.navigate("CareContacts"); break;
+      case "primary_contact": if (!readOnly) n.navigate("CareContacts"); break;
       case "allergies": openProfileDetail("allergies"); break;
       case "conditions": openProfileDetail("conditions"); break;
-      case "medication_review": n.navigate("Medications"); break;
+      case "medication_review": if (readOnly) n.navigate("PatientMedications"); else n.navigate("Medications"); break;
       case "key_documents": n.navigate("CareDocuments"); break;
     }
   }
@@ -562,6 +509,52 @@ export function EmergencyCenterScreen() {
       offlineSummary?.careRecipientId === careRecipientId ? offlineSummary : null;
   }, [activeScope, loadedScope, offlineScope, careRecipientId, data, offlineSummary]);
   const showingOfflineSnapshot = !data.profile && criticalSummary !== null;
+  const live = loadedScope === activeScope && Boolean(activeScope);
+  // What the page lists: live records, or the encrypted snapshot when offline. Never blank fields
+  // for information that simply failed to load.
+  const shown = useMemo(
+    () => criticalSummary ??
+      (live && careRecipientId ? buildEmergencyOfflineSummary(careRecipientId, data) : null),
+    [criticalSummary, live, careRecipientId, data],
+  );
+  const ready = (key: EmergencyPreparednessItem["key"]) =>
+    preparednessItems.some((item) => item.key === key && item.complete);
+  const medicationCount = live ? data.medications.length : shown?.medications.length ?? 0;
+  const medicationText = shown ? [
+    ...shown.medications.slice(0, 4).map((medication) => [
+      medication.name, medication.dose, medication.route, medication.isPrn ? "PRN" : "",
+    ].filter(Boolean).join(" · ")),
+    medicationCount > 4 ? `+ ${medicationCount - 4} more` : "",
+  ].filter(Boolean).join("\n") : "";
+  const codeStatusText = shown && shown.codeStatus !== "unknown"
+    ? emergencyCodeStatusLabel(shown.codeStatus) : "";
+  const poaText = shown && shown.poaStatus !== "unknown"
+    ? [emergencyPoaStatusLabel(shown.poaStatus), shown.poaName, shown.poaPhone]
+        .filter(Boolean).join("\n") : "";
+  // Closed, this row still says what has been decided.
+  const wishesText = [
+    codeStatusText,
+    poaText && shown && emergencyPoaStatusLabel(shown.poaStatus),
+    shown?.advanceDirectiveLocation && "Advance directive recorded",
+  ].filter(Boolean).join("\n");
+
+  function turnCard() {
+    if (reducedMotion) {
+      setCardBack((back) => !back);
+      return;
+    }
+    const useNativeDriver = Platform.OS !== "web";
+    Animated.timing(turn, { toValue: 1, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver })
+      .start(({ finished }) => {
+        // A second tap restarts the turn, so only the turn that finishes changes the face.
+        if (!finished) return;
+        // Edge-on, so the face can change unseen.
+        setCardBack((back) => !back);
+        turn.setValue(-1);
+        Animated.timing(turn, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver })
+          .start();
+      });
+  }
 
   async function createShare() {
     if (!careRecipientId || readOnly || busy || !activeScope || !data.profile) return;
@@ -797,7 +790,10 @@ export function EmergencyCenterScreen() {
   }
 
   return (
-    <Page>
+    <Page
+      notice={activeDetail === null ? message : ""}
+      onDismissNotice={() => setMessage("")}
+    >
 
       <EmergencyGuidanceModal
         visible={emergencyGuideOpen}
@@ -897,6 +893,8 @@ export function EmergencyCenterScreen() {
                   )}
                   {activeDetail === "language" &&
                     detailField("Primary language", primaryLanguage, setPrimaryLanguage)}
+                  {activeDetail === "notes" &&
+                    detailField("Emergency notes", emergencyNotes, setEmergencyNotes, true)}
                 </Card>
 
                 {confirmDiscardDetail && (
@@ -972,7 +970,7 @@ export function EmergencyCenterScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Emergency information help"
-          onPress={() => n.navigate("Resources")}
+          onPress={() => readOnly ? setEmergencyGuideOpen(true) : n.navigate("Resources")}
           style={({ pressed }) => ({
             width: 48,
             height: 48,
@@ -987,117 +985,241 @@ export function EmergencyCenterScreen() {
         </Pressable>
       </View>
 
-      <View
-        style={{
-          minHeight: 300,
-          borderRadius: 30,
-          overflow: "hidden",
-          padding: 22,
-          paddingRight: 155,
-          justifyContent: "center",
-          borderWidth: 1,
-          borderColor: themeBorder("#ECE4F8"),
-          shadowColor: themeShadow("#5B3470"),
-          shadowOpacity: 0.06,
-          shadowRadius: 22,
-          shadowOffset: { width: 0, height: 10 },
-          elevation: 3,
-        }}
-      >
-        <Svg
-          width="100%"
-          height="100%"
-          viewBox="0 0 420 300"
-          preserveAspectRatio="none"
-          style={{ position: "absolute", inset: 0 }}
-          accessibilityElementsHidden
-        >
-          <Defs>
-            <LinearGradient id="emergencyHeroBg" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={themeTint("#FBF8FF")} />
-              <Stop offset="0.55" stopColor={themeTint("#F3ECFF")} />
-              <Stop offset="1" stopColor={themeTint("#EADFFF")} />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="420" height="300" rx="30" fill="url(#emergencyHeroBg)" />
-          <Circle cx="374" cy="54" r="85" fill={themeTint("#FFFFFF")} opacity={0.42} />
-          <Circle cx="390" cy="238" r="96" fill={themeTint("#DCCAF9")} opacity={0.42} />
-        </Svg>
-
-        <View style={{ gap: 12 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
-            <View
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 13,
-                backgroundColor: themeBackground("#E7D6FF"),
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="shield-checkmark-outline" size={22} color={themeForeground("#7B3ACA")} />
-            </View>
-            <Text
-              style={[
-                S.eyebrow,
-                { color: themeForeground("#7432AF"), letterSpacing: 1.8, fontSize: 10.5 },
-              ]}
-            >
-              EMERGENCY INFORMATION
-            </Text>
-          </View>
-
-          <Text
+      {(loading || shown) && (
+        <View style={{ alignItems: "center", marginTop: -14 }}>
+          <LanyardArt />
+          <Animated.View
             style={{
-              fontFamily: "DMSans_700Bold",
-              fontSize: 39,
-              lineHeight: 43,
-              letterSpacing: -1.15,
-              color: themeForeground("#17143D"),
-              maxWidth: 265,
+              width: "100%",
+              marginTop: -14,
+              zIndex: -1,
+              transform: [
+                { perspective: 1100 },
+                { rotateY: turn.interpolate({ inputRange: [-1, 1], outputRange: ["-90deg", "90deg"] }) },
+              ],
+              borderRadius: 30,
+              shadowColor: themeShadow("#4A1D63"),
+              shadowOpacity: 0.28,
+              shadowRadius: 24,
+              shadowOffset: { width: 0, height: 14 },
+              elevation: 8,
             }}
           >
-            Be prepared{"\n"}when{" "}
-            <Text style={{ color: themeForeground("#8C3ED1") }}>it matters.</Text>
-          </Text>
+            <View style={{ borderRadius: 30, overflow: "hidden", minHeight: 344,
+              backgroundColor: artworkColor("#74328F") }}>
+              <IdCardBackground />
+              <View style={{ width: 58, height: 10, borderRadius: 5, marginTop: 14,
+                alignSelf: "center", backgroundColor: artworkColor("#2B0E3B") }} />
 
-          <View style={{ flexDirection: "row", gap: 9, marginTop: 4 }}>
-            {[
-              ["pulse-outline", "#E83C64", "#FFE5EC"],
-              ["business-outline", "#2784D8", "#E6F5FF"],
-              ["call-outline", "#7438C4", "#EFE6FF"],
-            ].map(([icon, color, bg]) => (
-              <View
-                key={icon}
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 24,
-                  backgroundColor: themeIconSurface(bg),
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Icon name={icon} size={22} color={themeForeground(color)} />
-              </View>
-            ))}
-          </View>
-        </View>
+              {loading || !shown ? (
+                <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>
+                  <ActivityIndicator color={cardInk} />
+                  <Text style={[S.body, { color: cardInk }]}>Loading emergency information…</Text>
+                </View>
+              ) : cardBack && live && !readOnly ? (
+                <View style={{ padding: 20, gap: 14 }}>
+                  <View style={S.between}>
+                    <Text accessibilityRole="header" style={[S.h2, { flex: 1, color: cardInk }]}>
+                      For hospital staff
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Turn card to the front"
+                      onPress={turnCard}
+                      style={({ pressed }) => ({
+                        width: 44, height: 44, borderRadius: 22,
+                        alignItems: "center", justifyContent: "center",
+                        backgroundColor: artworkColor("#FFFFFF24"),
+                        opacity: pressed ? 0.7 : 1,
+                      })}
+                    >
+                      <Icon name="sync-outline" size={21} color={cardInk} />
+                    </Pressable>
+                  </View>
 
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            right: 0,
-            top: 40,
-            width: 210,
-            height: 192,
-          }}
-        >
-          <EmergencyHeroArt />
+                  {createdShare && createdShare.careRecipientId === careRecipientId ? (
+                    <>
+                      <View
+                        accessibilityLabel="Emergency QR code for the temporary read-only emergency summary"
+                        style={{
+                          alignItems: "center", gap: 6, paddingTop: 14, paddingBottom: 16,
+                          borderRadius: 24, backgroundColor: cardInk,
+                        }}
+                      >
+                        {/* Always dark on white: many scanners cannot read an inverted code. */}
+                        <QRCode
+                          value={createdShare.shareUrl}
+                          size={216}
+                          color="#1E1730"
+                          backgroundColor="#FFFFFF"
+                          quietZone={12}
+                        />
+                        <Text style={[S.h3, { color: artworkColor("#18163C") }]}>Scan at ER or triage</Text>
+                        <Text style={[S.small, { fontSize: 13, color: artworkColor("#5F5B73") }]}>
+                          Works until {new Date(createdShare.expiresAt).toLocaleString()}
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: "row", gap: 10 }}>
+                        <View style={{ flex: 1 }}>
+                          <CardButton title="Open link" icon="open-outline" quiet disabled={busy}
+                            onPress={() => void Linking.openURL(createdShare.shareUrl)} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <CardButton title="Revoke" icon="close-outline" quiet disabled={busy}
+                            onPress={() => void revokeShare(createdShare.id)} />
+                        </View>
+                      </View>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={[S.body, { color: cardSoft }]}>
+                        {data.profile
+                          ? "Make a QR code that opens this person's emergency summary. It stops working by itself. Care Vault files are not included."
+                          : "Add emergency information first, then you can make a QR code here."}
+                      </Text>
+                      {data.profile && (
+                        <>
+                          <Text style={[S.h3, { color: cardInk }]}>How long should it work?</Text>
+                          <View style={{ flexDirection: "row", gap: 6 }}>
+                            {([[15, "15 min"], [60, "1 hour"], [240, "4 hours"], [1440, "24 hours"]] as const)
+                              .map(([minutes, label]) => {
+                                const picked = shareMinutes === minutes;
+                                return (
+                                  <Pressable
+                                    key={minutes}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: picked }}
+                                    disabled={busy}
+                                    onPress={() => setShareMinutes(minutes)}
+                                    style={{
+                                      flex: 1, minHeight: 44, borderRadius: 22, paddingHorizontal: 2,
+                                      alignItems: "center", justifyContent: "center",
+                                      backgroundColor: picked ? cardInk : artworkColor("#FFFFFF1F"),
+                                    }}
+                                  >
+                                    <Text numberOfLines={1} style={[S.h3, { fontSize: 14,
+                                      color: picked ? artworkColor("#542267") : cardInk }]}>
+                                      {label}
+                                    </Text>
+                                  </Pressable>
+                                );
+                              })}
+                          </View>
+                          <CardButton title={busy ? "Working…" : "Make QR code"} icon="qr-code-outline"
+                            disabled={busy} onPress={() => void createShare()} />
+                        </>
+                      )}
+                    </>
+                  )}
+
+                  {shareLinks.filter((share) => share.id !== createdShare?.id).map((share) => (
+                    <View key={share.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <Text style={[S.small, { flex: 1, fontSize: 13, color: cardSoft }]}>
+                        Active until {new Date(share.expiresAt).toLocaleString()}. Opened {share.accessCount}{" "}
+                        {share.accessCount === 1 ? "time" : "times"}.
+                      </Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Revoke temporary emergency link"
+                        disabled={busy}
+                        onPress={() => void revokeShare(share.id)}
+                        style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 8,
+                          justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+                      >
+                        <Text style={[S.h3, { fontSize: 14, color: cardInk }]}>Revoke</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <View style={{ flex: 1, justifyContent: "space-between" }}>
+                  <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 16 }}>
+                    <View style={{ gap: 2 }}>
+                      <View style={S.between}>
+                        <Text style={[S.eyebrow, { color: cardSoft }]}>Emergency ID</Text>
+                        {live && (
+                          <View style={{
+                            borderWidth: 1.5, borderColor: cardSoft, borderRadius: 8,
+                            paddingHorizontal: 8, paddingVertical: 3, transform: [{ rotate: "4deg" }],
+                          }}>
+                            <Text style={[S.h3, { fontSize: 12, lineHeight: 16, color: cardSoft }]}>
+                              {emergencyReviewLabel(data.profile?.lastReviewedAt)}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text accessibilityRole="header" numberOfLines={2}
+                        style={[S.title, { color: cardInk }]}>
+                        {shown.recipientName}
+                      </Text>
+                    </View>
+
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+                      <Pressable
+                        accessibilityRole={live ? "button" : undefined}
+                        accessibilityLabel={"Blood type: " + (shown.bloodType || "Not added")}
+                        disabled={!live}
+                        onPress={() => openProfileDetail("bloodType")}
+                        style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+                      >
+                        <BloodDrop value={shown.bloodType} />
+                      </Pressable>
+                      <View style={{ flex: 1, gap: 6 }}>
+                        <Text style={[S.h3, { color: cardInk }]}>
+                          {shown.bloodType ? "Blood type " + shown.bloodType : "Blood type not added"}
+                        </Text>
+                        {Boolean(codeStatusText) && (
+                          <Text style={[S.h3, { color: cardInk }]}>Code status: {codeStatusText}</Text>
+                        )}
+                        <Pressable
+                          accessibilityRole={live ? "button" : undefined}
+                          accessibilityLabel={"Primary language: " + (shown.primaryLanguage || "Not added")}
+                          disabled={!live}
+                          hitSlop={11}
+                          onPress={() => openProfileDetail("language")}
+                          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+                        >
+                          <Text style={[S.body, { color: cardSoft }]}>
+                            {shown.primaryLanguage ? "Speaks " + shown.primaryLanguage : "Language not added"}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View style={{ paddingTop: 16 }}>
+                    <Pressable
+                      accessibilityRole={live ? "button" : undefined}
+                      accessibilityLabel={"Allergies: " + (shown.allergies || "Not added")}
+                      disabled={!live}
+                      onPress={() => openProfileDetail("allergies")}
+                      style={({ pressed }) => ({
+                        minHeight: 58, paddingHorizontal: 20, paddingVertical: 10,
+                        flexDirection: "row", alignItems: "center", gap: 12,
+                        backgroundColor: artworkColor(shown.allergies ? "#C8284C" : "#FFFFFF1F"),
+                        opacity: pressed ? 0.8 : 1,
+                      })}
+                    >
+                      <Icon name="warning-outline" size={23} color={cardInk} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[S.small, { fontSize: 13, color: cardInk }]}>Allergies</Text>
+                        <Text style={[S.h3, { fontSize: 17, color: cardInk }]}>
+                          {shown.allergies || (readOnly || !live ? "Not added" : "Add allergies")}
+                        </Text>
+                      </View>
+                    </Pressable>
+                    {live && !readOnly && (
+                      <View style={{ padding: 16 }}>
+                        <CardButton title="Turn over for QR code" icon="sync-outline" onPress={turnCard} />
+                      </View>
+                    )}
+                  </View>
+                </View>
+              )}
+            </View>
+          </Animated.View>
         </View>
-      </View>
+      )}
 
       <Pressable
         accessibilityRole="button"
@@ -1105,514 +1227,50 @@ export function EmergencyCenterScreen() {
         accessibilityHint="Open emergency warning-sign guidance. EnVizion does not automatically notify responders."
         onPress={() => setEmergencyGuideOpen(true)}
         style={({ pressed }) => ({
-          minHeight: 110,
-          borderRadius: 26,
-          borderWidth: 1,
-          borderColor: themeBorder("#F3CBD3"),
-          backgroundColor: themeBackground("#FFF0F3"),
+          minHeight: 72,
+          borderRadius: 36,
+          backgroundColor: artworkColor("#C8284C"),
           flexDirection: "row",
           alignItems: "center",
-          paddingHorizontal: 18,
-          gap: 15,
-          opacity: pressed ? 0.74 : 1,
+          paddingLeft: 10,
+          paddingRight: 20,
+          gap: 14,
+          opacity: pressed ? 0.8 : 1,
         })}
       >
         <View
           style={{
-            width: 56,
-            height: 56,
-            borderRadius: 28,
-            backgroundColor: themeBackground("#E93D62"),
+            width: 52,
+            height: 52,
+            borderRadius: 26,
+            backgroundColor: cardInk,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Text
-            style={{
-              fontFamily: "DMSans_700Bold",
-              fontSize: 27,
-              lineHeight: 30,
-              color: C.white,
-            }}
-          >
-            !
-          </Text>
+          <Icon name="call" size={24} color={artworkColor("#C8284C")} />
         </View>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text
-            style={{
-              fontFamily: "DMSans_700Bold",
-              fontSize: 17,
-              lineHeight: 22,
-              color: themeForeground("#C8284C"),
-            }}
-          >
-            Emergency alert
-          </Text>
-          <Text
-            style={{
-              fontFamily: "DMSans_400Regular",
-              fontSize: 14,
-              lineHeight: 19,
-              color: themeForeground("#B64E64"),
-            }}
-          >
-            Know what to do
-          </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[S.h3, { fontSize: 18, lineHeight: 24, color: cardInk }]}>Emergency alert</Text>
+          <Text style={[S.body, { lineHeight: 20, color: cardInk }]}>Know what to do right now</Text>
         </View>
-        <Icon name="chevron-forward-outline" size={23} color={themeForeground("#D63A56")} />
+        <Icon name="chevron-forward-outline" size={21} color={cardInk} />
       </Pressable>
 
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <SmallStatusCard
-          icon="document-text-outline"
-          eyebrow="PREPAREDNESS"
-          value={loading ? "Checking…" : showingOfflineSnapshot
-            ? "Offline snapshot" : completeness.completed + "/" + completeness.total}
-          accent="#7B3ACA"
-          background="#F7F1FF"
-          progress={!loading && !showingOfflineSnapshot
-            ? completeness.completed / completeness.total : undefined}
-          onPress={() => setReadinessPanel(
-            readinessPanel === "checklist" ? null : "checklist")}
-        />
-        <SmallStatusCard
-          icon="time-outline"
-          eyebrow="LAST REVIEW"
-          value={loading ? "Checking…" : showingOfflineSnapshot
-            ? "Verify when online" : emergencyReviewLabel(data.profile?.lastReviewedAt)}
-          accent="#3265E8"
-          background="#F2F6FF"
-          onPress={() => setReadinessPanel(
-            readinessPanel === "review" ? null : "review")}
-        />
-      </View>
-
-      {readinessPanel === "checklist" && (
-        <Card style={{
-          borderRadius: 25, gap: 12,
-          backgroundColor: themeBackground("#F9F5FD"),
-        }}>
-          <Text accessibilityRole="header" style={[S.h2, { fontSize: 18 }]}>
-            Emergency preparedness · 6 essentials
-          </Text>
-          <Txt style={S.small}>
-            Only information actually saved for this care profile is counted.
-            "Not recorded" does not mean the person has no medical needs.
-          </Txt>
-          {loading || showingOfflineSnapshot ? (
-            <Txt>Connect and refresh to check current preparedness.</Txt>
-          ) : preparednessItems.map((item) => (
-            <Pressable key={item.key} accessibilityRole="button"
-              accessibilityLabel={item.label + (item.complete ? ", recorded" : ", not recorded")}
-              accessibilityHint="Open the related care information"
-              onPress={() => openPreparednessItem(item.key)}
-              style={({ pressed }) => ({
-                flexDirection: "row", alignItems: "center", gap: 11,
-                minHeight: 49, borderRadius: 15, padding: 9,
-                backgroundColor: themeBackground("#FFFFFF"),
-                opacity: pressed ? 0.7 : 1,
-              })}>
-              <Icon name={item.complete ? "checkmark-circle-outline" : "ellipse-outline"}
-                size={21} color={themeForeground(item.complete ? "#27845D" : "#8847AD")}/>
-              <Text style={[S.body, { flex: 1 }]}>{item.label}</Text>
-              <Icon name="chevron-forward-outline" size={17} color={themeForeground("#7438B2")}/>
-            </Pressable>
-          ))}
-        </Card>
-      )}
-
-      {readinessPanel === "review" && (
-        <Card style={{ borderRadius: 25, gap: 10,
-          backgroundColor: themeBackground("#F4F7FF") }}>
-          <Text accessibilityRole="header" style={[S.h2, { fontSize: 18 }]}>
-            Review the saved emergency profile
-          </Text>
-          <Txt>
-            {emergencyReviewLabel(data.profile?.lastReviewedAt)}
-          </Txt>
-          <Txt style={S.small}>
-            Check contacts, medicines, allergies, care directives and other
-            recorded details below. An authorized caregiver can then select
-            "Confirm information reviewed". A review is not clinical certification.
-          </Txt>
-          {readOnly && <Txt style={S.small}>
-            Ask an authorized caregiver to review or correct this information.
-          </Txt>}
-        </Card>
-      )}
-
-      {criticalSummary && (
-        <Card
-          style={{
-            borderRadius: 28,
-            backgroundColor: themeBackground("#21162D"),
-            borderWidth: 0,
-            gap: 14,
-          }}
-        >
-          <View style={S.between}>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={[S.eyebrow, { color: themeForeground("#D8BFE3") }]}>
-                ONE-TAP EMERGENCY SUMMARY
-              </Text>
-              <Text style={[S.h2, { color: C.white, fontSize: 22 }]}>
-                {criticalSummary.recipientName}
-              </Text>
-              <Txt style={{ color: themeForeground("#E6DCE9") }}>
-                {data.profile
-                  ? "Live care information"
-                  : "Offline cached emergency snapshot"}
-              </Txt>
-            </View>
-            <View
-              style={{
-                width: 54,
-                height: 54,
-                borderRadius: 18,
-                backgroundColor: themeBackground("#FFFFFF14"),
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="medical-outline" size={28} color={themeForeground("#F4D9FF")} />
-            </View>
-          </View>
-
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {[
-              ["Blood type", criticalSummary.bloodType || "Not set"],
-              ["Allergies", criticalSummary.allergies || "Not set"],
-              [
-                "Code status",
-                emergencyCodeStatusLabel(criticalSummary.codeStatus),
-              ],
-              [
-                "Healthcare POA",
-                emergencyPoaStatusLabel(criticalSummary.poaStatus),
-              ],
-            ].map(([label, value]) => (
-              <View
-                key={label}
-                style={{
-                  width: "48%",
-                  minHeight: 76,
-                  borderRadius: 17,
-                  backgroundColor: themeBackground("#FFFFFF0F"),
-                  padding: 12,
-                  gap: 4,
-                }}
-              >
-                <Text style={[S.eyebrow, { color: themeForeground("#CBBAD1"), fontSize: 9 }]}>
-                  {label}
-                </Text>
-                <Text
-                  style={[
-                    S.h3,
-                    { color: C.white, fontSize: 13, lineHeight: 18 },
-                  ]}
-                  numberOfLines={3}
-                >
-                  {value}
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          <View style={{ gap: 5 }}>
-            <Text style={[S.h3, { color: C.white }]}>
-              Active medications · {criticalSummary.medications.length}
-            </Text>
-            {criticalSummary.medications.slice(0, 4).map((medication, index) => (
-              <Txt
-                key={`${medication.name}-${index}`}
-                style={{ color: themeForeground("#E5D9E8") }}
-              >
-                •{" "}
-                {[
-                  medication.name,
-                  medication.dose,
-                  medication.route,
-                  medication.isPrn ? "PRN" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </Txt>
-            ))}
-            {criticalSummary.medications.length > 4 && (
-              <Txt style={{ color: themeForeground("#CBBAD1") }}>
-                + {criticalSummary.medications.length - 4} more medication
-                {criticalSummary.medications.length - 4 === 1 ? "" : "s"}
-              </Txt>
-            )}
-          </View>
-
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Button
-                title="One-page PDF"
-                icon="document-text-outline"
-                secondary
-                disabled={busy}
-                onPress={() => void exportOnePageSummary()}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Button
-                title="Care Vault"
-                icon="lock-closed-outline"
-                secondary
-                disabled={busy}
-                onPress={() => n.navigate("CareDocuments")}
-              />
-            </View>
-          </View>
-
-          <Txt style={{ color: themeForeground("#BFAFC4"), fontSize: 10.5 }}>
-            {showingOfflineSnapshot
-              ? "Encrypted device snapshot from "
-              : offlineReady && Platform.OS !== "web"
-                ? "Encrypted offline snapshot saved "
-                : "Emergency summary generated "}
-            {new Date(criticalSummary.cachedAt).toLocaleString()}.
-            {showingOfflineSnapshot ? " Verify all details before relying on them." : ""}
-          </Txt>
-        </Card>
-      )}
-
-      {Boolean(message) && (
-        <Card style={{ borderRadius: 22 }}>
-          <Text accessibilityRole="alert" style={S.body}>
-            {message}
-          </Text>
-        </Card>
-      )}
-
-      {loading ? (
+      {Boolean(loadIssue) && (
         <Card style={{ borderRadius: 24 }}>
-          <ActivityIndicator color={C.purple} />
-          <Txt>Loading emergency information…</Txt>
+          <Text accessibilityRole="alert" style={[S.body, { color: C.ink }]}>
+            {loadIssue}
+          </Text>
+          <Button title="Try again" icon="refresh-outline" secondary
+            disabled={loading} onPress={() => void refresh()} />
         </Card>
-      ) : (
+      )}
+
+      {!loading && shown && (
         <>
-          <View style={S.between}>
-            <Text
-              accessibilityRole="header"
-              style={{
-                fontFamily: "DMSans_700Bold",
-                fontSize: 25,
-                lineHeight: 31,
-                color: C.ink,
-              }}
-            >
-              Emergency contacts
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => n.navigate("CareContacts")}
-              style={({ pressed }) => ({
-                minHeight: 46,
-                borderRadius: 23,
-                borderWidth: 1.5,
-                borderColor: themeBorder("#B36CE2"),
-                paddingHorizontal: 16,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 7,
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <Icon name="add-outline" size={18} color={themeForeground("#823CB9")} />
-              <Text style={[S.h3, { fontSize: 12.5, color: themeForeground("#823CB9") }]}>Add contact</Text>
-            </Pressable>
-          </View>
-
-          <View style={{ flexDirection: "row", gap: 9 }}>
-            <ContactTile
-              title={data.recipient.emergencyContactName || "Add primary contact"}
-              icon="add-outline"
-              accent="#7D35B5"
-              background="#FCFAFF"
-              dashed
-              onPress={() => n.navigate("CareContacts")}
-            />
-            <ContactTile
-              title="Care team"
-              icon="people-outline"
-              accent="#7D35B5"
-              background="#F4ECFF"
-              onPress={() => n.navigate("CareContacts")}
-            />
-            <ContactTile
-              title="Family"
-              icon="people-circle-outline"
-              accent="#238ED0"
-              background="#EEF7FF"
-              onPress={() => n.navigate("CareContacts")}
-            />
-          </View>
-
-          <View style={{ gap: 7 }}>
-            <Text
-              accessibilityRole="header"
-              style={{
-                fontFamily: "DMSans_700Bold",
-                fontSize: 25,
-                lineHeight: 31,
-                color: C.ink,
-              }}
-            >
-              Medication & transition
-            </Text>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => n.navigate("Medications")}
-              style={({ pressed }) => ({
-                minHeight: 110,
-                borderRadius: 24,
-                borderWidth: 1,
-                borderColor: themeBorder("#E9E3EF"),
-                backgroundColor: themeBackground(C.white),
-                paddingHorizontal: 16,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 14,
-                opacity: pressed ? 0.74 : 1,
-              })}
-            >
-              <View
-                style={{
-                  width: 54,
-                  height: 54,
-                  borderRadius: 27,
-                  backgroundColor: themeBackground("#FFE7EE"),
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Icon name="medical-outline" size={25} color={themeForeground("#E34168")} />
-              </View>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={S.h3}>Medication list</Text>
-                <Txt style={S.small}>
-                  {data.medications.length} active
-                </Txt>
-              </View>
-              <Icon name="chevron-forward-outline" size={19} color={themeForeground("#7D35B5")} />
-            </Pressable>
-          </View>
-
-          <View style={{ gap: 12 }}>
-            <View style={S.between}>
-              <Text
-                accessibilityRole="header"
-                style={{
-                  fontFamily: "DMSans_700Bold",
-                  fontSize: 25,
-                  lineHeight: 31,
-                  color: C.ink,
-                }}
-              >
-                Emergency profile
-              </Text>
-
-              {!readOnly && (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setEditing(true)}
-                  style={({ pressed }) => ({
-                    minHeight: 44,
-                    borderRadius: 22,
-                    borderWidth: 1.5,
-                    borderColor: themeBorder("#AE69DE"),
-                    paddingHorizontal: 15,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 7,
-                    opacity: pressed ? 0.7 : 1,
-                  })}
-                >
-                  <Icon name="create-outline" size={17} color={themeForeground("#7D35B5")} />
-                  <Text style={[S.h3, { fontSize: 12.5, color: themeForeground("#7D35B5") }]}>Edit</Text>
-                </Pressable>
-              )}
-            </View>
-
-            {!editing ? (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-                <ProfileTile
-                  title="Hospital"
-                  value={data.profile?.preferredHospital || ""}
-                  icon="business-outline"
-                  accent="#2C8FD6"
-                  background="#EEF7FF"
-                  onPress={() => openProfileDetail("hospital")}
-                />
-                <ProfileTile
-                  title="Allergies"
-                  value={data.profile?.allergies || ""}
-                  icon="medical-outline"
-                  accent="#E34168"
-                  background="#FFF0F4"
-                  onPress={() => openProfileDetail("allergies")}
-                />
-                <ProfileTile
-                  title="Conditions"
-                  value={data.profile?.importantConditions || ""}
-                  icon="heart-outline"
-                  accent="#1E9D79"
-                  background="#EEF9F5"
-                  onPress={() => openProfileDetail("conditions")}
-                />
-                <ProfileTile
-                  title="Advance directive"
-                  value={data.profile?.advanceDirectiveLocation || ""}
-                  icon="document-text-outline"
-                  accent="#A05A4E"
-                  background="#FFF5F0"
-                  onPress={() => openProfileDetail("directive")}
-                />
-                <ProfileTile
-                  title="Blood type"
-                  value={data.profile?.bloodType || ""}
-                  icon="water-outline"
-                  accent="#C43C57"
-                  background="#FFF0F3"
-                  onPress={() => openProfileDetail("bloodType")}
-                />
-                <ProfileTile
-                  title="Code status"
-                  value={emergencyCodeStatusLabel(
-                    data.profile?.codeStatus || "unknown",
-                  )}
-                  icon="shield-checkmark-outline"
-                  accent="#6B4BBE"
-                  background="#F3EFFF"
-                  onPress={() => openProfileDetail("codeStatus")}
-                />
-                <ProfileTile
-                  title="Healthcare POA"
-                  value={emergencyPoaStatusLabel(
-                    data.profile?.poaStatus || "unknown",
-                  )}
-                  icon="person-circle-outline"
-                  accent="#21806B"
-                  background="#EDF8F4"
-                  onPress={() => openProfileDetail("poa")}
-                />
-                <ProfileTile
-                  title="Primary language"
-                  value={data.profile?.primaryLanguage || ""}
-                  icon="language-outline"
-                  accent="#2C79B8"
-                  background="#EEF7FF"
-                  onPress={() => openProfileDetail("language")}
-                />
-              </View>
-            ) : (
+          {editing ? (
+            <ScrollIntoView>
               <Card style={{ borderRadius: 26, gap: 14 }}>
                 <Field
                   label="Local emergency number"
@@ -1770,316 +1428,227 @@ export function EmergencyCenterScreen() {
                   }}
                 />
               </Card>
-            )}
-          </View>
-
-          {!readOnly && !editing && (
-            <Button
-              title={busy ? "Saving review…" : "Confirm information reviewed"}
-              icon="checkmark-done-outline"
-              disabled={busy}
-              secondary
-              onPress={() => void save(true)}
-            />
-          )}
-
-          <Section title="Temporary emergency sharing" />
-          <Card
-            style={{
-              borderRadius: 26,
-              backgroundColor: themeBackground("#F8F3FB"),
-              borderColor: themeBorder("#E7DCEE"),
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <View
-                style={{
-                  width: 50,
-                  height: 50,
-                  borderRadius: 17,
-                  backgroundColor: themeBackground("#E9DDF1"),
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Icon name="link-outline" size={25} color={C.purple} />
-              </View>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={S.h3}>Secure ER / triage link</Text>
-                <Txt style={S.small}>
-                  Create a temporary read-only page with the critical emergency
-                  summary. The link expires automatically and can be revoked early.
-                </Txt>
-              </View>
-            </View>
-
-            {!readOnly && (
-              <>
-                <Text style={S.h3}>Link lifetime</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                  {[
-                    [15, "15 min"],
-                    [60, "1 hour"],
-                    [240, "4 hours"],
-                    [1440, "24 hours"],
-                  ].map(([minutes, label]) => (
-                    <Pressable
-                      key={String(minutes)}
-                      accessibilityRole="radio"
-                      accessibilityState={{
-                        selected: shareMinutes === Number(minutes),
-                      }}
-                      disabled={busy}
-                      onPress={() => setShareMinutes(Number(minutes))}
-                      style={[
-                        S.pill,
-                        {
-                          minHeight: 42,
-                          paddingHorizontal: 13,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          backgroundColor:
-                            shareMinutes === Number(minutes)
-                              ? themeAction(C.purple)
-                              : themeSurface(C.white),
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          S.small,
-                          {
-                            color:
-                              shareMinutes === Number(minutes)
-                                ? C.white
-                                : C.deep,
-                            fontFamily: "DMSans_600SemiBold",
-                          },
-                        ]}
-                      >
-                        {label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-
-                <Button
-                  title={busy ? "Working…" : "Create temporary emergency link"}
-                  icon="link-outline"
-                  disabled={busy || !data.profile}
-                  onPress={() => void createShare()}
-                />
-              </>
-            )}
-
-            {createdShare && createdShare.careRecipientId === careRecipientId && (
-              <Card style={{ backgroundColor: themeBackground("#EEF7F3") }}>
-                <View style={S.between}>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={S.h3}>Temporary link ready</Text>
-                    <Txt style={S.small}>
-                      Expires {new Date(createdShare.expiresAt).toLocaleString()}
-                    </Txt>
-                  </View>
-                  <Icon name="shield-checkmark-outline" color={C.green} />
-                </View>
-
-                <View
-                  accessibilityLabel="Emergency QR code for the temporary read-only emergency summary"
-                  style={{
-                    borderRadius: 22,
-                    backgroundColor: themeBackground(C.white),
-                    padding: 18,
-                    alignItems: "center",
-                    gap: 10,
-                  }}
-                >
-                  <View
-                    style={{
-                      padding: 12,
-                      borderRadius: 18,
-                      backgroundColor: themeBackground(C.white),
-                    }}
-                  >
-                    <QRCode
-                      value={createdShare.shareUrl}
-                      size={204}
-                      color={themeForeground("#1E1730")}
-                      backgroundColor={themeBackground("#FFFFFF")}
-                    />
-                  </View>
-                  <Text style={S.h3}>Scan at ER or triage</Text>
-                  <Txt style={[S.small, { textAlign: "center" }]}>
-                    This QR opens the same temporary read-only emergency summary.
-                    It expires automatically with the secure link and can be revoked
-                    at any time.
-                  </Txt>
-                </View>
-
-                <View
-                  style={{
-                    borderRadius: 15,
-                    backgroundColor: themeBackground(C.white),
-                    padding: 12,
-                  }}
-                >
-                  <Text
-                    selectable
-                    style={[
-                      S.small,
-                      { color: C.deep, lineHeight: 18 },
-                    ]}
-                  >
-                    {createdShare.shareUrl}
-                  </Text>
-                </View>
-
-                <View style={{ flexDirection: "row", gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      title="Open link"
-                      secondary
-                      disabled={busy}
-                      onPress={() => void Linking.openURL(createdShare.shareUrl)}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      title="Revoke"
-                      secondary
-                      disabled={busy}
-                      onPress={() => void revokeShare(createdShare.id)}
-                    />
-                  </View>
-                </View>
-              </Card>
-            )}
-
-            {!readOnly && shareLinks.length > 0 && (
-              <View style={{ gap: 9 }}>
-                <Text style={S.h3}>Active links</Text>
-                {shareLinks.map((share) => (
-                  <View
-                    key={share.id}
-                    style={{
-                      borderRadius: 16,
-                      backgroundColor: themeBackground(C.white),
-                      padding: 12,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 10,
-                    }}
-                  >
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <Text style={S.small}>
-                        Expires {new Date(share.expiresAt).toLocaleString()}
-                      </Text>
-                      <Txt style={S.small}>
-                        Opened {share.accessCount} time
-                        {share.accessCount === 1 ? "" : "s"}
-                      </Txt>
-                    </View>
+            </ScrollIntoView>
+          ) : (
+            <View style={{ gap: 20, paddingTop: 10 }}>
+              <View style={S.between}>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text accessibilityRole="header" style={S.h2}>What helpers will ask</Text>
+                  {live && !readOnly && (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Revoke temporary emergency link"
-                      disabled={busy}
-                      onPress={() => void revokeShare(share.id)}
+                      accessibilityLabel={completeness.completed + " of " + completeness.total + " essentials ready"}
+                      accessibilityHint="Show the essentials checklist"
+                      accessibilityState={{ expanded: checklistOpen }}
+                      onPress={() => setChecklistOpen(!checklistOpen)}
                       style={({ pressed }) => ({
-                        width: 42,
-                        height: 42,
-                        borderRadius: 14,
-                        backgroundColor: themeBackground("#FFF0F3"),
-                        alignItems: "center",
-                        justifyContent: "center",
-                        opacity: pressed ? 0.65 : 1,
+                        minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6,
+                        opacity: pressed ? 0.6 : 1,
                       })}
                     >
-                      <Icon name="close-outline" color={C.rose} />
+                      <Text style={S.body}>
+                        {completeness.completed === completeness.total
+                          ? "All essentials ready"
+                          : `${completeness.completed} of ${completeness.total} essentials ready`}
+                      </Text>
+                      <Icon name={checklistOpen ? "chevron-up-outline" : "chevron-down-outline"}
+                        size={16} color={C.purple} />
                     </Pressable>
-                  </View>
-                ))}
+                  )}
+                </View>
+                {!readOnly && live && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit all emergency information"
+                    onPress={() => setEditing(true)}
+                    style={({ pressed }) => ({
+                      minHeight: 44, paddingHorizontal: 6, justifyContent: "center",
+                      opacity: pressed ? 0.6 : 1,
+                    })}
+                  >
+                    <Text style={[S.h3, { fontSize: 14, color: C.purple }]}>Edit all</Text>
+                  </Pressable>
+                )}
               </View>
-            )}
 
-            <Txt style={S.small}>
-              The temporary page contains emergency-summary data only. Care Vault
-              files are not embedded in the link.
-            </Txt>
-          </Card>
+              {live && checklistOpen && (
+                <Card style={{ gap: 0, paddingVertical: 14 }}>
+                  <Text style={[S.small, { fontSize: 13, paddingBottom: 6 }]}>
+                    "Not recorded" does not mean there is no medical need.
+                  </Text>
+                  {preparednessItems.map((item) => (
+                    <Pressable key={item.key} accessibilityRole="button"
+                      accessibilityLabel={item.label + (item.complete ? ", recorded" : ", not recorded")}
+                      accessibilityHint="Open the related care information"
+                      onPress={() => openPreparednessItem(item.key)}
+                      style={({ pressed }) => ({
+                        flexDirection: "row", alignItems: "center", gap: 11,
+                        minHeight: 46, opacity: pressed ? 0.6 : 1,
+                      })}>
+                      <Icon name={item.complete ? "checkmark-circle" : "ellipse-outline"}
+                        size={21} color={item.complete ? C.green : C.purple} />
+                      <Text style={[S.body, { flex: 1, color: C.ink }]}>{item.label}</Text>
+                      <Icon name="chevron-forward-outline" size={16} color={themeForeground("#A092A6")} />
+                    </Pressable>
+                  ))}
+                </Card>
+              )}
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => n.navigate("CarePacket")}
-            style={({ pressed }) => ({
-              minHeight: 62,
-              borderRadius: 31,
-              overflow: "hidden",
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 10,
-              opacity: pressed ? 0.8 : 1,
-              shadowColor: themeShadow("#6B2A93"),
-              shadowOpacity: 0.15,
-              shadowRadius: 14,
-              shadowOffset: { width: 0, height: 7 },
-              elevation: 3,
-            })}
-          >
-            <Svg
-              width="100%"
-              height="100%"
-              viewBox="0 0 420 62"
-              preserveAspectRatio="none"
-              style={{ position: "absolute", inset: 0 }}
-              accessibilityElementsHidden
-            >
-              <Defs>
-                <LinearGradient id="packetGradient" x1="0" y1="0" x2="1" y2="0">
-                  <Stop offset="0" stopColor={themeTint("#7B2FA6")} />
-                  <Stop offset="0.55" stopColor={themeTint("#9A3EC9")} />
-                  <Stop offset="1" stopColor={themeTint("#7127A4")} />
-                </LinearGradient>
-              </Defs>
-              <Rect x="0" y="0" width="420" height="62" rx="31" fill="url(#packetGradient)" />
-            </Svg>
+              <View>
+                <PulseRow
+                  title="Conditions"
+                  question="What are they living with?"
+                  add="Add health conditions"
+                  value={[
+                    shown.importantConditions,
+                    shown.medicalDevices && "Devices: " + shown.medicalDevices,
+                  ].filter(Boolean).join("\n")}
+                  icon="heart-outline"
+                  alive={Boolean(shown.importantConditions)}
+                  locked={!live}
+                  readOnly={readOnly}
+                  onPress={() => openProfileDetail("conditions")}
+                />
+                <PulseRow
+                  title="Medicines"
+                  question="What medicines do they take?"
+                  add="Add medicines"
+                  value={medicationText}
+                  icon="medical-outline"
+                  alive={live ? ready("medication_review") : Boolean(medicationText)}
+                  hint={medicationText && !ready("medication_review") ? "Check this list is right" : ""}
+                  onHint={() => openPreparednessItem("medication_review")}
+                  locked={!live}
+                  readOnly={readOnly}
+                  onPress={() => openPreparednessItem("medication_review")}
+                />
+                <PulseRow
+                  title="Main contact"
+                  question="Who should we call first?"
+                  add="Add a contact"
+                  value={[shown.emergencyContactName, shown.emergencyContactPhone]
+                    .filter(Boolean).join("\n")}
+                  icon="call-outline"
+                  alive={Boolean(shown.emergencyContactName && shown.emergencyContactPhone)}
+                  locked={!live || readOnly}
+                  readOnly={readOnly}
+                  onPress={() => openPreparednessItem("primary_contact")}
+                />
+                <PulseRow
+                  title="Hospital"
+                  question="Where should they go?"
+                  add="Add hospital and emergency number"
+                  value={[
+                    shown.preferredHospital,
+                    shown.localEmergencyNumber && "Emergency number: " + shown.localEmergencyNumber,
+                  ].filter(Boolean).join("\n")}
+                  icon="business-outline"
+                  alive={Boolean(shown.localEmergencyNumber)}
+                  hint={shown.preferredHospital && !shown.localEmergencyNumber ? "Add emergency number" : ""}
+                  onHint={() => openPreparednessItem("emergency_number")}
+                  locked={!live}
+                  readOnly={readOnly}
+                  onPress={() => openProfileDetail("hospital")}
+                />
+                <PulseRow
+                  title="Wishes and papers"
+                  question="What are their wishes?"
+                  add={wishesOpen ? "Hide wishes and papers" : "Add wishes and papers"}
+                  value={wishesText}
+                  icon="document-text-outline"
+                  alive={live ? ready("key_documents") : Boolean(wishesText)}
+                  last
+                  open={wishesOpen}
+                  onPress={() => setWishesOpen(!wishesOpen)}
+                >
+                  {wishesOpen ? (
+                    <View style={{ paddingTop: 10 }}>
+                      <DetailLine
+                        title="Code status"
+                        value={[codeStatusText, shown.dnrLocation].filter(Boolean).join("\n")}
+                        locked={!live}
+                        readOnly={readOnly}
+                        onPress={() => openProfileDetail("codeStatus")}
+                      />
+                      <DetailLine
+                        title="Healthcare POA"
+                        value={poaText}
+                        locked={!live}
+                        readOnly={readOnly}
+                        onPress={() => openProfileDetail("poa")}
+                      />
+                      <DetailLine
+                        title="Advance directive"
+                        value={shown.advanceDirectiveLocation}
+                        locked={!live}
+                        readOnly={readOnly}
+                        onPress={() => openProfileDetail("directive")}
+                      />
+                      {live && (
+                        <DetailLine
+                          title="Key documents"
+                          value={data.keyDocuments.length ? data.keyDocuments.length + " in Care Vault" : ""}
+                          readOnly={readOnly}
+                          onPress={() => openPreparednessItem("key_documents")}
+                        />
+                      )}
+                      <DetailLine
+                        title="Emergency notes"
+                        value={shown.emergencyNotes}
+                        locked={!live}
+                        readOnly={readOnly}
+                        onPress={() => openProfileDetail("notes")}
+                      />
+                    </View>
+                  ) : (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setWishesOpen(true)}
+                      style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+                    >
+                      <Text style={[S.h3, { fontSize: 14, color: C.purple }]}>See all details and notes</Text>
+                    </Pressable>
+                  )}
+                </PulseRow>
+              </View>
+            </View>
+          )}
 
-            <Icon name="document-text-outline" size={22} color={C.white} />
-            <Text
-              style={{
-                fontFamily: "DMSans_600SemiBold",
-                fontSize: 15,
-                color: C.white,
-              }}
-            >
-              Create printable emergency packet
-            </Text>
-            <Icon name="arrow-forward-outline" size={20} color={C.white} />
-          </Pressable>
+          {!editing && (
+            <View style={{ gap: 10 }}>
+              {!readOnly && live && (
+                <Button
+                  title={busy ? "Saving review…" : "Confirm information reviewed"}
+                  icon="checkmark-done-outline"
+                  disabled={busy}
+                  onPress={() => void save(true)}
+                />
+              )}
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Button title="One page" icon="print-outline" secondary
+                    disabled={busy || !criticalSummary} onPress={() => void exportOnePageSummary()} />
+                </View>
+                {live && !readOnly && (
+                  <View style={{ flex: 1 }}>
+                    <Button title="Full packet" icon="folder-open-outline" secondary
+                      onPress={() => n.navigate("CarePacket")} />
+                  </View>
+                )}
+              </View>
+            </View>
+          )}
         </>
       )}
 
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "flex-start",
-          gap: 10,
-          paddingHorizontal: 3,
-        }}
-      >
-        <Icon name="information-circle-outline" size={20} color={themeForeground("#68647A")} />
-        <Text
-          style={{
-            flex: 1,
-            fontFamily: "DMSans_400Regular",
-            fontSize: 11.5,
-            lineHeight: 17,
-            color: themeForeground("#77758B"),
-          }}
-        >
-          Emergency information is a caregiver-entered preparedness aid, not emergency monitoring.
+      {/* Only says something when a saved copy is involved, so an old copy is never mistaken for live details. */}
+      {criticalSummary && (showingOfflineSnapshot || offlineReady) && (
+        <Text style={[S.small, { textAlign: "center" }]}>
+          {showingOfflineSnapshot
+            ? `Encrypted device snapshot from ${new Date(criticalSummary.cachedAt).toLocaleString()}. Verify all details before relying on them.`
+            : `Encrypted offline snapshot saved ${new Date(criticalSummary.cachedAt).toLocaleString()}.`}
         </Text>
-      </View>
+      )}
     </Page>
   );
 }

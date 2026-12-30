@@ -1,3 +1,4 @@
+import { useActivePilot } from "../PilotConsentGate";
 import { themeTint } from "../themeColors";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeIconSurface } from "../themeColors";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -9,12 +10,13 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { useFocusEffect } from "@react-navigation/native";
 import { useAuth } from "../auth";
 import { updateFaithPreference } from "../backend";
-import { canCheckoutHere, loadBilling } from "../billing";
+import { canCheckoutHere, loadBilling, rememberedBilling } from "../billing";
+import { planEntryLine } from "../billingHelpers";
 import { loadCareSpaces, loadCareTeam } from "../careTeam";
 import { ProfileAvatar, useProfileAvatar } from "../profileAvatar";
 import { useCare } from "../store";
 import { Icon, Page } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const PURPLE = "#70338F";
 const INK = "#15113C";
@@ -145,6 +147,7 @@ function HeroReveal({ children, delay = 0 }: { children: React.ReactNode; delay?
 }
 
 export function ProfileDashboardScreen() {
+  const activePilot = useActivePilot();
   const n = useNav();
   const { state, dispatch } = useCare();
   const { user, signOut } = useAuth();
@@ -156,7 +159,7 @@ export function ProfileDashboardScreen() {
   const [teamCount, setTeamCount] = useState<number | null>(null);
   const [profileCount, setProfileCount] = useState<number | null>(null);
   const [faithBusy, setFaithBusy] = useState(false);
-  const [planLine, setPlanLine] = useState<string | null>(null);
+  const [planLine, setPlanLine] = useState(() => planEntryLine(rememberedBilling(user?.id), canCheckoutHere));
   const name = (state.name || user?.user_metadata?.full_name || "Caregiver").trim();
   const firstName = name.split(/\s+/)[0];
   const role = state.accessRole === "owner" ? "Primary advocate"
@@ -182,10 +185,7 @@ export function ProfileDashboardScreen() {
   useFocusEffect(useCallback(() => {
     let active = true;
     void loadBilling().then((billing) => {
-      if (!active) return;
-      const current = billing.subscription?.name ?? billing.purchases[0]?.name;
-      setPlanLine(current ? `Your plan: ${current}.`
-        : billing.enabled && canCheckoutHere && billing.plans.length ? "See plans and pay securely." : null);
+      if (active) setPlanLine(planEntryLine(billing, canCheckoutHere));
     }).catch(() => {});
     return () => { active = false; };
   }, []));
@@ -375,12 +375,12 @@ export function ProfileDashboardScreen() {
               icon={item.icon} onPress={() => n.navigate(item.route)} />
           ))}
         </View>
-        <View style={{ flexDirection: "row", gap: 9 }}>
+        {activePilot && <View style={{ flexDirection: "row", gap: 9 }}>
           {settings.slice(2).map((item) => (
             <MiniEntry key={item.title} title={item.title} subtitle={item.subtitle}
               icon={item.icon} onPress={() => n.navigate(item.route)} />
           ))}
-        </View>
+        </View>}
         {planLine && (
           <ProfileEntry title="Plans & billing" subtitle={planLine}
             icon="card-outline" onPress={() => n.navigate("Plans")} />

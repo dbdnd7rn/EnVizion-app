@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBackground, themeBorder, themeTint, artworkColor, themeSurface, artworkBackdrop } from "../themeColors";
 import { themeForeground, themeShadow } from "../themeColors";
 import React, {
@@ -45,7 +46,7 @@ import { supabase } from "../supabase";
 import { observationLines } from "../summary";
 import { useCare } from "../store";
 import { C, Icon, Page, S } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 function useReducedMotionPreference() {
   const [reduced, setReduced] = useState(true);
@@ -202,60 +203,13 @@ function FolderGraphic() {
   );
 }
 
+const floatingFolderPath = drift(2200, { y: -7, rotate: 1.2 });
 function FloatingFolder({ reducedMotion }: { reducedMotion: boolean }) {
-  const float = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      float.setValue(0);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(float, {
-          toValue: 0,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-
-    loop.start();
-    return () => loop.stop();
-  }, [float, reducedMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        width: 210,
-        height: 184,
-        transform: [
-          {
-            translateY: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, -7],
-            }),
-          },
-          {
-            rotate: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: ["0deg", "1.2deg"],
-            }),
-          },
-        ],
-      }}
-    >
+    <LoopMotion frames={floatingFolderPath} moving={!reducedMotion} pointerEvents="none"
+      style={{ width: 210, height: 184 }}>
       <FolderGraphic />
-    </Animated.View>
+    </LoopMotion>
   );
 }
 
@@ -992,15 +946,6 @@ export function SummaryScreen() {
               />
             </Entrance>
 
-            <Entrance delay={145} reducedMotion={reducedMotion}>
-              <SummaryAction
-                title="Build visit packet"
-                icon="document-text-outline"
-                disabled={viewer}
-                onPress={() => n.navigate("CarePacket")}
-              />
-            </Entrance>
-
             {viewer && (
               <Entrance delay={165} reducedMotion={reducedMotion}>
                 <GlassCard
@@ -1297,54 +1242,6 @@ export function SummaryScreen() {
                       </View>
                     </View>
                   )}
-
-                  <View
-                    style={{
-                      height: 1,
-                      backgroundColor: themeBackground("#EEE8F2"),
-                      marginVertical: 10,
-                    }}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Add observation"
-                    disabled={viewer}
-                    onPress={() =>
-                      n.navigate("Main", { screen: "Toolkit" })
-                    }
-                    style={({ pressed }) => ({
-                      minHeight: 48,
-                      borderRadius: 21,
-                      backgroundColor: themeBackground("#F3E7FB"),
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 9,
-                      opacity: viewer ? 0.44 : pressed ? 0.72 : 1,
-                    })}
-                  >
-                    <View
-                      style={{
-                        width: 29,
-                        height: 29,
-                        borderRadius: 15,
-                        backgroundColor: themeBackground("#7531A0"),
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Icon name="add" size={19} color={themeForeground("#FFFFFF")} />
-                    </View>
-                    <Text
-                      style={{
-                        fontFamily: "DMSans_600SemiBold",
-                        fontSize: 14,
-                        color: themeForeground("#71319B"),
-                      }}
-                    >
-                      Add observation
-                    </Text>
-                  </Pressable>
                 </GlassCard>
               </View>
             </Entrance>

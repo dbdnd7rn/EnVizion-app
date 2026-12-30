@@ -152,7 +152,8 @@ test("web never persists emergency PHI in AsyncStorage; native cache is scoped t
   assert.match(screen,/createdShare\.careRecipientId === careRecipientId/);
   assert.match(screen,/emergencyAccessWasDenied\(error\)/);
   assert.match(screen,/loadedScope === activeScope/);
-  assert.match(screen,/For privacy, browser emergency snapshots are not saved offline/);
+  assert.match(screen,/setOfflineReady\(Platform\.OS !== "web"\)/);
+  assert.match(screen,/Verify all details before relying on them/);
   assert.match(screen,/Encrypted offline snapshot saved/);
 });
 

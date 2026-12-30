@@ -3,6 +3,7 @@ import { AppState, Text } from "react-native";
 import { useAuth } from "./auth";
 import { StartupMark, WorkspaceCover } from "./WorkspaceCover";
 import { withStartupTimeout } from "./startupTimeout";
+import { takeStartup } from "./startupPrefetch";
 import {
   acceptProgramDocument,
   loadPilotConsentState,
@@ -24,6 +25,8 @@ function actionLabel(document: ProgramDocument) {
 
 // Each successful check starts one new care-access check, even on a
 // fast background/foreground cycle batched into one React render.
+const ActivePilot = React.createContext(false);
+export const useActivePilot = () => React.useContext(ActivePilot);
 const ConsentRevision = React.createContext<number | null>(null);
 export const useConsentRevision = () => React.useContext(ConsentRevision);
 
@@ -46,7 +49,7 @@ export function PilotConsentGate({
     setMessage("");
     try {
       const next = await withStartupTimeout(
-        loadPilotConsentState(userId), 10000, "Could not confirm consent in time. Please try again.",
+        userId ? takeStartup("consent:" + userId, () => loadPilotConsentState(userId)) : loadPilotConsentState(), 10000, "Could not confirm consent in time. Please try again.",
       );
       if (serial === requestSerialRef.current) setState(next);
     } catch (error) {
@@ -82,7 +85,9 @@ export function PilotConsentGate({
     return (
       <WorkspaceCover checking={loading}>
         <ConsentRevision.Provider value={loading ? null : requestSerialRef.current}>
-          {children}
+          <ActivePilot.Provider value={state.enrolled && state.status === "active"}>
+            {children}
+          </ActivePilot.Provider>
         </ConsentRevision.Provider>
       </WorkspaceCover>
     );

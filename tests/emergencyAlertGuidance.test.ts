@@ -94,22 +94,50 @@ test("read-only family and patient users can open safety guidance with no saved 
   assert.match(guide,/Use the emergency number for your location from a trusted source/);
 });
 
-test("previously decorative preparedness/review status cards now open real record explanations",()=>{
-  assert.match(screen,/function SmallStatusCard\(\{/);
-  assert.match(screen,/accessibilityRole="button"[\s\S]*?accessibilityLabel=\{eyebrow \+ ": " \+ value\}/);
-  assert.match(screen,/onPress=\{\(\) => setReadinessPanel\(/);
-  assert.match(screen,/readinessPanel === "checklist"/);
-  assert.match(screen,/readinessPanel === "review"/);
+test("the heartbeat line is lit only by essentials that are really recorded",()=>{
   assert.match(screen,/emergencyPreparednessItems\(data\)/);
-  assert.match(screen,/item\.complete \? "checkmark-circle-outline" : "ellipse-outline"/);
-  for (const route of ["hospital","allergies","conditions","CareContacts","Medications","CareDocuments"]) {
-    assert.ok(screen.includes(route), "readiness route "+route);
-  }
-  assert.match(screen,/Review the saved emergency profile/);
-  assert.match(screen,/A review is not clinical certification/);
-  assert.match(screen,/backgroundColor: theme(?:Background|Surface)\(background\)/);
-  assert.match(screen,/color: themeForeground\("#241B53"\)/);
-  assert.match(screen,/shownProgress/);
+  assert.match(screen,/item\.key === key && item\.complete/);
+  assert.match(screen,/alive=\{live \? ready\("medication_review"\)/);
+  assert.match(screen,/alive=\{live \? ready\("key_documents"\)/);
+  assert.match(screen,/alive=\{Boolean\(shown\.localEmergencyNumber\)\}/);
+  assert.match(screen,/alive=\{Boolean\(shown\.emergencyContactName && shown\.emergencyContactPhone\)\}/);
+  for (const key of ["medication_review","emergency_number","key_documents"])
+    assert.ok(screen.includes(`openPreparednessItem("${key}")`), key);
+  // The page itself stays short, so the guidance it opens has to say this.
+  assert.match(readFileSync(new URL("../src/screens/EmergencyGuidanceModal.tsx",import.meta.url),"utf8"),
+    /does not automatically alert or dispatch emergency responders/);
+});
+
+test("the essentials checklist and the review status stay available, including not reviewed yet",()=>{
+  assert.match(screen,/preparednessItems\.map\(\(item\) =>/);
+  assert.match(screen,/onPress=\{\(\) => openPreparednessItem\(item\.key\)\}/);
+  assert.match(screen,/does not mean there is no medical need/);
+  assert.match(screen,/\{live && \(\s*<View style=\{\{\s*borderWidth: 1\.5[\s\S]{0,400}emergencyReviewLabel\(data\.profile\?\.lastReviewedAt\)/);
+});
+
+test("the ID card front shows allergies, blood type and code status without any taps",()=>{
+  const front = screen.slice(screen.indexOf("Emergency ID<"), screen.indexOf("Turn over for QR code"));
+  assert.match(front,/<BloodDrop value=\{shown\.bloodType\}/);
+  assert.match(front,/Code status: \{codeStatusText\}/);
+  assert.match(front,/shown\.allergies \|\|/);
+  assert.doesNotMatch(front,/numberOfLines=\{1\}/);
+});
+
+test("the QR side of the card is for editors with live records, and works without motion",()=>{
+  assert.match(screen,/cardBack && live && !readOnly \?/);
+  assert.match(screen,/if \(reducedMotion\) \{\s*setCardBack/);
+  assert.match(screen,/if \(!finished\) return;/);
+  assert.match(screen,/setCardBack\(false\)/);
+  assert.match(screen,/color="#1E1730"\s+backgroundColor="#FFFFFF"\s+quietZone=\{12\}/);
+});
+
+test("information that failed to load is never listed as not added, and a snapshot cannot be edited",()=>{
+  assert.match(screen,/live && careRecipientId \? buildEmergencyOfflineSummary\(careRecipientId, data\) : null/);
+  assert.match(screen,/setLoadIssue\(\s*accessDenied/);
+  assert.match(screen,/title="Try again"/);
+  assert.equal(screen.split("locked={!live}").length - 1, 7);
+  assert.equal(screen.split("locked={!live || readOnly}").length - 1, 1);
+  assert.equal(screen.split("disabled={!live}").length - 1, 3);
 });
 
 test("the existing Emergency Vault, authorization, offline safety, QR and review remain unchanged",()=>{

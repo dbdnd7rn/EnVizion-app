@@ -40,10 +40,16 @@ const CATEGORIES = new Set([
   "other",
 ]);
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
 function cleanName(value: string) {
@@ -167,11 +173,13 @@ async function notifyCareTeam(
       .select("owner_id")
       .eq("id", careRecipientId)
       .maybeSingle(),
+    // Only people who can open the vault. The alert carries the document's name.
     admin
       .from("care_recipient_members")
       .select("user_id")
       .eq("care_recipient_id", careRecipientId)
-      .eq("status", "active"),
+      .eq("status", "active")
+      .in("role", ["owner", "caregiver", "patient"]),
   ]);
 
   const recipients = new Set<string>();
@@ -196,6 +204,7 @@ async function notifyCareTeam(
 }
 
 Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
@@ -414,8 +423,12 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Document not found." }, 404);
       }
 
+      // Family Members read only the reports and visits shared with them. A document ID
+      // from an old alert, or from an earlier caregiver role, must not open the vault.
       const access = await accessFor(admin, user.id, document.care_recipient_id);
-      if (!access) return json({ error: "Document access denied." }, 403);
+      if (!access || access.role === "viewer") {
+        return json({ error: "Document access denied." }, 403);
+      }
 
       const { data: signed, error: signedError } = await admin.storage
         .from(BUCKET)

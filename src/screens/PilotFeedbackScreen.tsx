@@ -74,9 +74,14 @@ export function PilotFeedbackScreen() {
     };
   }, []);
 
-  const eligible =
+  const family = state.accessRole === "viewer";
+  const inPilot =
     consent?.enrolled === true &&
     consent.status !== "exited";
+  // Family Members have no other page for writing to EnVizion, so once the
+  // check is done theirs is open whether or not they are in the pilot.
+  const eligible = inPilot || (family && (consent !== null || consentError));
+  const general = family && !inPilot;
 
   async function submit() {
     if (!eligible || submitting) return;
@@ -88,19 +93,21 @@ export function PilotFeedbackScreen() {
         summary,
         detail,
         careRecipientId: state.careRecipientId,
+        inPilot,
+        editsCareProfile: state.accessRole === "owner" || state.accessRole === "caregiver",
       });
       setSummary("");
       setDetail("");
       setMessage(
-        category === "bug"
+        category === "bug" && inPilot
           ? "Bug report sent to the pilot technical queue."
-          : "Pilot feedback sent to EnVizion Life.",
+          : "Thank you. Your feedback was sent to EnVizion Life.",
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Pilot feedback could not be sent.",
+          : "Your feedback could not be sent. Please try again.",
       );
     } finally {
       setSubmitting(false);
@@ -110,7 +117,7 @@ export function PilotFeedbackScreen() {
   return (
     <Page>
       <Heading
-        eyebrow="PILOT FEEDBACK"
+        eyebrow={general ? "SEND FEEDBACK" : "PILOT FEEDBACK"}
         title="Your voice makes care better."
         body="Share a bug, your experience or a thoughtful improvement. We're listening."
       />
@@ -118,11 +125,11 @@ export function PilotFeedbackScreen() {
       {!consent && !consentError && (
         <Card style={{ backgroundColor: themeSurface(C.lavender) }}>
           <ActivityIndicator color={C.purple} />
-          <Txt>Checking pilot feedback access…</Txt>
+          <Txt>{family ? "One moment…" : "Checking pilot feedback access…"}</Txt>
         </Card>
       )}
 
-      {consentError && (
+      {consentError && !family && (
         <Card style={{ backgroundColor: themeBackground("#FFF3F5"), borderColor: themeBorder("#F0D4DB") }}>
           <Icon name="cloud-offline-outline" color={C.rose} size={25}/>
           <Text style={S.h3}>Feedback access could not be checked.</Text>
@@ -146,8 +153,9 @@ export function PilotFeedbackScreen() {
           <Text style={[S.h3, { fontSize: 13, flex: 1 }]}>Handled separately from care records</Text>
         </View>
         <Txt style={S.small}>
-          Pilot feedback is kept separate from clinical care records. Bugs go to technical diagnostics;
-          experience feedback and suggestions go to the support triage queue.
+          {general
+            ? "Your message goes to the EnVizion Life team, not to your care team. They can't reply here yet."
+            : "Pilot feedback is kept separate from clinical care records. Bugs go to technical diagnostics; experience feedback and suggestions go to the support triage queue."}
         </Txt>
       </Card>
 
@@ -210,7 +218,7 @@ export function PilotFeedbackScreen() {
           multiline
         />
         <Button
-          title={submitting ? "Sending…" : "Send pilot feedback"}
+          title={submitting ? "Sending…" : general ? "Send feedback" : "Send pilot feedback"}
           icon="send-outline"
           disabled={!eligible || submitting || !summary.trim() || !detail.trim()}
           onPress={() => void submit()}
@@ -233,7 +241,7 @@ export function PilotFeedbackScreen() {
           </Text>
         </View>
         <Txt style={S.small}>
-          Do not use pilot feedback for emergencies or urgent clinical concerns.
+          Do not use this form for emergencies or urgent clinical concerns.
           Feedback submissions may include technical/app context but should not
           contain unnecessary medical details.
         </Txt>

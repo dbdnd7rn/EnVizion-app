@@ -1,3 +1,4 @@
+import { useActivePilot } from "../PilotConsentGate";
 import React, { useCallback, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -15,7 +16,7 @@ import {
 import { ProfileAvatar, useProfileAvatar } from "../profileAvatar";
 import { themeBackground, themeBorder, themeForeground, themeShadow } from "../themeColors";
 import { Brand, Icon, Page } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const PURPLE = "#70338F";
 const INK = "#17143C";
@@ -265,6 +266,7 @@ export function AccountCareAccessPanel() {
 }
 
 export function FamilyProfileScreen() {
+  const activePilot = useActivePilot();
   const n = useNav();
   const { state } = useCare();
   const { user, signOut } = useAuth();
@@ -294,6 +296,12 @@ export function FamilyProfileScreen() {
       icon: "notifications-outline",
       route: "NotificationSettings",
     },
+    ...(activePilot ? [{
+      title: "Pilot launch validation",
+      subtitle: "Check your family access and device.",
+      icon: "flag-outline",
+      route: "LaunchValidation",
+    }] as const : []),
     {
       title: "Send feedback",
       subtitle: "Report a problem or suggest an improvement.",

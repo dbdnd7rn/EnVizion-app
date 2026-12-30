@@ -17,7 +17,7 @@ test("all profile-linked pages use isolated glass components, not app-wide resty
   for (const page of pages.slice(1)) {
     const source = load(page);
     assert.match(source, /from "\.\/ProfileLinkedUI"/, page);
-    assert.match(source, /<Page>/, page);
+    assert.match(source, /<Page[ >]/, page);
     assert.match(source, /<Heading/, page);
     assert.doesNotMatch(source, /accessibilityLabel="Go back"/, page);
   }
@@ -51,8 +51,12 @@ test("privacy redesign preserves secure session, exports, and explicit deletion 
     "deleteOwnAccount",
     "submitTechnicalDiagnostic",
   ]) assert.ok(screen.includes(functionName), functionName);
-  assert.match(screen, /showExportDetails/);
-  assert.match(screen, /showCareDeletionDetails/);
+  assert.match(screen, /\{isOwner && hasCareProfile && \(\s*<DeleteCard/);
+  assert.match(screen, /everyone on the care team[^<]*cannot be undone/);
+  assert.match(screen, /without your name/);
+  assert.match(screen, /renewal is stopped first/);
+  assert.match(screen, /Delete any care profiles you own before/);
+  assert.match(screen, /<Page notice=\{message\}/);
   assert.match(screen, /careConfirmation !== state\.careRecipientName/);
   assert.match(screen, /deleteWord !== "DELETE"/);
   assert.match(screen, /deleteEmail\.trim\(\)/);

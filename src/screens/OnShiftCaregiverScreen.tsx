@@ -99,7 +99,7 @@ import {
   YesNo,
 } from "../components/CareKit";
 import { Button, C, Field, Icon, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 function defaultShiftLabel() {
   const hour = new Date().getHours();
@@ -629,12 +629,6 @@ export function OnShiftCaregiverScreen() {
             title="Check in for a planned shift"
             detail="Open the schedule and tap “I’m here”"
             onPress={() => n.navigate("CareSchedule")}
-          />
-          <ListRow
-            left={<RowIcon name="checkbox-outline" />}
-            title="Care tasks"
-            detail="You can do tasks without being on shift"
-            onPress={() => n.navigate("CareTasks")}
           />
         </List>
       </Page>

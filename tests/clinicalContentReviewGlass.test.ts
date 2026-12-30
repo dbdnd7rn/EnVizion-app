@@ -11,12 +11,11 @@ const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
 test("all managed clinical guides use the same shared glass content editor", () => {
   assert.match(app, /name="ClinicalContentEditor"/);
   assert.match(app, /themedScreen\(ClinicalContentEditorScreen\)/);
-  assert.match(editor, /ClinicalGlassArtwork/);
-  assert.match(editor, /EditorGlassPanel/);
+  assert.match(editor, /<AdminPage/);
   assert.match(editor, /Guide details/);
-  assert.match(editor, /Sources & clinical notes/);
+  assert.match(editor, /Source and review notes/);
   assert.match(editor, /Guide sections/);
-  assert.match(editor, /Review & publishing/);
+  assert.match(editor, /Send for review/);
   assert.match(editor, /Version history/);
   assert.match(editor, /item.sections.map/);
 });
@@ -55,9 +54,10 @@ test("editor prevents accidental navigation, section deletion and publishing", (
 });
 
 test("editor is accessible and disables published fields without changing governance rules", () => {
-  assert.match(editor, /accessibilityRole="header"/);
-  assert.match(editor, /accessibilityRole="button"/);
-  assert.match(editor, /accessibilityState=\{\{ expanded: open \}\}/);
+  const kit = readFileSync(new URL("../src/components/AdminCalm.tsx", import.meta.url), "utf8");
+  assert.match(kit, /accessibilityRole="header"/);
+  assert.match(kit, /accessibilityRole="button"/);
+  assert.match(kit, /accessibilityState=\{expands \? \{ expanded: open \} : undefined\}/);
   assert.match(editor, /fieldEditable = canEdit && !busy/);
   assert.match(editor, /item.status !== "published"/);
   assert.match(editor, /editable=\{fieldEditable\}/);

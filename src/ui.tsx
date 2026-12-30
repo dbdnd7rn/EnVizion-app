@@ -16,7 +16,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, {
   Circle,
   Path,
@@ -443,6 +443,7 @@ export function Field({
   numeric = false,
   multiline = false,
   email = false,
+  phone = false,
 }: {
   label: string;
   value: string;
@@ -450,6 +451,7 @@ export function Field({
   numeric?: boolean;
   multiline?: boolean;
   email?: boolean;
+  phone?: boolean;
 }) {
   return (
     <View style={{ gap: 8 }}>
@@ -462,7 +464,7 @@ export function Field({
         ]}
         value={value}
         onChangeText={onChange}
-        keyboardType={email ? "email-address" : numeric ? "decimal-pad" : "default"}
+        keyboardType={email ? "email-address" : phone ? "phone-pad" : numeric ? "decimal-pad" : "default"}
         autoCapitalize={email ? "none" : undefined}
         autoCorrect={email ? false : undefined}
         multiline={multiline}
@@ -475,7 +477,7 @@ export function Field({
 export function Brand({ height = 74 }: { height?: number } = {}) {
   return (
     <Image
-      source={require("../assets/envizion-original.png")}
+      source={require("../assets/envizion-opening.webp")}
       style={{ width: Math.round(height * 119 / 74), height }}
       resizeMode="contain"
       accessibilityLabel="EnVizion Life"

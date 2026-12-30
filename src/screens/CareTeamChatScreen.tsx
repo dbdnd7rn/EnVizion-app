@@ -9,7 +9,7 @@ import { confirmAction } from "../confirmAction";
 import { friendlyDateTime, friendlyTime, localDay } from "../friendlyDates";
 import { GroupTitle, List, ListRow, RowIcon, Summary } from "../components/CareKit";
 import { useCare } from "../store";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 import { Button, C, Icon, S } from "../ui";
 import type { RootStack } from "../navigation";
 import type { CareSpace } from "../careTeam";

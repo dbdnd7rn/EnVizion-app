@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { screensFor } from "./appScreens";
 import { useAuth } from "./auth";
 import { useConsentRevision } from "./PilotConsentGate";
 import { CareAccessDenied, readCareSession, type CareScope } from "./careSession";
@@ -294,7 +295,10 @@ export function CareProvider({ children }: { children: React.ReactNode }) {
         previous: loadedAccess.current,
         profile: () => loadCareProfile(userId, fallbackName),
         invitations: checkInvitations ? loadPendingCareInvitations : undefined,
-        records: (profile) => loadCareData(userId, profile),
+        records: (profile) => {
+          void screensFor(profile.accessRole)[0].preload().catch(() => {});
+          return loadCareData(userId, profile);
+        },
         isCurrent: latest,
         onAccess(same) {
           sameAccess = same;
@@ -353,6 +357,11 @@ export function CareProvider({ children }: { children: React.ReactNode }) {
     };
   }, [consent, load]);
 
+  // A new object here would redraw every open screen, so only make one when something changed.
+  const value = useMemo(() => ({
+    state, dispatch, refresh, reopen, openHandover, initialInvite, loading, syncStatus, lastSyncedAt, syncError,
+  }), [state, dispatch, refresh, reopen, openHandover, initialInvite, loading, syncStatus, lastSyncedAt, syncError]);
+
   if (blocked) {
     return (
       <Page>
@@ -368,14 +377,14 @@ export function CareProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <WorkspaceCover checking={consent === null || verified !== consent}>
-      <Context.Provider value={{
-        state, dispatch, refresh, reopen, openHandover, initialInvite, loading, syncStatus, lastSyncedAt, syncError,
-      }}>
+      <Context.Provider value={value}>
         {children}
       </Context.Provider>
     </WorkspaceCover>
   );
 }
+/** For pages the staff workspace shares. Staff have no care profile open. */
+export const useCareIfOpen = () => useContext(Context);
 export function useCare() {
   const c = useContext(Context);
   if (!c) throw new Error("Missing CareProvider");

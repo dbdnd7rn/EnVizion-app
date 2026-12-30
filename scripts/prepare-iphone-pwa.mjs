@@ -24,6 +24,8 @@ if (width !== height || width < 512) {
 
 fs.mkdirSync(path.dirname(outputIconPath), { recursive: true });
 fs.copyFileSync(iconPath, outputIconPath);
+// Browsers fetch the tab icon on every visit, so it must not be the full-size artwork.
+fs.copyFileSync(path.join(root, "assets", "favicon-64.png"), path.join(dist, "icons", "favicon-64.png"));
 
 const manifest = {
   id: "/",
@@ -71,19 +73,36 @@ fs.copyFileSync(path.join(root, "serve.json"), path.join(dist, "serve.json"));
 
 // Start the fonts used by AppShell while the JS bundle is downloading.
 const preloadFonts = fs.readdirSync(path.join(dist, "assets"), { recursive: true })
-  .filter((file) => /^(DMSans_400Regular|DMSans_600SemiBold|DMSans_700Bold|Lora_500Medium)\.[a-f0-9]{32}\.ttf$/.test(path.basename(file)))
-  .map((file) => '<link rel="preload" as="font" type="font/ttf" crossorigin href="/assets/' +
+  .filter((file) => /^(DMSans_\d{3}\w+|Lora_\d{3}\w+)\.[a-f0-9]{32}\.woff2$/.test(path.basename(file)))
+  .map((file) => '<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/' +
     file.split(path.sep).join("/") + '" />');
+if (preloadFonts.length !== 6) {
+  throw new Error("Expected the six EnVizion web fonts in the export, found " + preloadFonts.length);
+}
+
+// The same mark StartupMark draws, in the page itself, so the app opens on the
+// brand instead of a blank page while its code downloads.
+const openingImage = fs.readdirSync(path.join(dist, "assets"), { recursive: true })
+  .find((file) => /^envizion-opening\.[a-f0-9]{32}\.webp$/.test(path.basename(file)));
+if (!openingImage) throw new Error("The EnVizion opening artwork is missing from the export");
+const openingUrl = "/assets/" + openingImage.split(path.sep).join("/");
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 
 const webAppHead = [
+  `<link rel="preload" as="image" type="image/webp" href="${openingUrl}" />`,
   ...preloadFonts,
+  ...(supabaseUrl ? [`<link rel="preconnect" crossorigin href="${new URL(supabaseUrl).origin}" />`] : []),
+  '<style>#opening{flex:1;display:flex;align-items:center;justify-content:center;background:#FFFDFC}' +
+    '#opening img{width:220px;height:140px;max-width:80%;object-fit:contain}.opening-dark #opening{background:#191720}</style>',
+  // People who chose the dark appearance should not see a light flash first.
+  '<script>try{if(localStorage.getItem("@envizion-life/appearance/mode/v1")==="dark")document.documentElement.className="opening-dark"}catch(e){}</script>',
   '<!-- EnVizion Life iPhone Home Screen web app -->',
   // Fields show focus in the brand purple, following their own rounded corners. :where() keeps
   // this below any style a screen sets itself.
   '<style>:where(input,textarea,select):where(:focus){outline:2px solid #8A4FB0;outline-offset:-1px}</style>',
   '<link rel="manifest" href="/manifest.webmanifest" />',
   '<link rel="apple-touch-icon" href="/icons/envizion-app-icon.png" />',
-  '<link rel="icon" type="image/png" href="/icons/envizion-app-icon.png" />',
+  '<link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png" />',
   '<meta name="application-name" content="EnVizion Life" />',
   '<meta name="theme-color" content="#70338F" />',
   '<meta name="apple-mobile-web-app-capable" content="yes" />',
@@ -99,7 +118,14 @@ if (!/<\/head\s*>/i.test(html)) {
 if (html.includes("<!-- EnVizion Life iPhone Home Screen web app -->")) {
   throw new Error("PWA metadata already injected; run Expo export before preparing PWA");
 }
-fs.writeFileSync(htmlPath, html.replace(/<\/head\s*>/i, `${webAppHead}\n</head>`));
+if (!html.includes('<div id="root"></div>')) {
+  throw new Error("Expo web index.html has no empty root for the opening screen");
+}
+// React replaces the opening screen as soon as it draws.
+fs.writeFileSync(htmlPath, html
+  .replace(/<\/head\s*>/i, () => `${webAppHead}\n</head>`)
+  .replace('<div id="root"></div>', () => '<div id="root"><div id="opening" role="progressbar" aria-label="Opening EnVizion Life">' +
+    `<img src="${openingUrl}" alt="" /></div></div>`));
 
 console.log(
   `EnVizion Life iPhone PWA prepared with official ${width}x${height} app icon.`

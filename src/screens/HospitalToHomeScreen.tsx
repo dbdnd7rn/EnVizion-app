@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBorder, themeShadow, themeSurface, artworkBackdrop } from "../themeColors";
 import { themeBackground, themeForeground, artworkColor } from "../themeColors";
 import React, {
@@ -46,7 +47,7 @@ import { transitionSteps } from "../content";
 import { supabase } from "../supabase";
 import { useCare } from "../store";
 import { C, Heading, Icon, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 type PlanDraft = {
   hospitalName: string;
@@ -207,52 +208,11 @@ function MotionBlock({
   );
 }
 
+const artworkPath = drift(2400, { y: -3 });
 function HospitalToHomeArtwork({ reducedMotion }: { reducedMotion: boolean }) {
-  const drift = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      drift.setValue(0);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(drift, {
-          toValue: 1,
-          duration: 2400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(drift, {
-          toValue: 0,
-          duration: 2400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-
-    loop.start();
-    return () => loop.stop();
-  }, [drift, reducedMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        height: 180,
-        marginHorizontal: -8,
-        transform: [
-          {
-            translateY: drift.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, -3],
-            }),
-          },
-        ],
-      }}
-    >
+    <LoopMotion frames={artworkPath} moving={!reducedMotion} pointerEvents="none"
+      style={{ height: 180, marginHorizontal: -8 }}>
       <Svg
         width="100%"
         height="100%"
@@ -341,7 +301,7 @@ function HospitalToHomeArtwork({ reducedMotion }: { reducedMotion: boolean }) {
           <Circle cx="397" cy="99" r="10" fill={artworkColor("#D4C3DE")} />
         </G>
       </Svg>
-    </Animated.View>
+    </LoopMotion>
   );
 }
 
@@ -592,69 +552,6 @@ function SummaryPanel({
         />
       </View>
     </View>
-  );
-}
-
-function Shortcut({
-  title,
-  icon,
-  onPress,
-}: {
-  title: string;
-  icon: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flex: 1,
-        minWidth: 155,
-        minHeight: 66,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: themeBorder("#E6D9F0"),
-        backgroundColor: themeBackground("#FFFFFFC9"),
-        paddingHorizontal: 14,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 11,
-        opacity: pressed ? 0.76 : 1,
-        transform: [{ scale: pressed ? 0.99 : 1 }],
-        shadowColor: themeShadow("#4E3659"),
-        shadowOpacity: 0.035,
-        shadowRadius: 11,
-        shadowOffset: { width: 0, height: 5 },
-        elevation: 1,
-      })}
-    >
-      <View
-        style={{
-          width: 38,
-          height: 38,
-          borderRadius: 19,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: themeBackground("#F1E5FA"),
-        }}
-      >
-        <Icon name={icon} size={21} color={themeForeground(PURPLE)} />
-      </View>
-      <Text
-        style={{
-          flex: 1,
-          fontFamily: "DMSans_600SemiBold",
-          fontSize: 13,
-          lineHeight: 18,
-          color: themeForeground("#3A1E72"),
-        }}
-      >
-        {title}
-      </Text>
-      <Icon name="chevron-forward-outline" size={18} color={themeForeground(PURPLE)} />
-    </Pressable>
   );
 }
 
@@ -1348,31 +1245,6 @@ export function HospitalToHomeScreen() {
           openFollowUps={counts.open}
           planStatus={planStatus}
         />
-      </MotionBlock>
-
-      <MotionBlock reducedMotion={reducedMotion} delay={145}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          <Shortcut
-            title="Medication management"
-            icon="medical-outline"
-            onPress={() => n.navigate("Medications")}
-          />
-          <Shortcut
-            title="Daily care plan"
-            icon="list-outline"
-            onPress={() => n.navigate("CarePlan")}
-          />
-          <Shortcut
-            title="Document vault"
-            icon="folder-open-outline"
-            onPress={() => n.navigate("CareDocuments")}
-          />
-          <Shortcut
-            title="Care contacts"
-            icon="call-outline"
-            onPress={() => n.navigate("CareContacts")}
-          />
-        </View>
       </MotionBlock>
 
       {readOnly ? (

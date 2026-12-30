@@ -89,7 +89,7 @@ import {
   daysLabel,
 } from "../components/CareKit";
 import { Button, C, Card, Field, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 type WindowDraft = {
   caregiverId: string | null;
@@ -1507,7 +1507,6 @@ export function CareScheduleScreen() {
 
       <MoreOptions title="More planning tools">
         <List>
-          <ListRow left={<RowIcon name="people-outline" />} title="Today’s shifts" detail="Who is here and what is next" onPress={() => n.navigate("CareShiftBoard")} />
           {(readOnly || view !== "shifts") && (
             <ListRow left={<RowIcon name="megaphone-outline" />} title="Ask for help with a shift" detail="Send a request to the care team" onPress={() => n.navigate("CareCoverageRequests")} />
           )}

@@ -50,7 +50,7 @@ import {
   Summary,
 } from "../components/CareKit";
 import { Button, C, Field, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 function horizon(now = new Date()) {
   const start = new Date(now);
@@ -751,14 +751,6 @@ export function CareCoordinationInboxScreen() {
           </List>
         </MoreOptions>
       )}
-
-      <List>
-        <ListRow
-          left={<RowIcon name="calendar-outline" />}
-          title="Care calendar"
-          onPress={() => n.navigate("CareCalendar")}
-        />
-      </List>
 
       <Text style={S.small}>
         This only checks the plan. In an emergency, call your local emergency number.

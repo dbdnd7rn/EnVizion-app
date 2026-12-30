@@ -22,7 +22,7 @@ import {
   Section,
   Txt,
 } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 function severityStyle(severity: CareTeamSecurityFinding["severity"]) {
   if (severity === "critical") {

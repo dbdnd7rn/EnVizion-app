@@ -6,7 +6,7 @@ export function StartupMark() {
   return (
     <View accessibilityRole="progressbar" accessibilityLabel="Opening EnVizion Life"
       style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.paper }}>
-      <Image source={require("../assets/envizion-original.png")} resizeMode="contain"
+      <Image source={require("../assets/envizion-opening.webp")} resizeMode="contain"
         style={{ width: 220, height: 140, maxWidth: "80%" }} />
     </View>
   );

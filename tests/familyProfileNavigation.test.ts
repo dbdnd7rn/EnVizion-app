@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { feedbackTopic } from "../src/pilotFeedbackHelpers.ts";
 
 const family = readFileSync(new URL("../src/screens/FamilyExperience.tsx", import.meta.url), "utf8");
 const profile = readFileSync(new URL("../src/screens/FamilyProfileScreen.tsx", import.meta.url), "utf8");
@@ -40,4 +41,47 @@ test("family profile reuses the secure avatar store and offers personal settings
   assert.match(avatar, /storage\.from\(BUCKET\)\.upload/);
   assert.match(avatar, /\.upsert\(\{ id: userId, avatar_url: nextPath \}/);
   assert.doesNotMatch(profile, /CareTeamScreen|CarePlanScreen|MedicationManagementScreen/);
+});
+
+test("pilot validation is reachable by all four roles without adding private tools to family accounts", () => {
+  const patient = readFileSync(new URL("../src/screens/PatientExperience.tsx", import.meta.url), "utf8");
+  const staff = readFileSync(new URL("../src/screens/ProfileDashboardScreen.tsx", import.meta.url), "utf8");
+  const [caregiver, restricted] = app.split('state.accessRole === "patient" ? (');
+  const [recipient, family] = restricted.split("</Stack.Navigator>")[0].split(") : (");
+  for (const branch of [caregiver,recipient,family]) {
+    assert.match(branch, /name="LaunchValidation"/);
+    assert.match(branch, /name="PilotFeedback"/);
+  }
+  for (const page of [patient,profile,staff]) {
+    assert.match(page,/useActivePilot\(\)/);
+    assert.match(page,/"LaunchValidation"/);
+  }
+  assert.match(recipient,/name="CareDocuments"/);
+  assert.match(recipient,/name="Emergency"/);
+  assert.doesNotMatch(family,/name="(CarePacket|CareDocuments|Emergency)"/);
+});
+
+test("every family member can send feedback, while pilot checks stay with active pilot members", () => {
+  const start = profile.indexOf("const settings = [");
+  const settings = profile.slice(start, profile.indexOf("return (", start));
+  const pilotOnly = settings.slice(settings.indexOf("...(activePilot ?"), settings.indexOf("as const : [])"));
+  assert.match(pilotOnly, /"LaunchValidation"/);
+  assert.doesNotMatch(pilotOnly, /"PilotFeedback"/);
+  assert.match(settings, /title: "Send feedback"[\s\S]*route: "PilotFeedback"/);
+
+  const form = readFileSync(new URL("../src/screens/PilotFeedbackScreen.tsx", import.meta.url), "utf8");
+  assert.match(form, /const family = state\.accessRole === "viewer"/);
+  assert.match(form, /const eligible = inPilot \|\| \(family && \(consent !== null \|\| consentError\)\)/);
+});
+
+test("family feedback reaches the team Inbox, and testers' feedback stays where staff look for it", () => {
+  for (const [category, label] of [["bug", "Bug"], ["experience", "Experience"], ["suggestion", "Suggestion"]] as const) {
+    assert.equal(feedbackTopic(category, false), "Family feedback · " + label);
+  }
+  assert.equal(feedbackTopic("bug", true), null);
+  assert.equal(feedbackTopic("experience", true), "Pilot feedback · Experience");
+  assert.equal(feedbackTopic("suggestion", true), "Pilot feedback · Suggestion");
+  // The database lets only people who can edit a care profile name it, so nobody else may attach one.
+  const send = readFileSync(new URL("../src/pilotFeedback.ts", import.meta.url), "utf8");
+  assert.match(send, /care_recipient_id: input\.editsCareProfile \? input\.careRecipientId \?\? null : null/);
 });

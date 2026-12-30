@@ -44,7 +44,7 @@ import {
   Tag,
 } from "../components/CareKit";
 import { Button, C, Icon, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const fitTone = {
   preferred: "good",
@@ -492,10 +492,7 @@ export function SmartCoveragePlannerScreen() {
       )}
 
       <List>
-        <ListRow left={<RowIcon name="checkmark-done-outline" />} title="Plan next week" onPress={() => n.navigate("WeeklyCoveragePlan")} />
-        <ListRow left={<RowIcon name="repeat-outline" />} title="Times that need someone" onPress={() => n.navigate("CareCoverageRequirements")} />
         <ListRow left={<RowIcon name="telescope-outline" />} title="Look further ahead" onPress={() => n.navigate("CoverageForecast")} />
-        <ListRow left={<RowIcon name="calendar-outline" />} title="See the schedule" onPress={() => n.navigate("CareSchedule")} />
       </List>
       <Txt style={S.small}>
         This is a plan. It cannot tell you for certain that someone is there.

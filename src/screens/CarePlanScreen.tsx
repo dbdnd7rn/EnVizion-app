@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBackground, themeBorder, themeShadow, artworkColor, themeSurface } from "../themeColors";
 import { themeForeground } from "../themeColors";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -43,7 +44,7 @@ import { notificationTimezone } from "../notificationPreferences";
 import { supabase } from "../supabase";
 import { useCare } from "../store";
 import { Button, C, Card, Field, Icon, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 const INK = "#11113D";
 const MUTED = "#74718A";
@@ -266,60 +267,13 @@ function ChecklistGraphic() {
   );
 }
 
+const floatingChecklistPath = drift(2200, { y: -8, rotate: 1 });
 function FloatingChecklist({ reducedMotion }: { reducedMotion: boolean }) {
-  const float = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      float.setValue(0);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(float, {
-          toValue: 0,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-
-    loop.start();
-    return () => loop.stop();
-  }, [float, reducedMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        width: 214,
-        height: 184,
-        transform: [
-          {
-            translateY: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, -8],
-            }),
-          },
-          {
-            rotate: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: ["0deg", "1deg"],
-            }),
-          },
-        ],
-      }}
-    >
+    <LoopMotion frames={floatingChecklistPath} moving={!reducedMotion} pointerEvents="none"
+      style={{ width: 214, height: 184 }}>
       <ChecklistGraphic />
-    </Animated.View>
+    </LoopMotion>
   );
 }
 
@@ -442,79 +396,6 @@ function Metric({
         {label}
       </Text>
     </View>
-  );
-}
-
-function Shortcut({
-  icon,
-  title,
-  onPress,
-}: {
-  icon: string;
-  title: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flex: 1,
-        minWidth: 142,
-        minHeight: 74,
-        borderRadius: 22,
-        borderWidth: 1,
-        borderColor: themeBorder(LINE),
-        backgroundColor: themeBackground("#FFFFFF"),
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 11,
-        shadowColor: themeShadow("#3B2149"),
-        shadowOpacity: 0.04,
-        shadowRadius: 13,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: 1,
-        opacity: pressed ? 0.72 : 1,
-        transform: [{ scale: pressed ? 0.99 : 1 }],
-      })}
-    >
-      <View
-        style={{
-          width: 39,
-          height: 39,
-          borderRadius: 15,
-          backgroundColor: themeSurface(LAVENDER),
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Icon name={icon} size={20} color={themeForeground(PURPLE)} />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text
-          style={{
-            fontFamily: "DMSans_600SemiBold",
-            fontSize: 14,
-            color: themeForeground(INK),
-          }}
-        >
-          {title}
-        </Text>
-        <Text
-          style={{
-            fontFamily: "DMSans_400Regular",
-            fontSize: 11,
-            color: themeForeground(MUTED),
-          }}
-        >
-          Open
-        </Text>
-      </View>
-      <Icon name="chevron-forward-outline" size={17} color={themeForeground("#A899B3")} />
-    </Pressable>
   );
 }
 
@@ -898,21 +779,6 @@ export function CarePlanScreen() {
               <Metric value={summary.remaining} label="Remaining" />
             </View>
           </View>
-        </View>
-      </Entrance>
-
-      <Entrance delay={120} reducedMotion={reducedMotion}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          <Shortcut
-            icon="medical-outline"
-            title="Medications"
-            onPress={() => n.navigate("Medications")}
-          />
-          <Shortcut
-            icon="calendar-outline"
-            title="Appointment prep"
-            onPress={() => n.navigate("Appointments")}
-          />
         </View>
       </Entrance>
 

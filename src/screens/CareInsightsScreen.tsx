@@ -1,3 +1,4 @@
+import { LoopMotion, drift } from "../loopMotion";
 import { themeBackground, themeBorder, themeShadow, themeTint, artworkColor, themeSurface } from "../themeColors";
 import { themeForeground } from "../themeColors";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -24,9 +25,7 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
-import { transitionSteps } from "../content";
 import {
-  appointmentPreparation,
   buildCareTimeline,
   buildDailyActivity,
   medicationStats,
@@ -37,7 +36,7 @@ import { useCare } from "../store";
 import { Icon, S } from "../ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CareInsightsRibbonArt } from "../components/CareInsightsRibbonArt";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 if (
   Platform.OS === "android" &&
@@ -237,59 +236,13 @@ function CareInsightsTopBar({
   );
 }
 
+const floatingRibbonPath = drift(2300, { y: -7, rotate: 1.2 });
 function FloatingRibbon({ reducedMotion }: { reducedMotion: boolean }) {
-  const float = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      float.setValue(0);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, {
-          toValue: 1,
-          duration: 2300,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(float, {
-          toValue: 0,
-          duration: 2300,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [float, reducedMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        width: 252,
-        height: 205,
-        transform: [
-          {
-            translateY: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, -7],
-            }),
-          },
-          {
-            rotate: float.interpolate({
-              inputRange: [0, 1],
-              outputRange: ["0deg", "1.2deg"],
-            }),
-          },
-        ],
-      }}
-    >
+    <LoopMotion frames={floatingRibbonPath} moving={!reducedMotion} pointerEvents="none"
+      style={{ width: 252, height: 205 }}>
       <CareInsightsRibbonArt />
-    </Animated.View>
+    </LoopMotion>
   );
 }
 
@@ -646,128 +599,6 @@ function RecordedValueCard({
   );
 }
 
-function ProgressRing({ value, total }: { value: number; total: number }) {
-  const size = 58;
-  const stroke = 6;
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const ratio = total > 0 ? Math.max(0, Math.min(1, value / total)) : 0;
-
-  return (
-    <View
-      accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: total || 1, now: total ? value : 0 }}
-      style={{ width: size, height: size }}
-    >
-      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke={themeTint("#E7E7EE")}
-          strokeWidth={stroke}
-        />
-        {ratio > 0 && (
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke={themeForeground(PURPLE)}
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={circumference * (1 - ratio)}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-        )}
-      </Svg>
-    </View>
-  );
-}
-
-function PreparationRow({
-  title,
-  subtitle,
-  icon,
-  value,
-  total,
-  onPress,
-}: {
-  title: string;
-  subtitle: string;
-  icon: string;
-  value: number;
-  total: number;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${title}. ${value} of ${total} preparation items completed`}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 86,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-        paddingVertical: 12,
-        opacity: pressed ? 0.72 : 1,
-        transform: [{ scale: pressed ? 0.995 : 1 }],
-      })}
-    >
-      <View
-        style={{
-          width: 52,
-          height: 52,
-          borderRadius: 22,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: themeSurface(SOFT_LAVENDER),
-        }}
-      >
-        <Icon name={icon} size={25} color={themeForeground("#4E398E")} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text
-          style={{
-            fontFamily: "DMSans_600SemiBold",
-            fontSize: 14,
-            lineHeight: 19,
-            color: themeForeground(INK),
-          }}
-        >
-          {title}
-        </Text>
-        <Text
-          style={{
-            fontFamily: "DMSans_400Regular",
-            fontSize: 12,
-            lineHeight: 18,
-            color: themeForeground(MUTED),
-          }}
-        >
-          {subtitle}
-        </Text>
-      </View>
-      <ProgressRing value={value} total={total} />
-      <Text
-        style={{
-          minWidth: 34,
-          textAlign: "center",
-          fontFamily: "DMSans_600SemiBold",
-          fontSize: 13,
-          color: themeForeground(INK),
-        }}
-      >
-        {value}/{total}
-      </Text>
-      <Icon name="arrow-forward-outline" size={20} color={themeForeground("#5D5870")} />
-    </Pressable>
-  );
-}
-
 function InfoPanel() {
   return (
     <View
@@ -840,10 +671,6 @@ export function CareInsightsScreen() {
     () => medicationStats(state.medicationRecords),
     [state.medicationRecords],
   );
-  const appointment = useMemo(
-    () => appointmentPreparation(state.appointment, state.questions),
-    [state.appointment, state.questions],
-  );
   const timeline = useMemo(
     () => buildCareTimeline(state.entries, state.medicationRecords, 12),
     [state.entries, state.medicationRecords],
@@ -854,10 +681,6 @@ export function CareInsightsScreen() {
   const profileName = state.careRecipientName.trim() || "Care profile";
   const profileInitial = profileName.charAt(0).toLocaleUpperCase() || "C";
   const stackRecordedCards = width < 390;
-  const appointmentSubtitle =
-    state.appointment.title.trim() && state.appointment.title.trim() !== "Next appointment"
-      ? state.appointment.title.trim()
-      : "Prepare for visit";
 
   function toggleInfo(setter: React.Dispatch<React.SetStateAction<boolean>>) {
     if (!reducedMotion) {
@@ -1306,31 +1129,6 @@ export function CareInsightsScreen() {
               <Icon name="arrow-forward-outline" size={17} color={themeForeground(PURPLE)} />
             </Pressable>
           </View>
-        </View>
-      </Entrance>
-
-      <Entrance delay={180} reducedMotion={reducedMotion}>
-        <View style={{ gap: 10 }}>
-          <SectionTitle>Getting ready</SectionTitle>
-          <GlassCard style={{ paddingHorizontal: 14, paddingVertical: 0, overflow: "hidden" }}>
-            <PreparationRow
-              title="Next appointment"
-              subtitle={appointmentSubtitle}
-              icon="calendar-clear-outline"
-              value={appointment.ready}
-              total={appointment.total}
-              onPress={() => n.navigate("Appointments")}
-            />
-            <View style={{ height: 1, backgroundColor: themeBackground("#E5E1E9") }} />
-            <PreparationRow
-              title="Hospital to home"
-              subtitle="Open checklist"
-              icon="home-outline"
-              value={state.transition.length}
-              total={transitionSteps.length}
-              onPress={() => n.navigate("Transition")}
-            />
-          </GlassCard>
         </View>
       </Entrance>
 

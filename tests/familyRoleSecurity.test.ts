@@ -86,5 +86,17 @@ test("family privacy settings do not offer unavailable care-team administration"
   const privacy=read("../src/screens/PrivacyDataScreen.tsx");
   assert.match(privacy,/state\.accessRole === "owner" \|\| state\.accessRole === "caregiver"/);
   assert.match(privacy,/n\.navigate\("CareTeam"\)/);
-  assert.match(privacy,/Family Members can view approved information/);
+  assert.match(privacy,/\{canReviewTeam && \(\s*<Button\s+title="Review care team & sharing"/);
+  assert.match(privacy,/Your Primary Advocate manages who has access/);
+});
+
+test("family startup skips all raw care queries even before row-level security", () => {
+  const loader = read("../src/backend.ts").split("export async function loadCareData(")[1].split("export async function loadVitalsHistory")[0];
+  const beforeQueries = loader.slice(0,loader.indexOf("await Promise.all("));
+  assert.match(beforeQueries,/if \(profile\.accessRole === "viewer"\) \{\s*return \{/);
+  assert.match(beforeQueries,/appointmentFromRow\(null\)/);
+  for(const field of ["entries","medications","medicationRecords","transition","questions","questionIds"]) {
+    assert.ok(beforeQueries.includes(field + ": []"));
+  }
+  assert.doesNotMatch(beforeQueries,/\.from\(/);
 });

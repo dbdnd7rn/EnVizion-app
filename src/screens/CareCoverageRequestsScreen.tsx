@@ -62,7 +62,7 @@ import {
   YesNo,
 } from "../components/CareKit";
 import { Button, C, Field, Page, S, Txt } from "../ui";
-import { useNav } from "./MainScreens";
+import { useNav } from "../useNav";
 
 type Props = NativeStackScreenProps<RootStack, "CareCoverageRequests">;
 
@@ -657,25 +657,6 @@ export function CareCoverageRequestsScreen({ route }: Props) {
         </>
       )}
 
-      <List>
-        <ListRow
-          left={<RowIcon name="calendar-outline" />}
-          title="See the schedule"
-          onPress={() => n.navigate("CareSchedule")}
-        />
-        <ListRow
-          left={<RowIcon name="people-outline" />}
-          title="Who is here now"
-          onPress={() => n.navigate("CareContinuity")}
-        />
-        {owner && (
-          <ListRow
-            left={<RowIcon name="bar-chart-outline" />}
-            title="How well shifts were filled"
-            onPress={() => n.navigate("CoverageInsights")}
-          />
-        )}
-      </List>
       <Txt style={S.small}>
         In an emergency, call your local emergency number. This page does not send help.
       </Txt>

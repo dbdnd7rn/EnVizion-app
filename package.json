@@ -1,6 +1,6 @@
 {
   "name": "envizion-life",
-  "version": "0.1.0",
+  "version": "0.1.9",
   "private": true,
   "main": "index.ts",
   "scripts": {
@@ -10,10 +10,10 @@
     "ios": "expo start --ios",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test --test-isolation=none tests/*.test.ts",
-    "build:web": "npm run typecheck && npm test && expo export --platform web && node scripts/prepare-iphone-pwa.mjs",
+    "build:web": "npm run typecheck && npm test && expo export --platform web && node scripts/prepare-iphone-pwa.mjs && node scripts/verify-web-server.mjs",
     "smoke:dist": "node scripts/verify-web-export.mjs",
     "smoke:live": "node scripts/live-smoke.mjs",
-    "preflight:native": "node scripts/verify-native-branding.mjs",
+    "preflight:native": "node scripts/verify-native-branding.mjs && node scripts/verify-native-release.mjs",
     "audit:prod": "npm audit --omit=dev"
   },
   "dependencies": {
@@ -56,6 +56,7 @@
     "@electric-sql/pglite": "0.5.8",
     "@expo/ngrok": "^4.1.0",
     "@types/react": "~19.2.4",
+    "serve": "14.2.4",
     "supabase": "2.117.0",
     "typescript": "~6.0.3"
   },
@@ -65,9 +66,9 @@
     "shell-quote": "1.12.0",
     "source-map-js": "1.2.2",
     "undici": "6.29.1",
-    "node-forge": "1.4.4",
+    "node-forge": "1.5.0",
     "glob": "14.0.7",
-    "minimatch": "11.0.10",
+    "minimatch": "11.0.31",
     "cross-spawn": "7.1.2",
     "@expo/cli": "57.0.35",
     "react-native-svg": {
@@ -78,6 +79,15 @@
     },
     "simple-plist": {
       "plist": "5.0.1"
-    }
+    },
+    "serve": {
+      "ajv": "8.18.0",
+      "compression": "1.8.2",
+      "serve-handler": {
+        ".": "6.1.7",
+        "minimatch": "3.1.5"
+      }
+    },
+    "ua-parser-js": "1.0.42"
   }
 }
