@@ -527,7 +527,7 @@ function SignedInNavigation() {
           <Stack.Screen
             name="Medications"
             component={themedScreen(MedicationManagementScreen)}
-            options={{ headerShown: false }}
+            options={{ title: "Medications" }}
           />
           <Stack.Screen
             name="Summary"

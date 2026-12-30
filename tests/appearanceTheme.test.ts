@@ -146,7 +146,7 @@ test("hero and shared SVG artwork use artwork colors, not UI background tint", (
   assert.match(reader, /artworkColor\("#F0C8B5"\)/);
   assert.doesNotMatch(reader, /themeTint\(/);
   for (const [path, begin, end] of [
-    ["screens/MedicationManagementScreen.tsx", "function MedicationHeroGraphic()", "function FloatingMedicationHero("],
+    ["screens/MedicationManagementScreen.tsx", "function MedicationHeroGraphic()", "export function MedicationManagementScreen("],
     ["screens/SummaryScreen.tsx", "function FolderGraphic()", "function FloatingFolder("],
   ]) {
     const content = readFileSync(new URL("../src/" + path, import.meta.url), "utf8");
