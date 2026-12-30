@@ -11,8 +11,8 @@ export async function submitPilotFeedback(input: {
   detail: string;
   careRecipientId?: string | null;
   inPilot: boolean;
-  /** Only an owner may name their care profile on a support request. The database refuses anyone else's. */
-  ownsCareProfile: boolean;
+  /** Only people who can edit a care profile may name it on a support request. The database refuses anyone else. */
+  editsCareProfile: boolean;
 }) {
   const summary = input.summary.trim();
   const detail = input.detail.trim();
@@ -47,7 +47,7 @@ export async function submitPilotFeedback(input: {
     .from("support_requests")
     .insert({
       user_id: user.id,
-      care_recipient_id: input.ownsCareProfile ? input.careRecipientId ?? null : null,
+      care_recipient_id: input.editsCareProfile ? input.careRecipientId ?? null : null,
       topic,
       context: summary + "\n\n" + detail,
       preferred_channel: "In-app inbox",

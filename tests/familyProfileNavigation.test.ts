@@ -81,7 +81,7 @@ test("family feedback reaches the team Inbox, and testers' feedback stays where 
   assert.equal(feedbackTopic("bug", true), null);
   assert.equal(feedbackTopic("experience", true), "Pilot feedback · Experience");
   assert.equal(feedbackTopic("suggestion", true), "Pilot feedback · Suggestion");
-  // The database lets only an owner name their care profile, so nobody else may attach one.
+  // The database lets only people who can edit a care profile name it, so nobody else may attach one.
   const send = readFileSync(new URL("../src/pilotFeedback.ts", import.meta.url), "utf8");
-  assert.match(send, /care_recipient_id: input\.ownsCareProfile \? input\.careRecipientId \?\? null : null/);
+  assert.match(send, /care_recipient_id: input\.editsCareProfile \? input\.careRecipientId \?\? null : null/);
 });

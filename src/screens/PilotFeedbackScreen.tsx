@@ -94,7 +94,7 @@ export function PilotFeedbackScreen() {
         detail,
         careRecipientId: state.careRecipientId,
         inPilot,
-        ownsCareProfile: state.accessRole === "owner",
+        editsCareProfile: state.accessRole === "owner" || state.accessRole === "caregiver",
       });
       setSummary("");
       setDetail("");
