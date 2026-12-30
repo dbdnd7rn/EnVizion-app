@@ -209,12 +209,12 @@ export function EmergencyGuidanceModal({
             </Txt>
           </Card>
 
-          <Button
+          {canEdit && <Button
             title="View care contacts"
             icon="people-outline"
             secondary
             onPress={onViewContacts}
-          />
+          />}
           <Button
             title="Back to emergency information"
             icon="arrow-back-outline"

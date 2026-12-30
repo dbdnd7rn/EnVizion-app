@@ -83,3 +83,7 @@ test("a complete, consent-current pilot with all 3 types can have clear operatio
   });
   assert.deepEqual(result, { level: "ready", issues: [] });
 });
+
+test("a count alone never proves all three document types are live", () => {
+  assert.equal(launchReadiness({pilot, operations, publishedRequiredDocuments: 3}).level, "blocked");
+});

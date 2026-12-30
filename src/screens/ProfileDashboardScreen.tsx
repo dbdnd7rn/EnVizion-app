@@ -1,3 +1,4 @@
+import { useActivePilot } from "../PilotConsentGate";
 import { themeTint } from "../themeColors";
 import { themeBackground, themeForeground, themeBorder, themeShadow, themeIconSurface } from "../themeColors";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -146,6 +147,7 @@ function HeroReveal({ children, delay = 0 }: { children: React.ReactNode; delay?
 }
 
 export function ProfileDashboardScreen() {
+  const activePilot = useActivePilot();
   const n = useNav();
   const { state, dispatch } = useCare();
   const { user, signOut } = useAuth();
@@ -373,12 +375,12 @@ export function ProfileDashboardScreen() {
               icon={item.icon} onPress={() => n.navigate(item.route)} />
           ))}
         </View>
-        <View style={{ flexDirection: "row", gap: 9 }}>
+        {activePilot && <View style={{ flexDirection: "row", gap: 9 }}>
           {settings.slice(2).map((item) => (
             <MiniEntry key={item.title} title={item.title} subtitle={item.subtitle}
               icon={item.icon} onPress={() => n.navigate(item.route)} />
           ))}
-        </View>
+        </View>}
         {planLine && (
           <ProfileEntry title="Plans & billing" subtitle={planLine}
             icon="card-outline" onPress={() => n.navigate("Plans")} />

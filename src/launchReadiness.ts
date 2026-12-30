@@ -34,14 +34,10 @@ export function launchReadiness(input: {
     };
   }
 
-  const missingDocuments = input.publishedRequiredDocumentTypes
-    ? missingPilotDocumentTypes(input.publishedRequiredDocumentTypes)
-    : null;
-  const missingRequiredDocuments = missingDocuments !== null
-    ? missingDocuments.length > 0
-    : input.publishedRequiredDocuments < requiredPilotDocumentTypes.length;
+  const missingDocuments = missingPilotDocumentTypes(input.publishedRequiredDocumentTypes ?? []);
+  const missingRequiredDocuments = missingDocuments.length > 0 || input.publishedRequiredDocuments < requiredPilotDocumentTypes.length;
 
-  if (missingDocuments?.length) {
+  if (missingDocuments.length) {
     issues.push(
       "Required participation documents are not all published: " +
       missingDocuments.map((type) => pilotDocumentLabels[type]).join(", "),
@@ -87,6 +83,7 @@ export function launchReadiness(input: {
 
   const hardBlock =
     missingRequiredDocuments ||
+    input.pilot.activePilot === 0 ||
     input.operations.failedPacketExports24h > 0 ||
     (
       input.pilot.activePilot > 0 &&

@@ -25,6 +25,8 @@ function actionLabel(document: ProgramDocument) {
 
 // Each successful check starts one new care-access check, even on a
 // fast background/foreground cycle batched into one React render.
+const ActivePilot = React.createContext(false);
+export const useActivePilot = () => React.useContext(ActivePilot);
 const ConsentRevision = React.createContext<number | null>(null);
 export const useConsentRevision = () => React.useContext(ConsentRevision);
 
@@ -83,7 +85,9 @@ export function PilotConsentGate({
     return (
       <WorkspaceCover checking={loading}>
         <ConsentRevision.Provider value={loading ? null : requestSerialRef.current}>
-          {children}
+          <ActivePilot.Provider value={state.enrolled && state.status === "active"}>
+            {children}
+          </ActivePilot.Provider>
         </ConsentRevision.Provider>
       </WorkspaceCover>
     );

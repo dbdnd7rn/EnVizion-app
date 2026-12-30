@@ -415,6 +415,16 @@ export async function loadCareData(
   const { careRecipientId } = profile;
   void recordCareWorkspaceOpen(careRecipientId, userId);
 
+  // The family screens fetch approved reports and explicitly shared visits via
+  // their own scoped APIs. Never even ask for a raw clinical snapshot on entry.
+  if (profile.accessRole === "viewer") {
+    return {
+      ...profile, ...appointmentFromRow(null),
+      entries: [], medications: [], medicationRecords: [], transition: [],
+      questions: [], questionIds: [], saved: [],
+    };
+  }
+
   const [
     observationsResult,
     medicationsResult,

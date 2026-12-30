@@ -1,3 +1,4 @@
+import { needsDocumentReview } from "../documentReview";
 import React, { useState } from "react";
 import { Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -235,8 +236,8 @@ export function AppHealthScreen() {
   const tone = (count: number) => (count ? "bad" : "plain") as "bad" | "plain";
   return (
     <AdminPage message={message} onDismiss={() => setMessage("")}
-      title={readiness.level === "ready" ? "Everything is working." : readiness.level === "blocked" ? "Some things need fixing." : "A few things to check."}
-      body={readiness.level === "ready" ? "No errors or failed deliveries right now." : undefined}>
+      title={readiness.level === "ready" ? "Pilot operations look good." : readiness.level === "blocked" ? "Some things need fixing." : "A few things to check."}
+      body={readiness.level === "ready" ? "See Launch for device checks and final approval." : undefined}>
       {readiness.issues.length > 0 && <AdminGroup>{readiness.issues.map((issue) => <AdminRow key={issue} title={issue} />)}</AdminGroup>}
       <AdminGroup title="Last 24 hours">
         <AdminRow title="Notifications that failed" count={operations.pushDeliveryErrors24h} tone={tone(operations.pushDeliveryErrors24h)} />
@@ -325,6 +326,7 @@ export function ProgramDocumentsScreen() {
       <AdminButton title={busy ? "Saving…" : "Save draft"} disabled={busy !== null || !editor.title.trim() || !editor.body.trim()}
         onPress={() => void run("save", async () => { await saveProgramDocument({ ...editor, title: editor.title.trim(), body: editor.body.trim() }); }, "Draft saved.").then((saved) => { if (saved) setEditor(null); })} />
       <AdminLink title="Cancel" disabled={busy !== null} onPress={() => setEditor(null)} />
+      {needsDocumentReview(editor.title, editor.body) && <AdminNote>Complete the title and text. Replace every [[review prompt]] with confirmed details before publishing.</AdminNote>}
       <AdminNote>Have the right clinical, privacy and legal people read it before you publish.</AdminNote>
     </AdminPage>
   );
@@ -333,16 +335,18 @@ export function ProgramDocumentsScreen() {
     <AdminRow key={item.id} title={documentLabels[item.documentType]} detail={`${item.title}, version ${item.version}`}
       note={item.status === "published" ? (isCurrent(item) ? "Live" : "Starts later") : words(item.status)} tone={isCurrent(item) ? "good" : item.status === "draft" ? "warn" : "plain"}
       open={open === item.id} onPress={() => { setConfirming(null); setOpen(open === item.id ? null : item.id); }}>
-      <Text numberOfLines={6} style={T.body()}>{item.body}</Text>
+      <Text selectable style={T.body()}>{item.body}</Text>
       {item.effectiveAt && <AdminNote>Live from {new Date(item.effectiveAt).toLocaleDateString()}.</AdminNote>}
       {confirming === item.id ? (
         <AdminConfirm danger={item.status === "published"} disabled={busy !== null} onCancel={() => setConfirming(null)}
-          question={item.status === "draft" ? "Publish this now? Everyone in the pilot will be asked to accept it." : "Take this down? Invited or active pilot members cannot enter until a new version is published."}
+          question={item.status === "draft" ? "Has the responsible reviewer approved this exact version? Publishing asks everyone in the pilot to accept it." : "Take this down? Invited or active pilot members cannot enter until a new version is published."}
           confirm={item.status === "draft" ? "Publish" : "Take down"}
           onConfirm={() => { setConfirming(null); void run(item.id, () => item.status === "draft" ? publishProgramDocument(item.id) : retireProgramDocument(item.id), item.status === "draft" ? "Published." : "Taken down."); }} />
       ) : item.status === "draft" ? (
         <>
-          <AdminButton title="Publish" disabled={busy !== null} onPress={() => setConfirming(item.id)} />
+          {needsDocumentReview(item.title, item.body)
+            ? <AdminNote>Review needed. Edit this draft and replace the text in double brackets before publishing.</AdminNote>
+            : <AdminButton title="Publish" disabled={busy !== null} onPress={() => setConfirming(item.id)} />}
           <AdminLink title="Edit draft" disabled={busy !== null} onPress={() => setEditor({ documentId: item.id, documentType: item.documentType, title: item.title, body: item.body })} />
         </>
       ) : item.status === "published" ? <AdminLink title="Take down" danger disabled={busy !== null} onPress={() => setConfirming(item.id)} /> : null}

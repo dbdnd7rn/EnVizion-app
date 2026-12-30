@@ -62,25 +62,13 @@ npm run build:web
 npm run smoke:dist
 ```
 
-## Native release preparation
+## Release preparation
 
-`eas.json` contains preview and production build profiles. Before any store submission, link the repository to the correct Expo/EAS account and provide Apple/Google store credentials. Store submission is intentionally not automated without those real account credentials.
-
-## Current external launch dependencies
-
-The software foundation is built, but a real pilot/launch cannot be manufactured by code. As of 24 September 2026 the production pilot database still has no enrolled pilot participants, launch waves, acceptance runs, recovery drills or sign-offs; all eight clinical-content records remain Draft.
-
-Before a real release decision:
-1. Publish the approved Privacy Notice, Pilot Consent and Terms of Use.
-2. Obtain Dr. Delphine Tolbert / EnVizion Life clinical review and publish approved clinical content.
-3. Enroll real pilot participants and establish real Owner/Caregiver/Viewer care access.
-4. Run real iOS, Android and web acceptance journeys on actual target devices.
-5. Record recovery drills, resolve pilot feedback and complete launch-wave sign-off.
-6. Confirm launch jurisdiction/emergency wording, data-retention policy and operational support coverage.
-7. Enable Supabase leaked-password protection in Auth settings.
-8. Link EAS/store accounts and complete App Store / Google Play review requirements.
-
-See `RELEASE_HANDOFF.md` for the final technical and operational handoff.
+Read [the release checklist](docs/RELEASE_CHECKLIST.md) before an internal pilot or a store submission.
+Use the live staff workspace to confirm approvals and sign-off. Earlier dated reports in this
+repository are historical snapshots. The Expo project and native identifiers are configured.
+Run `npm run preflight:native` for configuration and branding, then
+`node scripts/verify-native-release.mjs --require-env` in the intended build environment.
 
 ## Safety boundary
 

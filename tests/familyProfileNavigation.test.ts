@@ -41,3 +41,21 @@ test("family profile reuses the secure avatar store and offers personal settings
   assert.match(avatar, /\.upsert\(\{ id: userId, avatar_url: nextPath \}/);
   assert.doesNotMatch(profile, /CareTeamScreen|CarePlanScreen|MedicationManagementScreen/);
 });
+
+test("pilot validation is reachable by all four roles without adding private tools to family accounts", () => {
+  const patient = readFileSync(new URL("../src/screens/PatientExperience.tsx", import.meta.url), "utf8");
+  const staff = readFileSync(new URL("../src/screens/ProfileDashboardScreen.tsx", import.meta.url), "utf8");
+  const [caregiver, restricted] = app.split('state.accessRole === "patient" ? (');
+  const [recipient, family] = restricted.split("</Stack.Navigator>")[0].split(") : (");
+  for (const branch of [caregiver,recipient,family]) {
+    assert.match(branch, /name="LaunchValidation"/);
+    assert.match(branch, /name="PilotFeedback"/);
+  }
+  for (const page of [patient,profile,staff]) {
+    assert.match(page,/useActivePilot\(\)/);
+    assert.match(page,/"LaunchValidation"/);
+  }
+  assert.match(recipient,/name="CareDocuments"/);
+  assert.match(recipient,/name="Emergency"/);
+  assert.doesNotMatch(family,/name="(CarePacket|CareDocuments|Emergency)"/);
+});

@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import {
-  checkoutAllowedOn, parseBillingReturn,
+  checkBillingOverview, checkoutAllowedOn, parseBillingReturn,
   type BillingOverview, type BillingReturn,
 } from "./billingHelpers";
 import { supabase } from "./supabase";
@@ -30,7 +30,7 @@ export function rememberedBilling(userId: string | undefined) {
 export async function loadBilling(sync = false) {
   const { data } = await supabase.auth.getSession();
   const userId = data.session?.user.id;
-  const overview = await invokeBilling<BillingOverview>({ action: "overview", sync });
+  const overview = checkBillingOverview(await invokeBilling<BillingOverview>({ action: "overview", sync }));
   if (userId) remembered = { userId, overview };
   return overview;
 }

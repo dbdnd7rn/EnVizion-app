@@ -1,6 +1,6 @@
 # EnVizion Life Release Handoff
 
-Date: 24 September 2026
+For the current build, use [the release checklist](docs/RELEASE_CHECKLIST.md). The notes below began on 24 September 2026 and describe earlier builds.
 
 ## Production endpoints
 

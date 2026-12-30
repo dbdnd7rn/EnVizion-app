@@ -8,7 +8,7 @@ import {
 } from "../supabase/functions/_shared/billingCore.ts";
 import { createBillingHandler } from "../supabase/functions/billing/handler.ts";
 import {
-  checkoutAllowedOn, formatMoney, parseBillingReturn, planEntryLine, planTerms, subscriptionSummary,
+  checkBillingOverview, checkoutAllowedOn, formatMoney, parseBillingReturn, planEntryLine, planTerms, subscriptionSummary,
 } from "../src/billingHelpers.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -338,4 +338,13 @@ test("only the server can read or change billing records", async () => {
   await db.exec("delete from auth.users");
   assert.equal((await db.query("select * from public.billing_customers")).rows.length, 0);
   await db.close();
+});
+
+test("incomplete payment data cannot be cached and crash the next profile visit", () => {
+  const off = { enabled: false, testMode: false, plans: [], subscription: null, purchases: [] };
+  assert.equal(checkBillingOverview(off),off);
+  for (const malformed of [{enabled:false},null,{...off,purchases:undefined},
+    {...off,plans:[null]}, {...off,purchases:[{}]}, {...off,subscription:{}}]) {
+    assert.throws(() => checkBillingOverview(malformed as any),/incomplete/);
+  }
 });

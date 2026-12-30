@@ -1,3 +1,4 @@
+import { useActivePilot } from "../PilotConsentGate";
 import React, { useCallback, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -265,6 +266,7 @@ export function AccountCareAccessPanel() {
 }
 
 export function FamilyProfileScreen() {
+  const activePilot = useActivePilot();
   const n = useNav();
   const { state } = useCare();
   const { user, signOut } = useAuth();
@@ -294,12 +296,17 @@ export function FamilyProfileScreen() {
       icon: "notifications-outline",
       route: "NotificationSettings",
     },
-    {
+    ...(activePilot ? [{
+      title: "Pilot launch validation",
+      subtitle: "Check your family access and device.",
+      icon: "flag-outline",
+      route: "LaunchValidation",
+    }, {
       title: "Send feedback",
       subtitle: "Report a problem or suggest an improvement.",
       icon: "chatbubble-ellipses-outline",
       route: "PilotFeedback",
-    },
+    }] as const : []),
   ] as const;
 
   return (
