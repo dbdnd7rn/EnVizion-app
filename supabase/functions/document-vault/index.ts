@@ -167,11 +167,13 @@ async function notifyCareTeam(
       .select("owner_id")
       .eq("id", careRecipientId)
       .maybeSingle(),
+    // Only people who can open the vault. The alert carries the document's name.
     admin
       .from("care_recipient_members")
       .select("user_id")
       .eq("care_recipient_id", careRecipientId)
-      .eq("status", "active"),
+      .eq("status", "active")
+      .in("role", ["owner", "caregiver", "patient"]),
   ]);
 
   const recipients = new Set<string>();
@@ -414,8 +416,12 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Document not found." }, 404);
       }
 
+      // Family Members read only the reports and visits shared with them. A document ID
+      // from an old alert, or from an earlier caregiver role, must not open the vault.
       const access = await accessFor(admin, user.id, document.care_recipient_id);
-      if (!access) return json({ error: "Document access denied." }, 403);
+      if (!access || access.role === "viewer") {
+        return json({ error: "Document access denied." }, 403);
+      }
 
       const { data: signed, error: signedError } = await admin.storage
         .from(BUCKET)

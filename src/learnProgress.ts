@@ -30,6 +30,10 @@ export function forgetPlace(places: LearnPlaces, id: string): LearnPlaces {
   const { [id]: _removed, ...rest } = places;
   return rest;
 }
+/** Finishing step 2 ends the guide for someone who read their way there. Opening Track on its own keeps their page. */
+export function finishTrack(places: LearnPlaces, id: string): LearnPlaces {
+  return places[id]?.step === "Track" ? forgetPlace(places, id) : places;
+}
 function keep(places: LearnPlaces, place: LearnPlace): LearnPlaces {
   return Object.fromEntries(Object.values({ ...places, [place.id]: place }).sort((a, b) => b.at - a.at).slice(0, MAX_PLACES).map((p) => [p.id, p]));
 }
