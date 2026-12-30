@@ -135,7 +135,8 @@ test("information that failed to load is never listed as not added, and a snapsh
   assert.match(screen,/live && careRecipientId \? buildEmergencyOfflineSummary\(careRecipientId, data\) : null/);
   assert.match(screen,/setLoadIssue\(\s*accessDenied/);
   assert.match(screen,/title="Try again"/);
-  assert.equal(screen.split("locked={!live}").length - 1, 8);
+  assert.equal(screen.split("locked={!live}").length - 1, 7);
+  assert.equal(screen.split("locked={!live || readOnly}").length - 1, 1);
   assert.equal(screen.split("disabled={!live}").length - 1, 3);
 });
 

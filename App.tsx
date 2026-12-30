@@ -673,6 +673,10 @@ function SignedInNavigation() {
             </>
           ) : state.accessRole === "patient" ? (
             <>
+              <Stack.Screen name="LaunchValidation" component={themedScreen(LaunchValidationScreen)} options={{ title: "Pilot launch validation" }}/>
+              <Stack.Screen name="PilotFeedback" component={themedScreen(PilotFeedbackScreen)} options={{ title: "Pilot feedback" }}/>
+              <Stack.Screen name="Emergency" component={themedScreen(EmergencyCenterScreen)} options={{ headerShown: false }}/>
+              <Stack.Screen name="CareDocuments" component={themedScreen(CareDocumentsScreen)} options={{ title: "Care Document Vault" }}/>
               <Stack.Screen name="PatientDay" component={themedScreen(PatientDayScreen)} options={{ title: "My Day" }}/>
               <Stack.Screen name="PatientMedications" component={themedScreen(PatientMedicationsScreen)} options={{ title: "My Medications" }}/>
               <Stack.Screen name="PatientAppointments" component={themedScreen(PatientAppointmentsScreen)} options={{ title: "My Appointments" }}/>
@@ -687,6 +691,7 @@ function SignedInNavigation() {
             </>
           ) : (
             <>
+              <Stack.Screen name="LaunchValidation" component={themedScreen(LaunchValidationScreen)} options={{ title: "Pilot launch validation" }}/>
               <Stack.Screen name="FamilyAppointments" component={themedScreen(FamilyAppointmentsScreen)}
                 options={{title:"Shared appointments",headerShown:false}}/>
               <Stack.Screen name="CareTeamChat" component={themedScreen(CareTeamChatScreen)}

@@ -493,10 +493,10 @@ export function EmergencyCenterScreen() {
   function openPreparednessItem(key: EmergencyPreparednessItem["key"]) {
     switch (key) {
       case "emergency_number": openProfileDetail("hospital"); break;
-      case "primary_contact": n.navigate("CareContacts"); break;
+      case "primary_contact": if (!readOnly) n.navigate("CareContacts"); break;
       case "allergies": openProfileDetail("allergies"); break;
       case "conditions": openProfileDetail("conditions"); break;
-      case "medication_review": n.navigate("Medications"); break;
+      case "medication_review": if (readOnly) n.navigate("PatientMedications"); else n.navigate("Medications"); break;
       case "key_documents": n.navigate("CareDocuments"); break;
     }
   }
@@ -970,7 +970,7 @@ export function EmergencyCenterScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Emergency information help"
-          onPress={() => n.navigate("Resources")}
+          onPress={() => readOnly ? setEmergencyGuideOpen(true) : n.navigate("Resources")}
           style={({ pressed }) => ({
             width: 48,
             height: 48,
@@ -1434,7 +1434,7 @@ export function EmergencyCenterScreen() {
               <View style={S.between}>
                 <View style={{ flex: 1, gap: 3 }}>
                   <Text accessibilityRole="header" style={S.h2}>What helpers will ask</Text>
-                  {live && (
+                  {live && !readOnly && (
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={completeness.completed + " of " + completeness.total + " essentials ready"}
@@ -1520,7 +1520,7 @@ export function EmergencyCenterScreen() {
                   onHint={() => openPreparednessItem("medication_review")}
                   locked={!live}
                   readOnly={readOnly}
-                  onPress={() => n.navigate("Medications")}
+                  onPress={() => openPreparednessItem("medication_review")}
                 />
                 <PulseRow
                   title="Main contact"
@@ -1530,9 +1530,9 @@ export function EmergencyCenterScreen() {
                     .filter(Boolean).join("\n")}
                   icon="call-outline"
                   alive={Boolean(shown.emergencyContactName && shown.emergencyContactPhone)}
-                  locked={!live}
+                  locked={!live || readOnly}
                   readOnly={readOnly}
-                  onPress={() => n.navigate("CareContacts")}
+                  onPress={() => openPreparednessItem("primary_contact")}
                 />
                 <PulseRow
                   title="Hospital"
@@ -1629,7 +1629,7 @@ export function EmergencyCenterScreen() {
                   <Button title="One page" icon="print-outline" secondary
                     disabled={busy || !criticalSummary} onPress={() => void exportOnePageSummary()} />
                 </View>
-                {live && (
+                {live && !readOnly && (
                   <View style={{ flex: 1 }}>
                     <Button title="Full packet" icon="folder-open-outline" secondary
                       onPress={() => n.navigate("CarePacket")} />

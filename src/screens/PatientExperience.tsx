@@ -1,3 +1,4 @@
+import { useActivePilot } from "../PilotConsentGate";
 import { activeAppearance } from "../themeColors";
 import React, { useCallback, useMemo, useState } from "react";
 import { FadeIn as PatientReveal } from "../navigationMotion";
@@ -322,6 +323,10 @@ export function PatientCareHubScreen() {
         accent="#E6F2EB" onPress={() => n.navigate("PatientHealth")}/>
       <PatientTile title="History" detail="Recorded activity" icon="time-outline"
         accent="#F7EEF3" onPress={() => n.navigate("PatientHistory")}/>
+      <PatientTile title="Emergency info" detail="My saved details" icon="medical-outline"
+        accent="#FBE4E8" onPress={() => n.navigate("Emergency")}/>
+      <PatientTile title="Care Vault" detail="Shared documents" icon="folder-open-outline"
+        accent="#E9E9FA" onPress={() => n.navigate("CareDocuments")}/>
       <PatientTile title="EnVizion AI" detail="Private care toolkit" icon="sparkles-outline"
         accent="#EAE2F8" onPress={() => n.navigate("Assistant")}/>
     </View>
@@ -779,6 +784,7 @@ export function PatientHistoryScreen() {
   </Page>;
 }
 export function PatientProfileScreen() {
+  const activePilot = useActivePilot();
   const n = useNav();
   const { state } = useCare();
   const { signOut, session } = useAuth();
@@ -841,6 +847,10 @@ export function PatientProfileScreen() {
       onPress={() => n.navigate("NotificationSettings")}/>
     <PatientAction icon="shield-checkmark-outline" title="Privacy"
       onPress={() => n.navigate("PrivacyData")}/>
+    {activePilot && <>
+      <PatientAction icon="flag-outline" title="Pilot launch validation" onPress={() => n.navigate("LaunchValidation")}/>
+      <PatientAction icon="chatbubble-ellipses-outline" title="Pilot feedback" onPress={() => n.navigate("PilotFeedback")}/>
+    </>}
     <Pressable accessibilityRole="button" accessibilityLabel="Sign out"
       onPress={() => void signOut()} style={{ minHeight: 52, borderRadius: 20,
         backgroundColor: themeBackground("#F5EDF7"), borderWidth: 1,

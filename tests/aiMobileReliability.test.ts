@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { keyboardOverlap } from "../src/keyboardOverlap.ts";
 import { toolkitReply } from "../supabase/functions/care-ai/toolkit.ts";
 
 const client = readFileSync(new URL("../src/assistant/careAI.ts", import.meta.url), "utf8");
@@ -42,8 +43,10 @@ test("iOS AI composer is moved above the keyboard with frame events", () => {
   assert.match(screen, /keyboardWillHide/);
   assert.match(screen, /keyboardDidHide/);
   assert.match(screen, /Dimensions\.get\("screen"\)\.height - screenY/);
-  assert.match(screen, /paddingBottom: Platform\.OS === "ios" \? keyboardInset : 0/);
-  assert.match(screen, /automaticallyAdjustKeyboardInsets=\{Platform\.OS !== "ios"\}/);
+  assert.match(screen, /paddingBottom: keyboardInset/);
+  assert.match(screen, /automaticallyAdjustKeyboardInsets=\{false\}/);
+  assert.match(screen, /window\.visualViewport/);
+  assert.match(screen, /keyboardOverlap\(bottom, frame\.screenY, frame\.height\)/);
   assert.doesNotMatch(screen, /<KeyboardAvoidingView/);
   assert.match(screen, /accessibilityLabel="Message EnVizion AI"/);
   assert.match(screen, /accessibilityLabel="Send to EnVizion AI"/);
@@ -56,4 +59,13 @@ test("consent, explicit-save safeguards and new-conversation controls remain", (
     /createCareReminder\(/, /createCareCommunication\(/,
     /requestId\.current \+= 1/, /type: "conversation-clear"/,
   ]) assert.match(screen, term);
+});
+
+test("keyboard padding compensates only for the part still hidden after resize", () => {
+  assert.equal(keyboardOverlap(800, 510, 290), 290);
+  assert.equal(keyboardOverlap(510, 510, 290), 0);
+  assert.equal(keyboardOverlap(510.3, 510, 290), 0);
+  assert.equal(keyboardOverlap(580, 510, 290), 70);
+  assert.equal(keyboardOverlap(850, 510, 290), 290);
+  assert.equal(keyboardOverlap(NaN, 510, 290), 0);
 });

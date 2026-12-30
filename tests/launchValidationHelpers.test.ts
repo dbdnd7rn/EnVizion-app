@@ -4,6 +4,7 @@ import {
   acceptanceStepsForRole,
   deviceChecksForPlatform,
   gateHeadline,
+  matchingRun,
   runCanPass,
   validationProgress,
 } from "../src/launchValidationHelpers.ts";
@@ -76,4 +77,14 @@ test("validation progress and gate copy remain deterministic", () => {
     { complete: 1, total: 2, ready: false },
   );
   assert.equal(gateHeadline(false, ["a", "b"]), "2 launch blockers remain.");
+});
+
+test("acceptance evidence must match the active role, profile, wave, platform, device and version", () => {
+  const scope = { waveId: "w", careRecipientId: "profile", role: "viewer", platform: "web", deviceClass: "phone", appVersion: "0.1.9" } as const;
+  const current = { ...scope, id: "current" } as any;
+  for (const key of Object.keys(scope)) {
+    const previous = { ...current, id: "previous", [key]: "different" };
+    assert.equal(matchingRun([previous], "previous", scope), null);
+    assert.equal(matchingRun([previous, current], "previous", scope), current);
+  }
 });
