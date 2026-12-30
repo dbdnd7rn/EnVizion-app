@@ -137,7 +137,7 @@ import { C, Icon } from "./src/ui";
 import { ConfirmHost } from "./src/confirmAction";
 import { NotificationsProvider } from "./src/notifications";
 import { billingReturnPending, loadBilling } from "./src/billing";
-import { PilotConsentGate } from "./src/PilotConsentGate";
+import { PilotConsentGate, useReturnCheck } from "./src/PilotConsentGate";
 import { getStaffMembership, type StaffMembership } from "./src/staff";
 import { StaffTabBar } from "./src/components/StaffTabBar";
 import { mainTabBarStyle, mainTabIcon, mainTabInactiveColor, mainTabLabelStyle } from "./src/components/MainTabBar";
@@ -340,7 +340,8 @@ function SignedInNavigation() {
   const reducedMotion = React.useContext(ReducedMotion);
   const theme = useNavigationTheme();
   const phoneNavigation = usePhoneNavigationRoute();
-  const { state, initialInvite, openHandover, syncStatus, refresh } = useCare();
+  const { state, initialInvite, openHandover, syncStatus } = useCare();
+  const { unanswered, askAgain } = useReturnCheck();
   const { user } = useAuth();
   useEffect(() => state.hydrated ? preloadScreens(screensFor(state.accessRole)) : undefined,
     [state.hydrated, state.accessRole]);
@@ -354,8 +355,8 @@ function SignedInNavigation() {
     : initialInvite?.careRecipientId ?? "onboarding";
   return (
     <>
-      {syncStatus === "stale" && (
-        <Pressable accessibilityRole="button" onPress={() => void refresh()}
+      {(unanswered || syncStatus === "stale") && (
+        <Pressable accessibilityRole="button" onPress={askAgain}
           style={{ padding: 12, backgroundColor: C.lavender }}>
           <Text accessibilityLiveRegion="polite" style={{ color: C.deep, textAlign: "center" }}>
             Showing the last synced records. Tap to retry.

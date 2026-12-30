@@ -51,7 +51,7 @@ test("pilot loader never confuses a Supabase authentication failure with no enro
 test("consent gate does not silently open an enrolled pilot without documents and rechecks on foreground", () => {
   const source = readFileSync(new URL("../src/PilotConsentGate.tsx",import.meta.url),"utf8");
   assert.match(source, /if \(state && pilotConsentMayProceed\(state\)\) \{\s*return \(\s*<WorkspaceCover checking=\{loading\}>/);
-  assert.match(source, /value=\{loading \? null : requestSerialRef\.current\}/);
+  assert.match(source, /value=\{loading \? null : revision\}/);
   assert.equal(source.match(/\{children\}/g)?.length, 1);
   const cover = readFileSync(new URL("../src/WorkspaceCover.tsx",import.meta.url),"utf8");
   assert.match(cover, /display: hidden \? "none" : "flex"/);
@@ -62,9 +62,12 @@ test("consent gate does not silently open an enrolled pilot without documents an
   assert.match(source, /No consent has been assumed/);
   assert.match(source, /state\.missingRequiredTypes\.map/);
   assert.match(source, /AppState\.addEventListener\("change"/);
-  assert.match(source, /if \(next === "active"\) void refresh\(\)/);
+  // Every return is checked. A short break only decides whether the page waits for the answer.
+  assert.match(source, /if \(next === "active"\) void refresh\(breaks\.wasShort\(\)\)/);
+  assert.match(source, /const pageStays = breaks\.start\(quietly\);\s*if \(!pageStays\) \{\s*setLoading\(true\)/);
+  assert.match(source, /if \(pageStays && neverAnswered\(error\)\) return noAnswer\(\);\s*breaks\.refused\(\);\s*setMissed\(0\);\s*setState\(null\)/);
   assert.match(source, /const serial = \+\+requestSerialRef\.current/);
-  assert.match(source, /if \(serial === requestSerialRef\.current\) setState\(next\)/);
+  assert.match(source, /if \(serial !== requestSerialRef\.current\) return;\s*breaks\.passed\(\);\s*setState\(next\)/);
   assert.match(source, /if \(serial === requestSerialRef\.current\) setLoading\(false\)/);
   assert.match(source, /requestSerialRef\.current \+= 1/);
   assert.match(source, /const document = state\.outstanding\[0\]/);

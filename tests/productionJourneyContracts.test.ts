@@ -38,7 +38,7 @@ test("care provider exposes reconnect-aware sync state", () => {
   assert.match(store, /lastSyncedAt/);
   const gate = source("src/PilotConsentGate.tsx");
   assert.match(gate, /AppState\.addEventListener/);
-  assert.match(gate, /if \(next === "active"\) void refresh\(\)/);
+  assert.match(gate, /if \(next === "active"\) void refresh\(breaks\.wasShort\(\)\)/);
   assert.match(store, /useConsentRevision\(\)/);
   assert.match(store, /if \(consent !== null\) void load\(/);
   assert.doesNotMatch(store, /AppState\.addEventListener/);
