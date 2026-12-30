@@ -151,3 +151,10 @@ test("the existing Emergency Vault, authorization, offline safety, QR and review
   assert.match(screen,/await revokeEmergencyShareLink\(shareId\)/);
   assert.match(screen,/title=\{busy \? "Saving review…" : "Confirm information reviewed"\}/);
 });
+
+test("Emergency help uses the Learn red, yellow and green, and still says in words that the signs need a call",()=>{
+  assert.match(guide,/import \{ zoneStyle \} from "\.\.\/zoneColors"/);
+  assert.deepEqual([...guide.matchAll(/<ZoneCard zone="(\w+)"/g)].map(x=>x[1]),["red","yellow","yellow","green"]);
+  assert.match(guide,/<CallNow>Call emergency services for any of these<\/CallNow>/);
+  assert.match(guide,/<CallNow>Call emergency services right away<\/CallNow>/);
+});
