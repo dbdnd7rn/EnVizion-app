@@ -2,13 +2,73 @@ import { PageGrow, ReducedMotion } from "../navigationMotion";
 import React, { useEffect, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { themeBackground, themeBorder, themeForeground } from "../themeColors";
+import { activeAppearance, themeBackground, themeBorder, themeForeground, themeSurface } from "../themeColors";
 import { Button, C, Card, Icon, S, Txt } from "../ui";
 import {
   emergencyWarningSigns,
   safeEmergencyDialNumber,
   strokeBEFAST,
 } from "../emergencyGuidanceHelpers";
+import type { ZoneId } from "../learnPresentation";
+import { zoneStyle } from "../zoneColors";
+
+const { red } = zoneStyle;
+// The shared mapping reads this dark brown as rose, so dark mode names its amber here.
+const textOn = (zone: ZoneId) =>
+  zone === "yellow" && activeAppearance() === "dark" ? "#F1CD8D" : themeForeground(zoneStyle[zone].text);
+
+function ZoneCard({ zone, icon, title, children }: {
+  zone: ZoneId;
+  icon: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  const look = zoneStyle[zone];
+  return (
+    <Card style={{
+      borderRadius: 25,
+      gap: 12,
+      backgroundColor: themeSurface(look.bg),
+      borderColor: themeBorder(look.border),
+    }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 11 }}>
+        <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: look.pill }}>
+          <Icon name={icon} color={look.pillText} size={21} />
+        </View>
+        <Text accessibilityRole="header" style={[S.h2, { flex: 1, fontSize: 19, lineHeight: 25, color: textOn(zone) }]}>{title}</Text>
+      </View>
+      {children}
+    </Card>
+  );
+}
+
+/** Yellow means "contact the care team" in Learn, so the signs here say in red that they cannot wait. */
+function CallNow({ children }: { children: string }) {
+  return (
+    <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, borderRadius: 16, paddingLeft: 10, paddingRight: 13, paddingVertical: 6, backgroundColor: red.pill }}>
+      <Icon name="call" size={15} color={red.pillText} />
+      <Text style={{ flexShrink: 1, fontFamily: "DMSans_700Bold", fontSize: 13, lineHeight: 18, color: red.pillText }}>{children}</Text>
+    </View>
+  );
+}
+
+function RedButton({ title, icon, onPress }: { title: string; icon: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: 54, borderRadius: 27, paddingHorizontal: 20, paddingVertical: 14, gap: 9,
+        flexDirection: "row", alignItems: "center", justifyContent: "center",
+        backgroundColor: red.pill, opacity: pressed ? 0.8 : 1,
+      })}
+    >
+      <Icon name={icon} size={19} color={red.pillText} />
+      <Text style={[S.h3, { flexShrink: 1, fontSize: 15, color: red.pillText }]}>{title}</Text>
+    </Pressable>
+  );
+}
 
 type EmergencyGuidanceModalProps = {
   visible: boolean;
@@ -55,7 +115,7 @@ export function EmergencyGuidanceModal({
       presentationStyle="fullScreen"
       onRequestClose={onClose}
     >
-      <SafeAreaView style={{ flex: 1, backgroundColor: themeBackground(C.paper) }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: C.paper }}>
         <PageGrow enter>
         <ScrollView
           contentContainerStyle={{
@@ -90,124 +150,97 @@ export function EmergencyGuidanceModal({
             </View>
           </View>
 
-          <Card style={{
-            borderRadius: 25,
-            gap: 10,
-            borderColor: themeBorder("#E4A9B8"),
-            backgroundColor: themeBackground("#FFF0F3"),
-          }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Icon name="alert-circle-outline" color={themeForeground("#B92C55")} size={27} />
-              <Text style={[S.h3, { flex: 1, color: themeForeground("#A8284C"), fontSize: 19 }]}>
-                In immediate danger?
-              </Text>
-            </View>
-            <Txt style={{ color: themeForeground("#7A344B"), lineHeight: 22 }}>
+          <ZoneCard zone="red" icon="alert" title="In immediate danger?">
+            <Txt style={{ color: textOn("red") }}>
               Contact local emergency services directly now. Do not wait for an app notification,
               a care-team reply, or this page to load.
             </Txt>
             {dialNumber ? (
-              <Button
+              <RedButton
                 title={"Open phone dialer · " + dialNumber}
                 icon="call-outline"
                 onPress={() => void openPhoneDialer()}
               />
             ) : (
               <>
-                <Text style={[S.h3, { fontSize: 14 }]}>
+                <Text style={[S.h3, { fontSize: 14, color: textOn("red") }]}>
                   No valid emergency service number is saved for this care profile.
                 </Text>
-                <Txt style={S.small}>
+                <Txt style={[S.small, { color: textOn("red") }]}>
                   Use the emergency number for your location from a trusted source.
                   EnVizion cannot determine or dial it automatically.
                 </Txt>
                 {canEdit && (
-                  <Button
+                  <RedButton
                     title="Add emergency number"
                     icon="create-outline"
-                    secondary
                     onPress={onEditNumber}
                   />
                 )}
               </>
             )}
             {!!callError && (
-              <Text accessibilityRole="alert" style={{ color: themeForeground("#B92C55") }}>
+              <Text accessibilityRole="alert" style={[S.h3, { color: themeForeground(red.pill) }]}>
                 {callError}
               </Text>
             )}
-            <Txt style={{ fontSize: 11, color: themeForeground("#71475C") }}>
+            <Txt style={[S.small, { color: textOn("red") }]}>
               This is guidance only. Opening the dialer does not confirm a call was connected;
               EnVizion does not automatically alert or dispatch emergency responders.
             </Txt>
-          </Card>
+          </ZoneCard>
 
-          <Card style={{
-            borderRadius: 25,
-            gap: 14,
-            backgroundColor: themeBackground("#FCF9FF"),
-          }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
-              <Icon name="pulse-outline" size={23} color={themeForeground("#A4366E")} />
-              <Text style={[S.h2, { fontSize: 19, flex: 1 }]}>Warning signs</Text>
-            </View>
+          <ZoneCard zone="yellow" icon="pulse" title="Warning signs">
+            <CallNow>Call emergency services for any of these</CallNow>
             {emergencyWarningSigns.map((sign) => (
               <View key={sign.title} style={{ flexDirection: "row", gap: 9 }}>
-                <Icon name="alert-circle-outline" size={18} color={themeForeground("#B92C55")} />
+                <Icon name="alert-circle-outline" size={19} color={themeForeground(red.pill)} />
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[S.h3, { fontSize: 14 }]}>{sign.title}</Text>
-                  <Txt style={[S.small, { lineHeight: 19 }]}>{sign.detail}</Txt>
+                  <Text style={[S.h3, { fontSize: 15, color: textOn("yellow") }]}>{sign.title}</Text>
+                  <Txt style={{ lineHeight: 20, color: textOn("yellow") }}>{sign.detail}</Txt>
                 </View>
               </View>
             ))}
-          </Card>
+          </ZoneCard>
 
-          <Card style={{
-            borderRadius: 25,
-            gap: 11,
-            backgroundColor: themeBackground("#F7F1FF"),
-          }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
-              <Icon name="shield-checkmark-outline" size={23} color={themeForeground("#7432AF")} />
-              <Text style={[S.h2, { fontSize: 19, flex: 1 }]}>Stroke warning signs</Text>
-            </View>
-            <Txt style={S.small}>Remember B.E. F.A.S.T. — sudden symptoms are an emergency.</Txt>
+          <ZoneCard zone="yellow" icon="flash" title="Stroke warning signs">
+            <CallNow>Call emergency services right away</CallNow>
+            <Txt style={{ color: textOn("yellow") }}>Remember B.E. F.A.S.T. — sudden symptoms are an emergency.</Txt>
             {strokeBEFAST.map((step) => (
               <View key={step.letter} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <View style={{
                   width: 35, height: 35, borderRadius: 12,
-                  backgroundColor: themeBackground("#E9D8FA"),
+                  backgroundColor: red.pill,
                   alignItems: "center", justifyContent: "center",
                 }}>
-                  <Text style={[S.h3, { color: themeForeground("#7432AF") }]}>
+                  <Text style={[S.h3, { color: red.pillText }]}>
                     {step.letter}
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[S.h3, { fontSize: 14 }]}>{step.label}</Text>
-                  <Txt style={S.small}>{step.detail}</Txt>
+                  <Text style={[S.h3, { fontSize: 15, color: textOn("yellow") }]}>{step.label}</Text>
+                  <Txt style={{ lineHeight: 20, color: textOn("yellow") }}>{step.detail}</Txt>
                 </View>
               </View>
             ))}
-            <Txt style={[S.small, { lineHeight: 19 }]}>
+            <Txt style={{ lineHeight: 20, color: textOn("yellow") }}>
               Call emergency services even if sudden stroke-like symptoms seem to improve.
               Tell responders when the symptoms started, if known.
             </Txt>
-          </Card>
+          </ZoneCard>
 
-          <Card style={{ borderRadius: 25, gap: 9 }}>
-            <Text style={[S.h2, { fontSize: 19 }]}>While getting help</Text>
-            <Txt>1. Tell the dispatcher the location, symptoms, and when they started.</Txt>
-            <Txt>2. Stay with the person when safe and follow the dispatcher's instructions.</Txt>
-            <Txt>
+          <ZoneCard zone="green" icon="checkmark" title="While getting help">
+            <Txt style={{ color: textOn("green") }}>1. Tell the dispatcher the location, symptoms, and when they started.</Txt>
+            <Txt style={{ color: textOn("green") }}>2. Stay with the person when safe and follow the dispatcher's instructions.</Txt>
+            <Txt style={{ color: textOn("green") }}>
               3. If readily available, share allergies, current medications, important conditions,
               and care directives from the verified Emergency summary.
             </Txt>
-            <Txt style={S.small}>
+            <Txt style={[S.small, { color: textOn("green") }]}>
               Follow the person's clinician-approved emergency action plan if one is available.
               This general guidance is not a substitute for that plan.
             </Txt>
-          </Card>
+          </ZoneCard>
 
           {canEdit && <Button
             title="View care contacts"
