@@ -16,7 +16,7 @@ import { ConditionObservation } from "../components/ConditionObservation";
 import { conditionTrackers, isQuestionSection } from "../conditionJourney";
 import { topicById, referencesForCondition, otherReferences, safeReference } from "../conditionReferences";
 import { TutorEntry } from "../components/TutorLesson";
-import { forgetPlace, placeHint, rememberPart, rememberTrack, resumePart } from "../learnProgress";
+import { finishTrack, forgetPlace, placeHint, rememberPart, rememberTrack, resumePart } from "../learnProgress";
 import { useLearnProgress } from "../useLearnProgress";
 import { LessonCard, LessonProgress } from "../components/LessonCard";
 import { titleFor } from "../assistant/tutorTopics";
@@ -678,6 +678,7 @@ export function GuideScreen({
     goTo("Track");
   };
   const finish = () => progress.update(places => forgetPlace(places, g.id));
+  const finishTracking = () => progress.update(places => finishTrack(places, g.id));
   const shown = parts[current];
   const lastPart = current >= parts.length - 1;
   const sourceUrl = safeReference(guide?.url);
@@ -817,7 +818,7 @@ export function GuideScreen({
           {conditionTrackers(g).map(kind => <Row key={kind} title={kind} subtitle="Open the care journal" icon="pulse-outline" onPress={() => n.navigate("Tracker", { kind })}/>)}
           <Row title="Care timeline & insights" subtitle="Review the care history" icon="stats-chart-outline" onPress={() => n.navigate("Insights")}/>
         </MoreOptions>
-        <Button title={unsaved ? "Skip without saving" : "Finish"} secondary={unsaved} icon="checkmark-outline" onPress={() => { finish(); n.popTo("Main", { screen: "Library" }); }} />
+        <Button title={unsaved ? "Skip without saving" : "Finish"} secondary={unsaved} icon="checkmark-outline" onPress={() => { finishTracking(); n.popTo("Main", { screen: "Library" }); }} />
       </>}
 
       {Boolean(message) && <Text accessibilityRole="alert" style={S.body}>{message}</Text>}

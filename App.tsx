@@ -707,7 +707,7 @@ function SignedInNavigation() {
               <Stack.Screen name="NotificationSettings" component={themedScreen(NotificationSettingsScreen)}
                 options={{title:"Notification preferences"}}/>
               <Stack.Screen name="PilotFeedback" component={themedScreen(PilotFeedbackScreen)}
-                options={{title:"Pilot feedback"}}/>
+                options={{title:"Send feedback"}}/>
             </>
           )}
         </Stack.Navigator>

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { forgetPlace, latestPlace, placeHint, readPlaces, rememberPart, rememberTrack, resumePart, type LearnPlaces } from "../src/learnProgress.ts";
+import { finishTrack, forgetPlace, latestPlace, placeHint, readPlaces, rememberPart, rememberTrack, resumePart, type LearnPlaces } from "../src/learnProgress.ts";
 import { learningParts } from "../src/learnPresentation.ts";
 import { learnStepSections } from "../src/lessons/builtInLessons.ts";
 
@@ -38,6 +38,15 @@ test("the newest guide is offered first and step 2 is remembered", () => {
   assert.equal(resumePart(places.heart, parts), 0);
   for (let i = 0; i < 30; i++) places = rememberTrack(places, { id: "g" + i, title: "g" }, 1, 100 + i);
   assert.equal(Object.keys(places).length, 12);
+});
+
+test("finishing Track keeps the page of someone who is still reading", () => {
+  const reading = rememberPart({}, heart, parts, 3, 1);
+  assert.equal(resumePart(finishTrack(reading, "heart").heart, parts), 3);
+  assert.deepEqual(finishTrack(rememberTrack(reading, heart, parts.length, 2), "heart"), {});
+  assert.deepEqual(finishTrack({}, "heart"), {});
+  const guide = source("src/screens/SupportScreens.tsx");
+  assert.match(guide, /const finishTracking = \(\) => progress\.update\(places => finishTrack\(places, g\.id\)\);/);
 });
 
 test("an updated guide opens on the same lesson, and never past its end", () => {

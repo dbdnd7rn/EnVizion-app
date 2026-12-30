@@ -301,12 +301,13 @@ export function FamilyProfileScreen() {
       subtitle: "Check your family access and device.",
       icon: "flag-outline",
       route: "LaunchValidation",
-    }, {
+    }] as const : []),
+    {
       title: "Send feedback",
       subtitle: "Report a problem or suggest an improvement.",
       icon: "chatbubble-ellipses-outline",
       route: "PilotFeedback",
-    }] as const : []),
+    },
   ] as const;
 
   return (
