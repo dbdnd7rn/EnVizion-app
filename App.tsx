@@ -15,6 +15,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBarTint } from "./src/statusBarTint";
+import { PhoneNavigationBar, usePhoneNavigationRoute } from "./src/phoneNavigationBar";
 import { useFonts } from "expo-font";
 import {
   DMSans_400Regular,
@@ -338,6 +339,7 @@ function WebBackButton({ onPress }: { onPress: () => void }) {
 function SignedInNavigation() {
   const reducedMotion = React.useContext(ReducedMotion);
   const theme = useNavigationTheme();
+  const phoneNavigation = usePhoneNavigationRoute();
   const { state, initialInvite, openHandover, syncStatus, refresh } = useCare();
   const { user } = useAuth();
   useEffect(() => state.hydrated ? preloadScreens(screensFor(state.accessRole)) : undefined,
@@ -360,7 +362,7 @@ function SignedInNavigation() {
           </Text>
         </Pressable>
       )}
-      <NavigationContainer key={workspace}
+      <NavigationContainer key={workspace} {...phoneNavigation}
         initialState={openHandover ? { index: 1, routes: [{ name: "Main" }, { name: "AdvocateHandover" }] }
           // Coming back from Stripe reloads the web app, so reopen the page they left.
           : billingReturnPending() && (state.accessRole === "owner" || state.accessRole === "caregiver")
@@ -800,6 +802,7 @@ function StaffWorkspaceTabs() {
 function StaffSignedInApp({ role }: { role: StaffMembership["role"] }) {
   const reducedMotion = React.useContext(ReducedMotion);
   const theme = useNavigationTheme();
+  const phoneNavigation = usePhoneNavigationRoute();
   const { signOut } = useAuth();
   useEffect(() => preloadScreens(screensFor("staff")), []);
   return (
@@ -807,7 +810,7 @@ function StaffSignedInApp({ role }: { role: StaffMembership["role"] }) {
       <StaffAccess.Provider value={role}>
       <ProfileAvatarProvider>
         <NotificationsProvider>
-      <NavigationContainer theme={theme}
+      <NavigationContainer {...phoneNavigation} theme={theme}
     >
       <StaffStack.Navigator
         {...stackMotion}
@@ -1079,6 +1082,7 @@ function AppShell() {
         </View>
       </View>
       <StatusBarTint dark={dark} />
+      <PhoneNavigationBar dark={dark} />
     </SafeAreaProvider>
   );
 }

@@ -498,7 +498,7 @@ export function CareTeamChatScreen() {
           {!!recentlyTyping.length && <Text style={{fontFamily:"DMSans_400Regular",paddingHorizontal:18,paddingBottom:4,color:palette.secondary,fontSize:13}}>
             {recentlyTyping.map(t=>personName(t.user_id)).join(", ")} {recentlyTyping.length===1?"is":"are"} writing…
           </Text>}
-          <View style={{paddingHorizontal:15,paddingTop:10,paddingBottom:Platform.OS==="web"?14:8,borderTopWidth:1,borderTopColor:palette.border,backgroundColor:palette.card}}>
+          <View style={{paddingHorizontal:15,paddingTop:10,paddingBottom:Platform.OS==="ios"?8:14,borderTopWidth:1,borderTopColor:palette.border,backgroundColor:palette.card}}>
             {(replyTo||editing) && <View style={{flexDirection:"row",alignItems:"center",padding:9,marginBottom:8,backgroundColor:palette.panel,borderRadius:13}}>
               <Text numberOfLines={1} style={{fontFamily:"DMSans_400Regular",flex:1,color:palette.secondary,fontSize:13}}>{editing?"Changing your message":`Replying to ${personName(replyTo!.sender_id)}: ${replyTo!.body??""}`}</Text>
               <Pressable onPress={()=>{setReplyTo(null);setEditing(null);setDraft("");}} accessibilityLabel="Cancel reply or edit" accessibilityRole="button"><Icon name="close-circle-outline" color={palette.secondary} size={22}/></Pressable>
