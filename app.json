@@ -54,6 +54,14 @@
       "expo-sharing",
       "expo-status-bar",
       [
+        "expo-navigation-bar",
+        {
+          "hidden": true,
+          "style": "dark",
+          "enforceContrast": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/envizion-original.png",
