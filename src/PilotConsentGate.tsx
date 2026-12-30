@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Text } from "react-native";
 import { useAuth } from "./auth";
 import { StartupMark, WorkspaceCover } from "./WorkspaceCover";
 import { withStartupTimeout } from "./startupTimeout";
 import { takeStartup } from "./startupPrefetch";
+import { neverAnswered, trackBreaks, type AccessCheck } from "./returnToApp";
 import {
   acceptProgramDocument,
   loadPilotConsentState,
@@ -27,8 +28,13 @@ function actionLabel(document: ProgramDocument) {
 // fast background/foreground cycle batched into one React render.
 const ActivePilot = React.createContext(false);
 export const useActivePilot = () => React.useContext(ActivePilot);
-const ConsentRevision = React.createContext<number | null>(null);
+const ConsentRevision = React.createContext<AccessCheck | null>(null);
 export const useConsentRevision = () => React.useContext(ConsentRevision);
+
+/** For a page that stayed up while its check got no answer: say so, and keep asking. */
+const ReturnCheck = React.createContext({ unanswered: false, askAgain: () => {}, noAnswer: () => {} });
+export const useReturnCheck = () => React.useContext(ReturnCheck);
+const ASK_AGAIN_MS = 15_000;
 
 export function PilotConsentGate({
   children,
@@ -42,18 +48,38 @@ export function PilotConsentGate({
   const [accepting, setAccepting] = useState(false);
   const [message, setMessage] = useState("");
   const requestSerialRef = useRef(0);
+  const [revision, setRevision] = useState<AccessCheck>({ id: 0, since: 0 });
+  const [missed, setMissed] = useState(0);
+  const [breaks] = useState(() => trackBreaks());
 
-  const refresh = useCallback(async () => {
+  const noAnswer = useCallback(() => {
+    breaks.unsure();
+    setMissed((count) => count + 1);
+  }, [breaks]);
+
+  /** `quietly` leaves an open page up while the check runs behind it. */
+  const refresh = useCallback(async (quietly = false) => {
     const serial = ++requestSerialRef.current;
-    setLoading(true);
+    const pageStays = breaks.start(quietly);
+    if (!pageStays) {
+      setLoading(true);
+      setMissed(0);
+    }
     setMessage("");
     try {
       const next = await withStartupTimeout(
         userId ? takeStartup("consent:" + userId, () => loadPilotConsentState(userId)) : loadPilotConsentState(), 10000, "Could not confirm consent in time. Please try again.",
       );
-      if (serial === requestSerialRef.current) setState(next);
+      if (serial !== requestSerialRef.current) return;
+      breaks.passed();
+      setState(next);
+      setRevision((last) => ({ id: serial, since: pageStays ? last.since : serial }));
+      setMissed(0);
     } catch (error) {
       if (serial !== requestSerialRef.current) return;
+      if (pageStays && neverAnswered(error)) return noAnswer();
+      breaks.refused();
+      setMissed(0);
       setState(null);
       setMessage(
         error instanceof Error
@@ -63,31 +89,46 @@ export function PilotConsentGate({
     } finally {
       if (serial === requestSerialRef.current) setLoading(false);
     }
-  }, [userId]);
+  }, [breaks, noAnswer, userId]);
 
   useEffect(() => {
     void refresh();
-    // A new required document may have been published while the app was away.
-    // Recheck current consent before returning an existing pilot to clinical data.
+    // A new required document may have been published while the app was away, so
+    // consent is rechecked on every return. Only a long break waits for the answer.
     let previous = AppState.currentState;
     const subscription = AppState.addEventListener("change", (next) => {
       if (previous === next) return;
+      if (previous === "active") breaks.inUse();
       previous = next;
-      if (next === "active") void refresh();
+      if (next === "active") void refresh(breaks.wasShort());
     });
     return () => {
       subscription.remove();
       requestSerialRef.current += 1;
     };
-  }, [refresh]);
+  }, [breaks, refresh]);
+
+  useEffect(() => {
+    if (!missed) return;
+    const again = setTimeout(() => void refresh(true), ASK_AGAIN_MS);
+    return () => clearTimeout(again);
+  }, [missed, refresh]);
+
+  const unanswered = missed > 0;
+  const returnCheck = useMemo(() => ({
+    unanswered, noAnswer,
+    askAgain() { breaks.inUse(); void refresh(true); },
+  }), [breaks, unanswered, noAnswer, refresh]);
 
   if (state && pilotConsentMayProceed(state)) {
     return (
       <WorkspaceCover checking={loading}>
-        <ConsentRevision.Provider value={loading ? null : requestSerialRef.current}>
-          <ActivePilot.Provider value={state.enrolled && state.status === "active"}>
-            {children}
-          </ActivePilot.Provider>
+        <ConsentRevision.Provider value={loading ? null : revision}>
+          <ReturnCheck.Provider value={returnCheck}>
+            <ActivePilot.Provider value={state.enrolled && state.status === "active"}>
+              {children}
+            </ActivePilot.Provider>
+          </ReturnCheck.Provider>
         </ConsentRevision.Provider>
       </WorkspaceCover>
     );

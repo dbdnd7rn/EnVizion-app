@@ -1,9 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { screensFor } from "./appScreens";
 import { useAuth } from "./auth";
-import { useConsentRevision } from "./PilotConsentGate";
+import { useConsentRevision, useReturnCheck } from "./PilotConsentGate";
 import { CareAccessDenied, readCareSession, type CareScope } from "./careSession";
 import { StartupMark, WorkspaceCover } from "./WorkspaceCover";
+import { neverAnswered, pageMayShow } from "./returnToApp";
 import { Brand, Button, Heading, Page } from "./ui";
 import type { Appointment, Entry } from "./domain";
 import { loadCareData, loadCareProfile, type CareMode, type CareSnapshot } from "./backend";
@@ -273,7 +274,11 @@ export function CareProvider({ children }: { children: React.ReactNode }) {
   const userId = user?.id;
   const fallbackName = String(user?.user_metadata?.full_name ?? "");
   const consent = useConsentRevision();
+  const { noAnswer } = useReturnCheck();
   const [verified, setVerified] = useState<number | null>(null);
+  const mayShow = pageMayShow(verified, consent);
+  const showing = useRef(false);
+  showing.current = mayShow;
   const [initialInvite, setInitialInvite] = useState<CareInvitation | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [openHandover, setOpenHandover] = useState(false);
@@ -281,12 +286,13 @@ export function CareProvider({ children }: { children: React.ReactNode }) {
   const loadedAccess = useRef<CareScope | null>(null);
   const serial = useRef(0);
 
-  const load = useCallback(async (checkInvitations: boolean, handoverRecipient?: string) => {
+  const load = useCallback(async (checkInvitations: boolean, handoverRecipient?: string, returning = false) => {
     const checked = revision.current;
     if (!userId || checked === null) return;
     const request = ++serial.current;
     const editVersion = edits.current;
     const latest = () => request === serial.current;
+    let answered = false;
     let sameAccess = false;
     setBlocked(false);
     if (!loadedAccess.current) setLoading(true);
@@ -301,6 +307,7 @@ export function CareProvider({ children }: { children: React.ReactNode }) {
         },
         isCurrent: latest,
         onAccess(same) {
+          answered = true;
           sameAccess = same;
           if (same) setVerified(checked);
           else if (loadedAccess.current) setVerified(null);
@@ -332,7 +339,10 @@ export function CareProvider({ children }: { children: React.ReactNode }) {
       if (!latest()) return;
       setSyncError(error instanceof Error ? error.message : "Live care data could not be refreshed.");
       setSyncStatus("stale");
-      if (!sameAccess || error instanceof CareAccessDenied) {
+      // Coming back without a connection keeps the page and asks again. Only a return may:
+      // a refresh after switching to someone else must not leave the last person's page up.
+      if (returning && !answered && showing.current && neverAnswered(error)) noAnswer();
+      else if (!sameAccess || error instanceof CareAccessDenied) {
         loadedAccess.current = null;
         apply({ type: "reset" });
         setVerified(null);
@@ -343,14 +353,14 @@ export function CareProvider({ children }: { children: React.ReactNode }) {
     } finally {
       if (latest()) setLoading(false);
     }
-  }, [userId, fallbackName]);
+  }, [userId, fallbackName, noAnswer]);
 
   const refresh = useCallback((handoverRecipient?: string) => load(false, handoverRecipient), [load]);
   const reopen = useCallback(() => load(true), [load]);
 
   useEffect(() => {
-    revision.current = consent;
-    if (consent !== null) void load(!loadedAccess.current);
+    revision.current = consent && consent.id;
+    if (consent !== null) void load(!loadedAccess.current, undefined, true);
     return () => {
       revision.current = null;
       serial.current++;
@@ -376,7 +386,7 @@ export function CareProvider({ children }: { children: React.ReactNode }) {
   if (verified === null && !state.hydrated) return <StartupMark />;
 
   return (
-    <WorkspaceCover checking={consent === null || verified !== consent}>
+    <WorkspaceCover checking={!mayShow}>
       <Context.Provider value={value}>
         {children}
       </Context.Provider>
