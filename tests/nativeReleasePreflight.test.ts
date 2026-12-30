@@ -35,6 +35,15 @@ test("current EnVizion app supports internal Android APK and iPhone preview conf
   assert.match(result.manual.join(" "),/paid Apple Developer Program membership/);
 });
 
+test("in-app Stripe checkout is on in the payment test APK and off in every store build",()=>{
+  const { build } = fixtures().eas;
+  assert.equal(build["payments-test"].extends,"preview");
+  assert.equal(build["payments-test"].env.EXPO_PUBLIC_BILLING_NATIVE_CHECKOUT,"android");
+  for (const [name, profile] of Object.entries(build) as [string, any][])
+    if (name !== "payments-test")
+      assert.equal(profile.env?.EXPO_PUBLIC_BILLING_NATIVE_CHECKOUT, undefined, name);
+});
+
 test("missing native configuration and non-installable preview settings fail before EAS build",()=>{
   const f=fixtures();
   f.app.expo.ios.bundleIdentifier = "com invalid id";
