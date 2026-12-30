@@ -1,0 +1,51 @@
+name: Check Play build 16 prerequisites
+on:
+  push:
+    branches: [build/play-android-16-preflight]
+    paths: [.github/workflows/play-16-check.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 7a04321bf6c2b9be04eab005d5567a32849929e8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check Expo access is configured
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: test -n "$EXPO_TOKEN" || { echo "::error::Expo access is not configured"; exit 1; }
+      - name: Install release tools
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npm install --global eas-cli@28.5.0 --no-audit
+      - name: Check prior Android release codes, without signing or submitting
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -eu
+          eas build:list --platform android --limit 8 --json --non-interactive > "$RUNNER_TEMP/builds.json"
+          node - "$RUNNER_TEMP/builds.json" <<'JS'
+          const list = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));
+          for (const {appBuildVersion,appVersion,status,distribution} of list) {
+            if (/^\d+$/.test(appBuildVersion)) console.log('Android',Number(appBuildVersion),String(appVersion).replace(/[^0-9.]/g,''),status,distribution);
+          }
+          JS
+      - name: Check the public client configuration in Expo production
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -eu
+          eas env:exec production 'node scripts/verify-native-release.mjs --require-env' --non-interactive
+          cat > verify-project.cjs <<'JS'
+          const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+          if (!url || new URL(url).origin !== 'https://nvmepknmkptltnuxdyfv.supabase.co') throw Error('Wrong project');
+          if ((process.env.EXPO_PUBLIC_BILLING_NATIVE_CHECKOUT || '').includes('android')) throw Error('Verify Android billing');
+          JS
+          eas env:exec production 'node verify-project.cjs' --non-interactive
