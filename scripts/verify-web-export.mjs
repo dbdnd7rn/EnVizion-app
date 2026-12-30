@@ -54,6 +54,15 @@ if (!manifest.icons?.some((icon) => icon.src === "/icons/envizion-app-icon.png")
   fail("Manifest does not use the official EnVizion app icon.");
 }
 
+const { plugins } = JSON.parse(fs.readFileSync(path.join(root, "app.json"), "utf8")).expo;
+const seasonalIcons = plugins.find((plugin) => plugin[0] === "expo-alternate-app-icons")[1];
+for (const { name } of seasonalIcons) {
+  const seasonal = path.join(dist, "icons", "seasonal", name);
+  if (!fs.existsSync(`${seasonal}.png`) || !fs.existsSync(`${seasonal}.webmanifest`)) {
+    fail("Seasonal icon is missing: " + name);
+  }
+}
+
 const files = walk(dist);
 const servingConfig = path.join(dist, "serve.json");
 if (!fs.existsSync(servingConfig) ||
