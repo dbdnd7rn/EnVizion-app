@@ -132,7 +132,7 @@ function reducer(state: State, action: Action): State {
           action.snapshot.medications.map((m) => [
             m.id,
             action.snapshot.medicationRecords.some(
-              (r) => r.medication.id === m.id && !r.correctedAt,
+              (r) => r.medication.id === m.id && !r.correctedAt && !r.notTaken,
             ),
           ]),
         ),
@@ -175,7 +175,7 @@ function reducer(state: State, action: Action): State {
     case "record-med":
       return {
         ...state,
-        meds: { ...state.meds, [action.record.medication.id]: true },
+        meds: action.record.notTaken ? state.meds : { ...state.meds, [action.record.medication.id]: true },
         medicationRecords: [action.record, ...state.medicationRecords],
       };
     case "correct-med": {
@@ -190,7 +190,7 @@ function reducer(state: State, action: Action): State {
         meds: Object.fromEntries(
           state.medications.map((m) => [
             m.id,
-            records.some((r) => r.medication.id === m.id && !r.correctedAt),
+            records.some((r) => r.medication.id === m.id && !r.correctedAt && !r.notTaken),
           ]),
         ),
       };

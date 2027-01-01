@@ -505,6 +505,7 @@ export async function loadCareData(
         medication,
         recordedAt: row.recorded_at,
         ...(row.corrected_at ? { correctedAt: row.corrected_at } : {}),
+        ...(row.status === "not_taken" ? { notTaken: true as const } : {}),
       };
     })
     .filter((row): row is MedicationRecord => Boolean(row));

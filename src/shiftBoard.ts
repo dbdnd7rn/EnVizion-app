@@ -259,7 +259,7 @@ export async function loadHandoffMedicationRecords(
       .eq("care_recipient_id", careRecipientId),
     supabase
       .from("medication_records")
-      .select("id, medication_id, recorded_at, corrected_at")
+      .select("id, medication_id, status, recorded_at, corrected_at")
       .eq("care_recipient_id", careRecipientId)
       .order("recorded_at", { ascending: false })
       .limit(250),
@@ -290,6 +290,7 @@ export async function loadHandoffMedicationRecords(
         medication,
         recordedAt: row.recorded_at,
         ...(row.corrected_at ? { correctedAt: row.corrected_at } : {}),
+        ...(row.status === "not_taken" ? { notTaken: true as const } : {}),
       };
     })
     .filter((row): row is MedicationRecord => Boolean(row));

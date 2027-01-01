@@ -452,6 +452,8 @@ function BloodSugarField({
           onChangeText={onChange}
           style={{
             flex: 1,
+            // A web input keeps its own width unless told otherwise, and pushes the unit off the edge.
+            minWidth: 0,
             minHeight: multiline ? 114 : 56,
             paddingVertical: multiline ? 15 : 0,
             paddingRight: unit ? 8 : 14,
@@ -2955,7 +2957,7 @@ export function MedicationScreen() {
               { color: record.correctedAt ? C.muted : C.green },
             ]}
           >
-            {record.correctedAt ? "CORRECTED / WITHDRAWN" : "RECORDED AS TAKEN"}
+            {record.correctedAt ? "CORRECTED / WITHDRAWN" : record.notTaken ? "RECORDED AS NOT TAKEN" : "RECORDED AS TAKEN"}
           </Text>
           <Text style={S.h3}>{record.medication.name}</Text>
           <Txt>{record.medication.instructions}</Txt>

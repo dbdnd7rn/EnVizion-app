@@ -9,6 +9,8 @@ export type MedicationRecord = {
   medication: Medication;
   recordedAt: string;
   correctedAt?: string;
+  /** The caregiver recorded that this dose was not taken. Never show it as taken. */
+  notTaken?: true;
 };
 
 export function correctMedicationRecord(
@@ -37,7 +39,7 @@ export function medicationLines(
     "MEDICATION HISTORY (times indicate when entries were recorded)",
     ...records.map(
       (r) =>
-        `${r.medication.name} | ${r.medication.instructions} | Recorded as taken: ${new Date(r.recordedAt).toLocaleString()}${r.correctedAt ? ` | Corrected / withdrawn: ${new Date(r.correctedAt).toLocaleString()}` : ""}`,
+        `${r.medication.name} | ${r.medication.instructions} | ${r.correctedAt ? "Recorded" : r.notTaken ? "Recorded as not taken" : "Recorded as taken"}: ${new Date(r.recordedAt).toLocaleString()}${r.correctedAt ? ` | Corrected / withdrawn: ${new Date(r.correctedAt).toLocaleString()}` : ""}`,
     ),
     ...(records.length ? [] : ["No doses recorded yet."]),
   ];

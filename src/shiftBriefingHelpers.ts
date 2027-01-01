@@ -8,6 +8,7 @@ export type HandoffMedicationSnapshot = {
   instructions: string;
   recordedAt: string;
   correctedAt: string | null;
+  notTaken?: true;
 };
 
 export type HandoffCommunicationSnapshot = {
@@ -93,6 +94,7 @@ export function handoffMedicationActivity(
       instructions: record.medication.instructions,
       recordedAt: record.recordedAt,
       correctedAt: record.correctedAt ?? null,
+      ...(record.notTaken ? { notTaken: true as const } : {}),
     }));
 }
 

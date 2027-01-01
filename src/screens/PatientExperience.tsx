@@ -744,7 +744,7 @@ export function PatientHistoryScreen() {
   const events = useMemo(() => [
     ...state.entries.map(entry => ({ id: "v" + entry.id, date: entry.recordedAt, title: entry.kind + " recorded", info: "Health observation" })),
     ...state.medicationRecords.filter(item => !item.correctedAt).map(item =>
-      ({ id: "m" + item.id, date: item.recordedAt, title: item.medication.name, info: "Medication recorded" })),
+      ({ id: "m" + item.id, date: item.recordedAt, title: item.medication.name, info: item.notTaken ? "Recorded as not taken" : "Medication recorded" })),
     ...completions.map(item => ({ id: "c" + item.id, date: item.completedAt, title: "Care activity completed", info: item.note || "Daily care plan" })),
     ...visits.filter(visit => visit.appointment_date || visit.starts_at)
       .filter(visit => String(visit.appointment_date || visit.starts_at).slice(0, 10) < dayKey(new Date()))
