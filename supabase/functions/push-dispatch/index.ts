@@ -242,8 +242,9 @@ Deno.serve(async (req: Request) => {
             sound: "default",
             title: notification.title,
             body: notification.body,
-            priority: "default",
-            channelId: device.platform === "android" ? "care-updates" : undefined,
+            priority: notification.kind === "announcement" ? "high" : "default",
+            channelId: device.platform !== "android" ? undefined
+              : notification.kind === "announcement" ? "announcements" : "care-updates",
             data: {
               notificationId: notification.id,
               kind: notification.kind,

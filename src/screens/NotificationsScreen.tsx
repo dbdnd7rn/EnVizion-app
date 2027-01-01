@@ -42,6 +42,7 @@ const glassShadow =
     : undefined;
 
 function iconFor(item: NotificationRecord) {
+  if (item.kind === "announcement") return "megaphone-outline";
   if (item.kind === "care_chat_message") return "chatbubbles-outline";
   if (item.kind.includes("reply")) return "chatbubble-ellipses-outline";
   if (item.kind.includes("coaching")) return "people-outline";
@@ -171,7 +172,7 @@ function NotificationCard({
 
         <View style={styles.cardBody}>
           <Text style={styles.cardTitle}>{item.title}</Text>
-          <Text style={styles.cardMessage} numberOfLines={3}>
+          <Text style={styles.cardMessage} numberOfLines={item.kind === "announcement" ? undefined : 3}>
             {item.body}
           </Text>
           <Text style={styles.timestamp}>
