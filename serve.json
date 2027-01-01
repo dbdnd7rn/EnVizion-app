@@ -2,7 +2,10 @@
   "headers": [
     {
       "source": "**",
-      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://vacsystem.vercel.app" }
+      ]
     },
     {
       "source": "_expo/static/js/web/*-*.js",
