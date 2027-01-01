@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.envizionlife.caregiver",
-      "versionCode": 16,
+      "versionCode": 17,
       "softwareKeyboardLayoutMode": "resize",
       "icon": "./assets/envizion-app-icon.png",
       "adaptiveIcon": {
