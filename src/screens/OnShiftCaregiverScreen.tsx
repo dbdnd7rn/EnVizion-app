@@ -617,18 +617,18 @@ export function OnShiftCaregiverScreen() {
       <Page notice={message} onDismissNotice={() => setMessage("")}>
         <Summary
           title="You are not on shift"
-          detail="Your shift starts here when you take over from the last caregiver."
+          detail="Check in for your planned shift, or take over from the last caregiver."
         />
         <Button
-          title="Take over a shift"
-          onPress={() => n.navigate("CareShiftBoard")}
+          title="Check in for a planned shift"
+          onPress={() => n.navigate("CareSchedule")}
         />
         <List>
           <ListRow
-            left={<RowIcon name="calendar-outline" />}
-            title="Check in for a planned shift"
-            detail="Open the schedule and tap “I’m here”"
-            onPress={() => n.navigate("CareSchedule")}
+            left={<RowIcon name="swap-horizontal-outline" />}
+            title="Take over a shift"
+            detail="Read the last caregiver’s note and start"
+            onPress={() => n.navigate("CareShiftBoard")}
           />
         </List>
       </Page>
@@ -703,7 +703,7 @@ export function OnShiftCaregiverScreen() {
           <Field
             label="Name of the shift"
             value={shiftLabel}
-            onChange={(value) => setShiftLabel(value.slice(0, 160))}
+            onChange={(value) => setShiftLabel(value.slice(0, 120))}
           />
         </MoreOptions>
         <Txt>
