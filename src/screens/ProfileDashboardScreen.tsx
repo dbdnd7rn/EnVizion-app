@@ -4,7 +4,7 @@ import { themeBackground, themeForeground, themeBorder, themeShadow, themeIconSu
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo, ActivityIndicator, Animated, Easing,
-  Pressable, Switch, Text, View, useWindowDimensions,
+  Platform, Pressable, Switch, Text, View, useWindowDimensions,
 } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useFocusEffect } from "@react-navigation/native";
@@ -401,12 +401,14 @@ export function ProfileDashboardScreen() {
                 Spiritual encouragement on home
               </Text>
               <Text style={{ color: themeForeground(MUTED), fontFamily: "DMSans_400Regular", fontSize: 11.5 }}>
-                Receive uplifting messages and prayers.
+                See a Bible verse on your home page.
               </Text>
             </View>
             <Switch accessibilityLabel="Spiritual encouragement on home" value={state.faith}
               disabled={faithBusy} onValueChange={(value) => void changeFaith(value)}
-              trackColor={{ false: "#DCD6E4", true: "#B789DA" }} thumbColor={PURPLE}/>
+              trackColor={{ false: "#DCD6E4", true: "#B789DA" }} thumbColor={PURPLE}
+              // Browsers use their own prop for the switched-on thumb and show teal without it.
+              {...(Platform.OS === "web" ? { activeThumbColor: PURPLE } : null)}/>
           </View>
         </Glass>
       </View>
