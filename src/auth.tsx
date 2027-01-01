@@ -26,6 +26,7 @@ import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import { inPortal, takePortalToken, tellPortal } from "./portalEntry";
 import { supabase } from "./supabase";
 import { clearEmergencyOfflineSnapshotsForUser } from "./emergencyOffline";
 import { forgetThisPhone } from "./nativePush";
@@ -203,6 +204,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function bootstrap() {
       try {
+        const portalToken = takePortalToken();
+        if (portalToken) {
+          const { error } = await withStartupTimeout(
+            supabase.auth.verifyOtp({ token_hash: portalToken, type: "magiclink" }),
+            12000,
+            "Opening your admin is taking longer than expected.",
+          );
+          if (error) throw new Error("We couldn't open your admin. Please try again.");
+        }
         // Local storage / token refresh may stall on intermittent connections.
         // A timeout must not be treated as proof that a session is invalid.
         const { data, error: sessionError } = await withStartupTimeout(
@@ -237,6 +247,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         } else {
           setSession(null);
+          // Inside the portal there is no sign-in page to use, so ask for a new code.
+          tellPortal("expired");
         }
 
         if (
@@ -275,6 +287,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         if (event === "SIGNED_OUT") {
           setRecoveryMode(false);
+          tellPortal("closed");
         }
         setLoading(false);
       },
@@ -447,6 +460,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Best-effort wipe of encrypted emergency snapshots before session ends.
         if (session?.user.id) {
           await clearEmergencyOfflineSnapshotsForUser(session.user.id).catch(() => {});
+        }
+        if (inPortal) {
+          // Leaving the portal must not sign this person out on their phone.
+          await supabase.auth.signOut({ scope: "local" });
+          return;
         }
         await withStartupTimeout(forgetThisPhone(), 3000, "Phone alerts did not answer.").catch(() => {});
         await supabase.auth.signOut();

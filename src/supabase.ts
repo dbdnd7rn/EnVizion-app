@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { AppState, Platform } from "react-native";
 import "./urlPolyfill";
+import { inPortal, portalStorage } from "./portalEntry";
 import { secureStoreKey } from "./secureStoreKey";
 import { shareUserChecks } from "./sharedUserCheck";
 
@@ -28,7 +29,8 @@ const webStorage = {
 
 export const supabase = createClient(url, publishableKey, {
   auth: {
-    storage: Platform.OS === "web" ? webStorage : nativeStorage,
+    storage: inPortal ? portalStorage : Platform.OS === "web" ? webStorage : nativeStorage,
+    ...(inPortal ? { storageKey: "envizion-vac-portal" } : {}),
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: Platform.OS === "web",

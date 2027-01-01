@@ -33,6 +33,9 @@ try {
   const html = await page.text();
   if (!page.ok || !html.includes('id="root"')) fail("The app page was not served.");
   if (page.headers.get("cache-control") !== "no-store") fail("The app page must never be cached.");
+  if (page.headers.get("content-security-policy") !== "frame-ancestors 'self' https://vacsystem.vercel.app") {
+    fail("Only the VAC portal may show the app inside another page.");
+  }
 
   const files = fs.readdirSync("dist", { recursive: true }).map((file) => "/" + file.split(path.sep).join("/"));
   for (const [kind, pattern] of [
