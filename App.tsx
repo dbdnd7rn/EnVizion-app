@@ -102,6 +102,7 @@ import {
   PilotAdminScreen,
   PilotFeedbackAdminScreen,
   PilotInviteScreen,
+  SendNotificationScreen,
   PilotParticipantScreen,
   ProgramDocumentsScreen,
   PilotIntelligenceScreen,
@@ -841,6 +842,7 @@ function StaffSignedInApp({ role }: { role: StaffMembership["role"] }) {
         <StaffStack.Screen name="AppHealth" component={themedScreen(AppHealthScreen)} options={{ headerShown: false }} />
         <StaffStack.Screen name="AccessGovernanceAdmin" component={themedScreen(AccessGovernanceAdminScreen)} options={{ headerShown: false }} />
         <StaffStack.Screen name="AdminActivity" component={themedScreen(AdminActivityScreen)} options={{ headerShown: false }} />
+        <StaffStack.Screen name="SendNotification" component={themedScreen(SendNotificationScreen)} options={{ headerShown: false }} />
         <StaffStack.Screen name="ClinicalContentEditor" component={themedScreen(ClinicalContentEditorScreen)} options={{ headerShown: false }} />
         <StaffStack.Screen
           name="Notifications"

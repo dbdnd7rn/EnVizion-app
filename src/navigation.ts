@@ -113,6 +113,7 @@ export type RootStack = {
   ProgramDocuments: undefined;
   AppHealth: undefined;
   AdminActivity: undefined;
+  SendNotification: undefined;
   PilotIntelligence: undefined;
   AccessGovernanceAdmin: undefined;
   ClinicalContentEditor: {

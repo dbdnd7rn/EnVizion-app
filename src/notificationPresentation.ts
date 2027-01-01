@@ -47,6 +47,8 @@ export function notificationDestination(
   item: NotificationPresentationRecord,
   careRole: CareRole | "staff" = "owner",
 ): NotificationDestination | null {
+  // A message from the EnVizion Life team is read in place.
+  if (item.kind === "announcement") return null;
   // Family accounts have a smaller route allowlist than caregivers. This
   // prevents private/legacy notification links from navigating to screens
   // that viewers are not allowed to open.
