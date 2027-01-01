@@ -1166,43 +1166,6 @@ export function HospitalToHomeScreen() {
 
   return (
     <Page>
-      <MotionBlock reducedMotion={reducedMotion}>
-        <View
-          style={{
-            minHeight: 50,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-          }}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            onPress={() => n.goBack()}
-            style={({ pressed }) => ({
-              width: 46,
-              height: 46,
-              borderRadius: 23,
-              alignItems: "center",
-              justifyContent: "center",
-              opacity: pressed ? 0.62 : 1,
-            })}
-          >
-            <Icon name="chevron-back-outline" size={25} color={themeForeground(PURPLE)} />
-          </Pressable>
-          <Text
-            accessibilityRole="header"
-            style={{
-              fontFamily: "DMSans_600SemiBold",
-              fontSize: 16,
-              color: themeForeground(PURPLE),
-            }}
-          >
-            Hospital to home
-          </Text>
-        </View>
-      </MotionBlock>
-
       <MotionBlock reducedMotion={reducedMotion} delay={50}>
         <View style={{ gap: 8 }}>
           <Text style={[S.eyebrow, { color: themeForeground(PURPLE) }]}>

@@ -22,6 +22,7 @@ import {
   type CareInvitationAttention,
   type CareSpace,
 } from "../careTeam";
+import { countLateCareTasks } from "../careTasks";
 import { loadPublishedGuides, type ClinicalContentRecord } from "../clinicalContent";
 import { TutorEntry } from "../components/TutorLesson";
 import { ContinueLearning } from "../components/ContinueLearning";
@@ -94,9 +95,24 @@ export function HomeScreen() {
   const doseRecorded = state.medicationRecords.some(
     (record) => !record.correctedAt,
   );
-  const attentionCount =
+  // Null until the late tasks are counted, so Home never says 0 when it does not know.
+  const [lateTasks, setLateTasks] = useState<number | null>(null);
+  const careRecipientId = state.careRecipientId;
+  useEffect(() => setLateTasks(null), [careRecipientId]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!careRecipientId) return;
+      let active = true;
+      countLateCareTasks(careRecipientId)
+        .then((count) => { if (active) setLateTasks(count); })
+        .catch(() => { if (active) setLateTasks(null); });
+      return () => { active = false; };
+    }, [careRecipientId]),
+  );
+  const attentionCount = careRecipientId && lateTasks === null ? null :
     Number(!logged) +
-    Number(state.medications.length > 0 && !doseRecorded);
+    Number(state.medications.length > 0 && !doseRecorded) +
+    (lateTasks ?? 0);
   const upcomingCount = state.appointment.date.trim() ? 1 : 0;
   const coordinationCount = Number(!state.careRecipientId);
   const fullName = state.name.trim() || "Caregiver";
@@ -964,7 +980,7 @@ function HomeStat({
   icon: string;
   iconColor: string;
   iconBackground: string;
-  value: number;
+  value: number | null;
   label: string;
 }) {
   return (
@@ -1001,7 +1017,7 @@ function HomeStat({
           color: themeForeground("#18163C"),
         }}
       >
-        {value}
+        {value ?? "–"}
       </Text>
       <Text
         numberOfLines={2}

@@ -1088,9 +1088,9 @@ export function CarePlanScreen() {
               multiline
             />
             <Field
-              label="Time (HH:MM, optional)"
+              label="Time, such as 18:30 or 6:30 PM (optional)"
               value={localTime}
-              onChange={(value) => setLocalTime(value.slice(0, 5))}
+              onChange={(value) => setLocalTime(value.slice(0, 10))}
             />
 
             <View style={{ gap: 9 }}>

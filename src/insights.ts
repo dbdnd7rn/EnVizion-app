@@ -181,7 +181,9 @@ export function buildCareTimeline(
     title: record.medication.name,
     subtitle: record.correctedAt
       ? "Medication entry corrected / withdrawn"
-      : "Medication entry recorded as taken",
+      : record.notTaken
+        ? "Medication entry recorded as not taken"
+        : "Medication entry recorded as taken",
     recordedAt: record.correctedAt ?? record.recordedAt,
     corrected: Boolean(record.correctedAt),
   }));

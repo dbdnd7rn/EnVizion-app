@@ -78,7 +78,7 @@ export function buildOnShiftActivityTimeline(input: {
         id: `med-recorded-${record.id}`,
         type: "medication_recorded",
         occurredAt: record.recordedAt,
-        title: `${record.medication.name} written down`,
+        title: `${record.medication.name} ${record.notTaken && !record.correctedAt ? "not taken" : "written down"}`,
         detail:
           "",
       });

@@ -140,6 +140,19 @@ export async function loadCareTasks(careRecipientId: string) {
   return (data ?? []).map(mapTask);
 }
 
+/** How many open tasks are past their time. Counts only, so Home stays quick. */
+export async function countLateCareTasks(careRecipientId: string, now = new Date()) {
+  const { count, error } = await supabase
+    .from("care_tasks")
+    .select("id", { count: "exact", head: true })
+    .eq("care_recipient_id", careRecipientId)
+    .eq("status", "open")
+    .lt("due_at", now.toISOString());
+
+  if (error || count === null) throw error ?? new Error("Could not count late tasks.");
+  return count;
+}
+
 export async function loadCareTaskCompletions(careRecipientId: string) {
   const { data, error } = await supabase
     .from("care_task_completions")

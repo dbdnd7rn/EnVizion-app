@@ -322,21 +322,20 @@ export function MedicationManagementScreen() {
       setRecordNotes((current) => ({ ...current, [medication.id]: "" }));
       setOpenId(null);
 
-      if (status === "taken" || status === "prn_taken") {
-        dispatch({
-          type: "record-med",
-          record: {
-            id: record.id,
-            medication: {
-              id: medication.id,
-              name: medication.name,
-              instructions: medication.instructions,
-              time: medication.time,
-            },
-            recordedAt: record.recordedAt,
+      dispatch({
+        type: "record-med",
+        record: {
+          id: record.id,
+          medication: {
+            id: medication.id,
+            name: medication.name,
+            instructions: medication.instructions,
+            time: medication.time,
           },
-        });
-      }
+          recordedAt: record.recordedAt,
+          ...(status === "not_taken" ? { notTaken: true as const } : {}),
+        },
+      });
 
       await refresh();
       setMessage(medicationOutcomeLabel(status) + ".");

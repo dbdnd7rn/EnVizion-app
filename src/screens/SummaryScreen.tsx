@@ -681,7 +681,7 @@ export function SummaryScreen() {
         : state.medicationRecords.map((record) => ({
             id: record.id,
             medicationId: record.medication.id,
-            status: record.correctedAt ? "corrected" : "recorded",
+            status: record.correctedAt ? "corrected" : record.notTaken ? "not_taken" : "recorded",
             recordedAt: record.recordedAt,
             correctedAt: record.correctedAt ?? null,
           })),
@@ -715,7 +715,7 @@ export function SummaryScreen() {
         : state.medicationRecords.map((record) => ({
             id: record.id,
             medicationId: record.medication.id,
-            status: record.correctedAt ? "corrected" : "recorded",
+            status: record.correctedAt ? "corrected" : record.notTaken ? "not_taken" : "recorded",
             recordedAt: record.recordedAt,
             correctedAt: record.correctedAt ?? null,
           }));

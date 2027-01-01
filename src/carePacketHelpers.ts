@@ -301,7 +301,7 @@ function medicationRecordLine(
   medications: Array<Medication | PacketManagedMedication>,
 ) {
   if ("medication" in record) {
-    return `${record.medication.name} · Recorded ${formattedDate(
+    return `${record.medication.name} · Recorded${record.notTaken && !record.correctedAt ? " as not taken" : ""} ${formattedDate(
       record.recordedAt,
     )}${
       record.correctedAt

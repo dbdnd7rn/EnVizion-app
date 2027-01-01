@@ -13,6 +13,25 @@ const weekdayMap: Record<string, number> = {
   Sun: 7,
 };
 
+/**
+ * Reads a typed routine time such as "18:30", "6:30 PM" or "6pm" as HH:MM. Empty stays empty.
+ * Returns null for anything unclear: a bare "6" could be morning or evening.
+ */
+export function parseCarePlanTime(text: string): string | null {
+  const value = text.trim().toLowerCase();
+  if (!value) return "";
+  const match = /^(\d{1,2})(?::(\d{2}))?\s*(?:([ap])\.?m\.?)?$/.exec(value);
+  if (!match || (!match[2] && !match[3])) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2] ?? 0);
+  if (minute > 59) return null;
+  if (match[3]) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (match[3] === "p" ? 12 : 0);
+  } else if (hour > 23) return null;
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
 export const carePlanWeekdayLabels = [
   { iso: 1, label: "Mon" },
   { iso: 2, label: "Tue" },

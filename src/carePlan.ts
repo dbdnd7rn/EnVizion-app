@@ -1,3 +1,4 @@
+import { parseCarePlanTime } from "./carePlanHelpers";
 import { supabase } from "./supabase";
 
 export type CarePlanCategory =
@@ -117,6 +118,14 @@ export async function loadCarePlan(careRecipientId: string) {
   };
 }
 
+function routineTime(text: string) {
+  const time = parseCarePlanTime(text);
+  if (time === null) {
+    throw new Error("Enter the time like 18:30 or 6:30 PM, or leave it empty.");
+  }
+  return time;
+}
+
 export async function createCarePlanItem(input: {
   careRecipientId: string;
   title: string;
@@ -133,6 +142,7 @@ export async function createCarePlanItem(input: {
   if (!input.daysOfWeek.length) {
     throw new Error("Choose at least one day for this routine.");
   }
+  const localTime = routineTime(input.localTime);
 
   const { data, error } = await supabase
     .from("care_plan_items")
@@ -142,7 +152,7 @@ export async function createCarePlanItem(input: {
       title: title.slice(0, 160),
       category: input.category,
       details: input.details.trim().slice(0, 2000) || null,
-      local_time: input.localTime.trim() || null,
+      local_time: localTime || null,
       timezone: input.timezone || "UTC",
       days_of_week: [...new Set(input.daysOfWeek)].sort((a, b) => a - b),
       priority: input.priority,
@@ -175,6 +185,7 @@ export async function updateCarePlanItem(input: {
   if (!input.daysOfWeek.length) {
     throw new Error("Choose at least one day for this routine.");
   }
+  const localTime = routineTime(input.localTime);
 
   const { data, error } = await supabase
     .from("care_plan_items")
@@ -182,7 +193,7 @@ export async function updateCarePlanItem(input: {
       title: title.slice(0, 160),
       category: input.category,
       details: input.details.trim().slice(0, 2000) || null,
-      local_time: input.localTime.trim() || null,
+      local_time: localTime || null,
       timezone: input.timezone || "UTC",
       days_of_week: [...new Set(input.daysOfWeek)].sort((a, b) => a - b),
       priority: input.priority,
