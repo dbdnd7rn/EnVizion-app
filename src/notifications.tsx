@@ -13,9 +13,9 @@ import { supabase } from "./supabase";
 import { loadNotificationPreferences } from "./notificationPreferences";
 import {
   configureNativeNotificationBehavior,
-  registerNativePush,
   setNativeBadgeCount,
 } from "./nativePush";
+import { setUpPhoneNotifications } from "./pushOffer";
 import { C, Icon, S } from "./ui";
 
 export type NotificationRecord = {
@@ -122,9 +122,7 @@ export function NotificationsProvider({
 
       try {
         const preferences = await loadNotificationPreferences();
-        if (preferences.pushEnabled) {
-          void registerNativePush(false);
-        }
+        if (active) void setUpPhoneNotifications(user.id, preferences).catch(() => {});
       } catch {
         // Native push registration should never block in-app notifications.
       }

@@ -20,6 +20,8 @@ import {
   openNotificationSystemSettings,
   registerNativePush,
 } from "../nativePush";
+import { rememberPushChoice } from "../pushOffer";
+import { supabase } from "../supabase";
 import {
   Button,
   C,
@@ -138,6 +140,8 @@ export function NotificationSettingsScreen() {
           ...prefs,
           pushEnabled: false,
         });
+        const { data } = await supabase.auth.getSession();
+        if (data.session) await rememberPushChoice(data.session.user.id);
         setPrefs(saved);
         setMessage("Native push notifications are off for this account.");
         return;

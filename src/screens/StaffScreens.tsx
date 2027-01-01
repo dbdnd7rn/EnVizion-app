@@ -445,6 +445,11 @@ export function StaffMoreScreen() {
   return (
     <AdminPage back={false} title="More">
       {admin && (
+        <AdminGroup title="Everyone">
+          <AdminRow title="Send a notification" detail="One message to everyone with an account" onPress={() => n.navigate("SendNotification")} />
+        </AdminGroup>
+      )}
+      {admin && (
         <AdminGroup title="Pilot">
           <AdminRow title="Results" detail="How far people have come" onPress={() => n.navigate("PilotIntelligence")} />
           <AdminRow title="Launch" detail="Checks and sign-off before going live" onPress={() => n.navigate("LaunchCenter")} />

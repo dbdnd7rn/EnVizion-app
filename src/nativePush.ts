@@ -31,6 +31,13 @@ async function permissionGranted(requestIfNeeded: boolean) {
       vibrationPattern: [0, 180],
       lightColor: "#7B428E",
     });
+    // High importance is what makes Android drop the message down over the screen.
+    await Notifications.setNotificationChannelAsync("announcements", {
+      name: "Messages from EnVizion Life",
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 180],
+      lightColor: "#7B428E",
+    });
   }
 
   let permission = await Notifications.getPermissionsAsync();
@@ -134,6 +141,18 @@ export async function disableNativePushDevices() {
 
   if (error) throw error;
   if (data?.error) throw new Error(String(data.error));
+}
+
+/** Stops this phone showing someone's notifications once they sign out of it. */
+export async function forgetThisPhone() {
+  if (Platform.OS === "web") return;
+  try {
+    const Notifications = await notificationsModule();
+    await Notifications.unregisterForNotificationsAsync();
+    await Notifications.dismissAllNotificationsAsync();
+  } catch {
+    // Signing out must work even when the phone has no push service.
+  }
 }
 
 export async function setNativeBadgeCount(count: number) {

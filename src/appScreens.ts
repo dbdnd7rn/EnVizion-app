@@ -73,6 +73,8 @@ export const LaunchValidationScreen = lazyScreen(() => import("./screens/LaunchV
 export const PilotFeedbackScreen = lazyScreen(() => import("./screens/PilotFeedbackScreen"), "PilotFeedbackScreen");
 export const LaunchCenterScreen = lazyScreen(() => import("./screens/LaunchCenterScreen"), "LaunchCenterScreen");
 
+export const SendNotificationScreen = lazyScreen(() => import("./screens/SendNotificationScreen"), "SendNotificationScreen");
+
 const pilotAdminScreens = () => import("./screens/PilotAdminScreen");
 export const AdminActivityScreen = lazyScreen(pilotAdminScreens, "AdminActivityScreen");
 export const AppHealthScreen = lazyScreen(pilotAdminScreens, "AppHealthScreen");
@@ -129,7 +131,7 @@ const shared = [NotificationsScreen, CareTeamChatScreen, NotificationSettingsScr
 export function screensFor(role: "owner" | "caregiver" | "patient" | "viewer" | "staff") {
   if (role === "staff") {
     return [StaffWorkspaceScreen, PilotAdminScreen, StaffClinicalContentScreen, StaffInviteScreen,
-      PilotIntelligenceScreen, AccessGovernanceAdminScreen, LaunchCenterScreen, NotificationsScreen, NotificationSettingsScreen];
+      PilotIntelligenceScreen, AccessGovernanceAdminScreen, LaunchCenterScreen, NotificationsScreen, NotificationSettingsScreen, SendNotificationScreen];
   }
   if (role === "patient") return [PatientHomeScreen, EnVizionAIScreen, ...shared];
   if (role === "viewer") return [FamilyHomeScreen, FamilyProfileScreen, ...shared, PilotFeedbackScreen];

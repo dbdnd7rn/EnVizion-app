@@ -28,6 +28,7 @@ import * as WebBrowser from "expo-web-browser";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { supabase } from "./supabase";
 import { clearEmergencyOfflineSnapshotsForUser } from "./emergencyOffline";
+import { forgetThisPhone } from "./nativePush";
 import { withStartupTimeout } from "./startupTimeout";
 import { warmAccountChecks } from "./accountChecks";
 import {
@@ -447,6 +448,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (session?.user.id) {
           await clearEmergencyOfflineSnapshotsForUser(session.user.id).catch(() => {});
         }
+        await withStartupTimeout(forgetThisPhone(), 3000, "Phone alerts did not answer.").catch(() => {});
         await supabase.auth.signOut();
       },
     }),
