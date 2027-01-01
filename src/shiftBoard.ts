@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { latestAcceptableHandoff } from "./shiftTakeoverHelpers";
 import type { CareTask, CareTaskCompletion } from "./careTasks";
 import type { Medication, MedicationRecord } from "./medications";
 import type {
@@ -138,6 +139,30 @@ export async function loadCareShiftHandoffAcknowledgements(
     acceptedAt: row.accepted_at,
     createdAt: row.created_at,
   }));
+}
+
+/** True when the last caregiver left a note this person can still take over. */
+export async function hasNoteToTakeOver(
+  careRecipientId: string,
+  currentUserId: string | null,
+) {
+  try {
+    const [handoffs, acknowledgements] = await Promise.all([
+      loadCareShiftHandoffs(careRecipientId),
+      loadCareShiftHandoffAcknowledgements(careRecipientId),
+    ]);
+    return Boolean(
+      latestAcceptableHandoff({
+        handoffs,
+        acknowledgements,
+        currentUserId,
+        readOnly: false,
+      }),
+    );
+  } catch {
+    // The check-in is already saved, so a failed look-up must not undo it.
+    return false;
+  }
 }
 
 export async function acceptCareShiftHandoff(input: {

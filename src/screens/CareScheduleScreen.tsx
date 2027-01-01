@@ -38,6 +38,7 @@ import {
   localDateTimeToIso,
 } from "../reminders";
 import { supabase } from "../supabase";
+import { hasNoteToTakeOver } from "../shiftBoard";
 import {
   endShiftAttendance,
   loadShiftAttendance,
@@ -703,6 +704,12 @@ export function CareScheduleScreen() {
         row.lateMinutes > 0
           ? `You are checked in, ${lengthOfTime(row.lateMinutes)} after the start time.`
           : "You are checked in. Your shift has started.",
+      );
+      // A note from the last caregiver comes first, then My shift.
+      n.navigate(
+        (await hasNoteToTakeOver(careRecipientId, currentUserId))
+          ? "CareShiftBoard"
+          : "OnShiftCaregiver",
       );
     } catch (error) {
       setMessage(

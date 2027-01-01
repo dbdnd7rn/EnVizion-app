@@ -556,6 +556,14 @@ export function CareShiftBoardScreen() {
     [acknowledgements, currentUserId, handoffs, readOnly],
   );
 
+  /** Checked in already, so taking over adds the last note to a running shift. */
+  const checkedIn = attendance.some(
+    (item) =>
+      item.caregiverId === currentUserId &&
+      item.status === "active" &&
+      !item.checkedOutAt,
+  );
+
   const coverage = useMemo(() => {
     const rows = members.map((member) => {
       const assigned = openTasks.filter(
@@ -730,8 +738,12 @@ export function CareShiftBoardScreen() {
       await refresh();
       setMessage(
         flagConcern
-          ? "Your shift has started. Your worry is saved for the care team to see."
-          : `Your shift started at ${friendlyTime(acknowledgement.acceptedAt)}.`,
+          ? checkedIn
+            ? "You have taken over. Your worry is saved for the care team to see."
+            : "Your shift has started. Your worry is saved for the care team to see."
+          : checkedIn
+            ? "Thank you. You have taken over."
+            : `Your shift started at ${friendlyTime(acknowledgement.acceptedAt)}.`,
       );
       n.navigate("OnShiftCaregiver");
     } catch (error) {
@@ -987,13 +999,13 @@ export function CareShiftBoardScreen() {
               multiline
             />
             <Button
-              title={busyId === `takeover:${pendingTakeover.id}` ? "Starting…" : "Start my shift"}
+              title={busyId === `takeover:${pendingTakeover.id}` ? checkedIn ? "Saving…" : "Starting…" : checkedIn ? "I have read this" : "Start my shift"}
               disabled={Boolean(busyId)}
               onPress={() => void acceptTakeover(false)}
             />
             {Boolean(takeoverNote.trim()) && (
               <LinkButton
-                title="Start, and mark my note as a worry"
+                title={checkedIn ? "Take over, and mark my note as a worry" : "Start, and mark my note as a worry"}
                 icon="flag-outline"
                 disabled={Boolean(busyId)}
                 onPress={() => void acceptTakeover(true)}

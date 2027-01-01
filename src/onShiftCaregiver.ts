@@ -11,8 +11,9 @@ export type CaregiverShiftSession = {
   id: string;
   careRecipientId: string;
   caregiverId: string | null;
-  sourceHandoffId: string;
-  sourceAcknowledgementId: string;
+  /** Empty when the shift began by checking in, until a note is taken over. */
+  sourceHandoffId: string | null;
+  sourceAcknowledgementId: string | null;
   startedAt: string;
   endedAt: string | null;
   endNote: string;
@@ -35,8 +36,8 @@ function mapSession(row: any): CaregiverShiftSession {
     id: row.id,
     careRecipientId: row.care_recipient_id,
     caregiverId: row.caregiver_id ?? null,
-    sourceHandoffId: row.source_handoff_id,
-    sourceAcknowledgementId: row.source_acknowledgement_id,
+    sourceHandoffId: row.source_handoff_id ?? null,
+    sourceAcknowledgementId: row.source_acknowledgement_id ?? null,
     startedAt: row.started_at,
     endedAt: row.ended_at ?? null,
     endNote: row.end_note ?? "",
