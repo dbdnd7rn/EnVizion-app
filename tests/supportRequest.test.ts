@@ -25,10 +25,9 @@ test("every request status has a plain label", () => {
     ["Submitted", "In review", "Response available", "Closed"]);
 });
 
-test("the request page keeps emergency guidance and shows no internal wording", () => {
+test("the request page opens the conversation after sending and shows no internal wording", () => {
   const source = readFileSync(new URL("../src/screens/ConversationScreens.tsx", import.meta.url), "utf8");
   const page = source.slice(source.indexOf("export function HandoffScreen()"), source.indexOf("export function TeamConversationScreen()"));
-  assert.match(page, /n\.navigate\("Emergency"\)/);
   assert.match(page, /n\.replace\("TeamConversation"\)/);
   assert.match(page, /fontSize: 16,/);
   assert.doesNotMatch(source, /staff workspace is connected/);

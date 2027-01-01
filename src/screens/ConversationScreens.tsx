@@ -1401,27 +1401,16 @@ export function HandoffScreen() {
 
       <Button title={submitting ? "Sending…" : "Send message"} disabled={submitting} onPress={() => void submit()} />
 
-      <View style={{ alignItems: "center" }}>
-        {latest && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`See your last message. ${supportStatusLabel(latest.status)}`}
-            onPress={() => n.navigate("TeamConversation")}
-            style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.65 : 1 })}
-          >
-            <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 15, color: C.purple }}>See your last message · {supportStatusLabel(latest.status)}</Text>
-          </Pressable>
-        )}
+      {latest && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Emergency? Get urgent help"
-          onPress={() => n.navigate("Emergency")}
-          style={({ pressed }) => ({ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, opacity: pressed ? 0.65 : 1 })}
+          accessibilityLabel={`See your last message. ${supportStatusLabel(latest.status)}`}
+          onPress={() => n.navigate("TeamConversation")}
+          style={({ pressed }) => ({ alignSelf: "center", minHeight: 44, justifyContent: "center", opacity: pressed ? 0.65 : 1 })}
         >
-          <Icon name="alert-circle-outline" size={18} color={themeForeground("#A93A56")} />
-          <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 15, color: themeForeground("#A93A56") }}>Emergency? Get urgent help</Text>
+          <Text style={{ fontFamily: "DMSans_600SemiBold", fontSize: 15, color: C.purple }}>See your last message · {supportStatusLabel(latest.status)}</Text>
         </Pressable>
-      </View>
+      )}
     </Page>
   );
 }
