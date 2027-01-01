@@ -247,7 +247,7 @@ export function OnboardingNameStep({ person, name, careName, faith, saving, mess
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 16, color: C.ink }}>Faith messages</Text>
             <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 15, lineHeight: 21, color: C.muted }}>
-              Short words of faith on your home page
+              See a Bible verse on your home page
             </Text>
           </View>
           <Switch accessibilityLabel="Faith messages" value={faith} onValueChange={onFaith} disabled={saving}

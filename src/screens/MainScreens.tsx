@@ -13,6 +13,7 @@ import { useCare } from "../store";
 import { useNav } from "../useNav";
 import { HomeJourneyArtwork } from "../components/HomeJourneyArtwork";
 import { HomeGlassOrb, HomeGlassSheen } from "../components/HomeGlassMotion";
+import { HomeVerseCard } from "../components/HomeVerseCard";
 import {
   loadCareAccessRecertificationAttention,
   loadCareInvitationAttention,
@@ -789,6 +790,12 @@ export function HomeScreen() {
             </View>
           </Pressable>
         </HomeReveal>
+
+        {state.faith && (
+          <HomeReveal delay={145}>
+            <HomeVerseCard onPress={() => n.navigate("Wellness")} />
+          </HomeReveal>
+        )}
 
         <HomeReveal delay={175}>
           <Card
